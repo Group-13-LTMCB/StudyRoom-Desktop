@@ -1,0 +1,146 @@
+﻿<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/FocusSession.uss" />
+
+    <ui:VisualElement name="RootContainer" class="root-container" picking-mode="Ignore">
+
+        <!-- 0. Góc trên bên trái: Nút Tài khoản & Menu Âm thanh / Đăng xuất -->
+        <ui:VisualElement name="ProfileHudContainer" class="profile-hud-container" picking-mode="Ignore">
+            <ui:Button name="ProfileHudPill" class="wood-profile-pill">
+                <ui:VisualElement picking-mode="Ignore" class="hud-online-dot" />
+                <ui:Label name="ProfileUsernameLabel" text="Sinh viên" picking-mode="Ignore" class="hud-username" />
+            </ui:Button>
+
+            <ui:VisualElement name="ProfileDropdownMenu" class="profile-dropdown-menu hidden">
+                <ui:Button name="MenuSoundToggleButton" class="dropdown-menu-item">
+                    <ui:VisualElement name="MenuSoundIcon" picking-mode="Ignore" class="dropdown-item-icon" />
+                    <ui:Label name="MenuSoundLabel" text="Âm thanh: Đang bật" picking-mode="Ignore" class="dropdown-item-label" />
+                </ui:Button>
+                <ui:VisualElement class="dropdown-divider" />
+                <ui:Label name="LogoutWarningLabel" text="Thoát sẽ hủy phiên học hiện tại" class="dropdown-warning-text hidden" />
+                <ui:Button name="LogoutButton" class="dropdown-menu-item dropdown-menu-item--danger">
+                    <ui:VisualElement name="MenuLogoutIcon" picking-mode="Ignore" class="dropdown-item-icon" />
+                    <ui:Label name="LogoutLabel" text="Đăng xuất" picking-mode="Ignore" class="dropdown-item-label dropdown-item-label--danger" />
+                </ui:Button>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 1. Góc trên bên phải: Huy hiệu Điểm rèn luyện -->
+        <ui:VisualElement name="TrainingPointsHUD" class="wood-badge top-right">
+            <ui:VisualElement name="MedalIcon" picking-mode="Ignore" class="badge-icon-vec" />
+            <ui:Label name="TrainingPointsLabel" text="0" class="hud-points-value" />
+            <ui:Label text="ĐRL" class="hud-points-unit" />
+        </ui:VisualElement>
+
+        <!-- 1.5. Gợi ý tương tác ghế ở đáy màn hình -->
+        <ui:VisualElement name="ChairHintPill" picking-mode="Ignore" class="chair-hint-pill hidden">
+            <ui:VisualElement name="ChairHintIcon" picking-mode="Ignore" class="chair-hint-icon" />
+            <ui:Label name="ChairHintLabel" text="Nhấn vào ghế trống để bắt đầu phiên học" picking-mode="Ignore" class="chair-hint-text" />
+        </ui:VisualElement>
+
+        <!-- 2. Góc dưới bên phải: Timer Widget với vòng viền tiến trình -->
+        <ui:VisualElement name="TimerWidget" class="timer-card bottom-right hidden">
+            <ui:VisualElement name="TimerProgressRing" class="timer-progress-ring" picking-mode="Ignore" />
+            <ui:VisualElement class="timer-header-row">
+                <ui:VisualElement class="timer-status-row" picking-mode="Ignore">
+                    <ui:VisualElement class="green-dot" picking-mode="Ignore" />
+                    <ui:Label name="TimerTagLabel" text="Study" picking-mode="Ignore" class="timer-tag-text" />
+                </ui:VisualElement>
+                <ui:VisualElement class="timer-actions-row">
+                    <ui:Button name="ZenModeButton" text="" class="timer-mini-btn">
+                        <ui:VisualElement name="ZenModeIcon" picking-mode="Ignore" class="timer-mini-icon" />
+                    </ui:Button>
+                    <ui:Button name="StopSessionButton" text="" class="timer-mini-btn timer-mini-btn--stop">
+                        <ui:VisualElement name="StopSessionIcon" picking-mode="Ignore" class="timer-mini-icon" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="TimerLabel" text="25:00" class="timer-countdown" />
+        </ui:VisualElement>
+
+        <!-- 3. Popup Cài đặt phiên học -->
+        <ui:VisualElement name="SessionSetupModal" class="modal-overlay modal-overlay--top hidden">
+            <ui:VisualElement class="cream-modal-card setup-modal-card">
+                <ui:Label text="Thiết lập phiên học" class="modal-title" />
+                <ui:VisualElement class="duration-display-row">
+                    <ui:Label name="DurationValueLabel" text="25" class="duration-big-label" />
+                    <ui:Label text="phút" class="duration-unit-label" />
+                </ui:VisualElement>
+
+                <ui:SliderInt name="DurationSlider" low-value="1" high-value="90" value="25" class="cozy-slider" />
+
+                <ui:VisualElement class="preset-row">
+                    <ui:Button name="Preset15Button" text="15m" class="preset-chip" />
+                    <ui:Button name="Preset25Button" text="25m" class="preset-chip preset-chip--active" />
+                    <ui:Button name="Preset45Button" text="45m" class="preset-chip" />
+                    <ui:Button name="Preset60Button" text="60m" class="preset-chip" />
+                    <ui:Button name="Preset90Button" text="90m" class="preset-chip" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="tag-row">
+                    <ui:Label text="Chủ đề:" class="field-label" />
+                    <ui:TextField name="SessionTagInput" value="Study" max-length="24" class="tag-input" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="quick-tags-row">
+                    <ui:Button name="TagChipStudy" text="Study" class="quick-tag-chip" />
+                    <ui:Button name="TagChipExam" text="Ôn thi" class="quick-tag-chip" />
+                    <ui:Button name="TagChipCode" text="Đồ án" class="quick-tag-chip" />
+                    <ui:Button name="TagChipMath" text="Giải tích" class="quick-tag-chip" />
+                    <ui:Button name="TagChipEnglish" text="IELTS" class="quick-tag-chip" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="reward-preview-pill">
+                    <ui:VisualElement name="RewardSparkleIcon" picking-mode="Ignore" class="reward-sparkle-icon" />
+                    <ui:Label name="EstimatedRewardLabel" text="Phần thưởng: +25 Điểm rèn luyện" picking-mode="Ignore" class="reward-preview" />
+                </ui:VisualElement>
+
+                <ui:Button name="StartSessionButton" text="Bắt đầu tập trung" class="cta-blue-button" />
+
+                <ui:VisualElement class="modal-footer-bar">
+                    <ui:Button name="CloseSetupButton" text="" class="icon-circle-button">
+                        <ui:VisualElement name="CloseSetupIcon" picking-mode="Ignore" class="circle-btn-icon" />
+                    </ui:Button>
+                    <ui:Button name="SoundToggleButton" text="" class="icon-circle-button">
+                        <ui:VisualElement name="SoundToggleIcon" picking-mode="Ignore" class="circle-btn-icon" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 3.5. Popup Xác nhận dừng phiên sớm -->
+        <ui:VisualElement name="CancelSessionModal" class="modal-overlay hidden">
+            <ui:VisualElement class="cream-modal-card compact-modal-card">
+                <ui:Label text="Dừng phiên học sớm?" class="modal-title" />
+                <ui:Label text="Nếu thoát giữa chừng, bạn sẽ chưa nhận được Điểm rèn luyện cho phiên này." class="modal-subtitle-text" />
+                <ui:VisualElement class="confirm-actions-row">
+                    <ui:Button name="KeepStudyingButton" text="Tiếp tục học" class="cta-blue-button confirm-btn-half" />
+                    <ui:Button name="ConfirmCancelButton" text="Dừng phiên" class="cta-danger-button confirm-btn-half confirm-btn-right" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 4. Popup Hoàn thành & Nhận điểm -->
+        <ui:VisualElement name="CompletionModal" class="modal-overlay hidden">
+            <ui:VisualElement class="cream-modal-card">
+                <ui:VisualElement class="completion-emblem-circle">
+                    <ui:VisualElement name="CompletionFlameIcon" picking-mode="Ignore" class="completion-flame-icon" />
+                </ui:VisualElement>
+                <ui:Label text="Phiên học hoàn thành!" class="modal-title" />
+                <ui:Label name="CompletionSummaryLabel" text="25 phút tập trung • Study" class="completion-summary-pill" />
+                <ui:Label name="EarnedPointsLabel" text="+25 Điểm rèn luyện" class="completion-reward-text" />
+                <ui:Label name="TotalPointsAfterLabel" text="Tổng tích lũy: 25 ĐRL" class="completion-total-text" />
+                <ui:Button name="ContinueButton" text="Tiếp tục" class="cta-blue-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 5. Vùng báo lỗi RPC thất bại -->
+        <ui:VisualElement name="ErrorBanner" class="error-banner hidden">
+            <ui:Label name="ErrorMessageLabel" text="Lỗi kết nối máy chủ." class="error-text" />
+            <ui:Button name="RetryClaimButton" text="Thử lại" class="error-retry-btn" />
+            <ui:Button name="CloseErrorButton" text="" class="error-close-btn">
+                <ui:VisualElement name="CloseErrorIcon" picking-mode="Ignore" class="error-close-icon" />
+            </ui:Button>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>
