@@ -1,0 +1,92 @@
+using System;
+using CozyFocus.Core;
+using CozyFocus.Models;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+[RequireComponent(typeof(UIDocument))]
+public class RewardPopupController : MonoBehaviour
+{
+    private UIDocument _uiDocument;
+    private VisualElement _completionModal;
+    private Label _completionSummaryLabel;
+    private Label _earnedPointsLabel;
+    private Label _totalPointsAfterLabel;
+    private Button _continueButton;
+    private SessionSetupController _setupController;
+
+    public event Action OnFlowCompleted;
+
+    private void Awake()
+    {
+        _uiDocument = GetComponent<UIDocument>();
+    }
+
+    private void Start()
+    {
+        VisualElement root = _uiDocument.rootVisualElement;
+        if (root == null) return;
+
+        _completionModal = root.Q<VisualElement>("CompletionModal");
+        _completionSummaryLabel = root.Q<Label>("CompletionSummaryLabel");
+        _earnedPointsLabel = root.Q<Label>("EarnedPointsLabel");
+        _totalPointsAfterLabel = root.Q<Label>("TotalPointsAfterLabel");
+        _continueButton = root.Q<Button>("ContinueButton");
+        _setupController = GetComponent<SessionSetupController>();
+
+        CozyIconBinder.Bind(
+            root.Q<VisualElement>("CompletionFlameIcon"),
+            CozyIconType.Flame,
+            new Color(1f, 0.44f, 0.26f, 1f),
+            new Color(1f, 0.84f, 0.31f, 1f));
+
+        Hide();
+
+        if (_continueButton != null)
+            _continueButton.clicked += HandleContinueClicked;
+
+        if (FocusSessionManager.Instance != null)
+            FocusSessionManager.Instance.OnRewardClaimed += HandleRewardClaimed;
+    }
+
+    private void OnDestroy()
+    {
+        if (_continueButton != null)
+            _continueButton.clicked -= HandleContinueClicked;
+
+        if (FocusSessionManager.Instance != null)
+            FocusSessionManager.Instance.OnRewardClaimed -= HandleRewardClaimed;
+    }
+
+    private void HandleRewardClaimed(ClaimRewardResult result)
+    {
+        if (result == null) return;
+
+        int minutes = FocusSessionManager.Instance != null ? FocusSessionManager.Instance.DurationMinutes : result.PointsEarned;
+        string tag = _setupController != null ? _setupController.CurrentSessionTag : "Study";
+
+        if (_completionSummaryLabel != null)
+            _completionSummaryLabel.text = $"{minutes} phút tập trung • {tag}";
+
+        if (_earnedPointsLabel != null)
+            _earnedPointsLabel.text = $"+{result.PointsEarned} Điểm rèn luyện";
+
+        if (_totalPointsAfterLabel != null)
+            _totalPointsAfterLabel.text = $"Tổng tích lũy: {result.NewTotalPoints} ĐRL";
+
+        _completionModal?.RemoveFromClassList("hidden");
+        CozyUiAudio.PlaySessionComplete();
+    }
+
+    private void HandleContinueClicked()
+    {
+        CozyUiAudio.PlayClick();
+        Hide();
+        OnFlowCompleted?.Invoke();
+    }
+
+    private void Hide()
+    {
+        _completionModal?.AddToClassList("hidden");
+    }
+}
