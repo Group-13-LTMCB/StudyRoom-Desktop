@@ -19,6 +19,7 @@ Assets/Resources/Config/AppConfig.json
 .vs/
 .vsconfig
 *.csproj
+!tests/**/*.csproj
 *.unityproj
 *.sln
 *.slnx

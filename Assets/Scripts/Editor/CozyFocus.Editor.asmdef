@@ -1,0 +1,21 @@
+{
+    "name": "CozyFocus.Editor",
+    "rootNamespace": "CozyFocus.Editor",
+    "references": [
+        "CozyFocus.Core",
+        "CozyFocus.Models",
+        "CozyFocus.Gameplay",
+        "CozyFocus.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

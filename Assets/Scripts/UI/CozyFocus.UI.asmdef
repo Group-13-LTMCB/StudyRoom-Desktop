@@ -1,0 +1,19 @@
+{
+    "name": "CozyFocus.UI",
+    "rootNamespace": "CozyFocus.UI",
+    "references": [
+        "CozyFocus.Core",
+        "CozyFocus.Models",
+        "CozyFocus.Gameplay",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
