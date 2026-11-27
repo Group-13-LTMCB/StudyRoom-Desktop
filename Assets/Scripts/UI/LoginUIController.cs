@@ -29,7 +29,7 @@ public class LoginUIController : MonoBehaviour
     }
 
     [Header("Cấu hình chuyển Scene sau khi đăng nhập")]
-    [SerializeField] private string nextSceneName = "SampleScene";
+    [SerializeField] private string nextSceneName = "CozyCampScene";
 
     [Header("Hình nền tĩnh")]
     [SerializeField] private Texture2D staticBackground;
@@ -173,7 +173,7 @@ public class LoginUIController : MonoBehaviour
         if (_loginRoot != null)
         {
             _loginRoot.RegisterCallback<GeometryChangedEvent>(OnRootGeometryChanged);
-            UpdateCompactLayout(_loginRoot.resolvedStyle.width);
+            UpdateCompactLayout(_loginRoot.resolvedStyle.width, _loginRoot.resolvedStyle.height);
         }
 
         _bgViewport = root.Q<VisualElement>("BackgroundViewport");
@@ -276,7 +276,6 @@ public class LoginUIController : MonoBehaviour
         }
 
         _bgViewport.style.backgroundImage = Background.FromTexture2D(staticBackground);
-        _bgViewport.style.unityBackgroundScaleMode = ScaleMode.ScaleAndCrop;
         _bgViewport.MarkDirtyRepaint();
     }
 
@@ -288,10 +287,10 @@ public class LoginUIController : MonoBehaviour
 
     private void OnRootGeometryChanged(GeometryChangedEvent evt)
     {
-        UpdateCompactLayout(evt.newRect.width);
+        UpdateCompactLayout(evt.newRect.width, evt.newRect.height);
     }
 
-    private void UpdateCompactLayout(float width)
+    private void UpdateCompactLayout(float width, float height)
     {
         if (_loginRoot == null || float.IsNaN(width) || width <= 0f) return;
 
@@ -299,6 +298,11 @@ public class LoginUIController : MonoBehaviour
             _loginRoot.AddToClassList("landing-root--compact");
         else
             _loginRoot.RemoveFromClassList("landing-root--compact");
+
+        if (!float.IsNaN(height) && height > 0f && height < 820f)
+            _loginRoot.AddToClassList("landing-root--short");
+        else
+            _loginRoot.RemoveFromClassList("landing-root--short");
     }
 
     private void Update()
@@ -639,7 +643,14 @@ public class LoginUIController : MonoBehaviour
         PlayerPrefs.SetString("VNUFocus_DisplayName", displayName);
         PlayerPrefs.Save();
 
-        SceneManager.LoadScene(nextSceneName);
+        string targetScene = string.IsNullOrWhiteSpace(nextSceneName) ? "CozyCampScene" : nextSceneName.Trim();
+        if (!Application.CanStreamedLevelBeLoaded(targetScene))
+        {
+            ShowMessage($"Chưa tìm thấy scene '{targetScene}' trong Build Settings.", isSuccess: false);
+            return;
+        }
+
+        SceneManager.LoadScene(targetScene);
     }
 
     private async void HandleResendSignUpOtp()

@@ -5,7 +5,8 @@
         "CozyFocus.Core",
         "CozyFocus.Models",
         "CozyFocus.Gameplay",
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

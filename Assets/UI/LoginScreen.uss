@@ -3,12 +3,14 @@
 }
 
 .landing-root {
-    flex-grow: 1;
+    width: 100%;
+    height: 100%;
+    position: relative;
     background-color: #1A1412;
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    padding: 36px 64px;
+    padding: 32px 56px 96px 56px;
 }
 
 .bg-viewport {
@@ -19,7 +21,9 @@
     bottom: 0;
     width: 100%;
     height: 100%;
-    -unity-background-scale-mode: scale-and-crop;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
 }
 
 .bg-scrim {
@@ -32,21 +36,20 @@
 }
 
 .lamp-green-dot {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 5px;
     background-color: #4CAF50;
-    margin-right: 9px;
+    margin-right: 8px;
     flex-shrink: 0;
 }
 
 /* ===============================================================
-   BỐ CỤC 2 CỘT TINH GỌN
+   BỐ CỤC 2 CỘT CHO LAPTOP & DESKTOP
 =============================================================== */
 .showcase-main-column {
     width: 100%;
-    max-width: 1400px;
-    flex-grow: 1;
+    max-width: 1160px;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -55,8 +58,9 @@
 .hero-left-column {
     flex-grow: 1;
     flex-shrink: 1;
-    max-width: 580px;
-    margin-right: 48px;
+    flex-basis: 0;
+    max-width: 495px;
+    margin-right: 32px;
     align-items: flex-start;
     justify-content: center;
 }
@@ -71,9 +75,9 @@
     border-right-color: #4E342E;
     border-bottom-color: #3E2723;
     border-left-color: #4E342E;
-    border-radius: 26px;
-    padding: 26px 30px;
-    margin-bottom: 20px;
+    border-radius: 24px;
+    padding: 24px 28px;
+    margin-bottom: 18px;
 }
 
 .hero-kicker-pill {
@@ -86,8 +90,8 @@
     border-bottom-color: #2A1D18;
     border-left-color: #6D4C41;
     border-radius: 16px;
-    padding: 6px 14px;
-    margin-bottom: 16px;
+    padding: 5px 13px;
+    margin-bottom: 14px;
 }
 
 .hero-kicker-text {
@@ -97,7 +101,7 @@
 }
 
 .hero-title {
-    font-size: 48px;
+    font-size: 40px;
     -unity-font-style: bold;
     color: #3E2723;
     -unity-text-align: middle-left;
@@ -106,12 +110,12 @@
 }
 
 .hero-subtitle {
-    max-width: 500px;
-    font-size: 17px;
+    max-width: 460px;
+    font-size: 16px;
     color: #4E342E;
     white-space: normal;
     -unity-text-align: middle-left;
-    margin-top: 12px;
+    margin-top: 10px;
 }
 
 /* ===============================================================
@@ -119,14 +123,15 @@
 =============================================================== */
 .hero-cta-row {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-start;
 }
 
 .hero-cta-primary {
-    height: 58px;
-    min-width: 230px;
-    border-radius: 29px;
+    height: 52px;
+    min-width: 204px;
+    border-radius: 26px;
     background-color: #42A5F5;
     border-top-width: 2px;
     border-left-width: 2px;
@@ -136,10 +141,14 @@
     border-left-color: #1E88E5;
     border-right-color: #1E88E5;
     border-bottom-color: #1565C0;
-    padding: 0 32px;
-    margin-right: 14px;
-    font-size: 18px;
+    padding: 0 28px;
+    margin-right: 12px;
+    margin-bottom: 4px;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: #FFFDF5;
 }
 
@@ -154,9 +163,9 @@
 }
 
 .hero-cta-secondary-btn {
-    height: 58px;
-    min-width: 155px;
-    border-radius: 29px;
+    height: 52px;
+    min-width: 146px;
+    border-radius: 26px;
     background-color: rgba(62, 39, 35, 0.94);
     border-top-width: 2px;
     border-left-width: 2px;
@@ -166,9 +175,13 @@
     border-left-color: #4E342E;
     border-right-color: #4E342E;
     border-bottom-color: #2A1D18;
-    padding: 0 28px;
-    font-size: 17px;
+    padding: 0 24px;
+    margin-bottom: 4px;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: #FFFDE7;
 }
 
@@ -186,14 +199,17 @@
    CỘT PHẢI: THẺ TÍNH NĂNG & DOCK CHUYỂN TAB
 =============================================================== */
 .feature-showcase-container {
-    width: 660px;
-    max-width: 50%;
-    flex-shrink: 0;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    max-width: 610px;
     align-items: stretch;
 }
 
 .feature-card {
     width: 100%;
+    min-height: 228px;
+    justify-content: space-between;
     background-color: rgba(255, 253, 245, 0.97);
     border-width: 3px;
     border-bottom-width: 7px;
@@ -201,8 +217,8 @@
     border-right-color: #4E342E;
     border-bottom-color: #3E2723;
     border-left-color: #4E342E;
-    border-radius: 26px;
-    padding: 26px 28px;
+    border-radius: 24px;
+    padding: 24px 26px;
     overflow: hidden;
 }
 
@@ -219,13 +235,13 @@
     flex-direction: row;
     align-items: center;
     margin-top: 4px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .feature-icon-badge {
-    width: 54px;
-    height: 54px;
-    border-radius: 16px;
+    width: 50px;
+    height: 50px;
+    border-radius: 15px;
     background-color: #4CAF50;
     border-width: 2px;
     border-bottom-width: 4px;
@@ -235,13 +251,13 @@
     border-left-color: rgba(62, 39, 35, 0.35);
     align-items: center;
     justify-content: center;
-    margin-right: 16px;
+    margin-right: 14px;
     flex-shrink: 0;
 }
 
 .feature-icon-glyph {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
 }
 
 .feature-header-texts {
@@ -258,22 +274,22 @@
 }
 
 .feature-title {
-    font-size: 22px;
+    font-size: 20px;
     -unity-font-style: bold;
     color: #3E2723;
     white-space: normal;
 }
 
 .feature-tag-pill {
-    height: 30px;
-    border-radius: 15px;
+    height: 28px;
+    border-radius: 14px;
     background-color: #E8F5E9;
     border-width: 1.5px;
     border-top-color: #81C784;
     border-right-color: #81C784;
     border-bottom-color: #66BB6A;
     border-left-color: #81C784;
-    padding: 0 13px;
+    padding: 0 12px;
     align-items: center;
     justify-content: center;
     margin-left: 10px;
@@ -287,10 +303,11 @@
 }
 
 .feature-desc {
-    font-size: 16px;
+    font-size: 15px;
     color: #4E342E;
     white-space: normal;
-    margin-bottom: 18px;
+    min-height: 42px;
+    margin-bottom: 14px;
 }
 
 .feature-preview-strip {
@@ -302,21 +319,21 @@
     border-right-color: #D7CCC8;
     border-bottom-color: #BCAAA4;
     border-left-color: #D7CCC8;
-    border-radius: 14px;
-    padding: 12px 16px;
+    border-radius: 13px;
+    padding: 11px 14px;
 }
 
 .feature-preview-dot {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 5px;
     background-color: #4CAF50;
-    margin-right: 11px;
+    margin-right: 10px;
     flex-shrink: 0;
 }
 
 .feature-preview-text {
-    font-size: 14px;
+    font-size: 13px;
     -unity-font-style: bold;
     color: #3E2723;
     white-space: normal;
@@ -327,7 +344,7 @@
     align-items: center;
     justify-content: space-between;
     margin-top: 14px;
-    padding: 9px 11px;
+    padding: 8px 10px;
     background-color: rgba(46, 30, 25, 0.92);
     border-width: 1.5px;
     border-bottom-width: 4px;
@@ -339,9 +356,9 @@
 }
 
 .slide-nav-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 16px;
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
     background-color: rgba(255, 248, 225, 0.96);
     border-width: 1.5px;
     border-bottom-width: 3px;
@@ -364,32 +381,36 @@
 }
 
 .nav-btn-icon {
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
 }
 
 .feature-tab-items {
     flex-direction: row;
     align-items: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
     flex-grow: 1;
+    flex-shrink: 1;
     margin: 0 4px;
 }
 
 .feature-tab-chip {
-    height: 32px;
-    border-radius: 16px;
+    height: 30px;
+    border-radius: 15px;
     background-color: rgba(255, 248, 225, 0.14);
     border-width: 1px;
     border-top-color: rgba(255, 248, 225, 0.22);
     border-right-color: rgba(255, 248, 225, 0.22);
     border-bottom-color: rgba(255, 248, 225, 0.22);
     border-left-color: rgba(255, 248, 225, 0.22);
-    margin: 0 2px;
-    padding: 0 9px;
+    margin: 2px 2px;
+    padding: 0 8px;
+    align-items: center;
+    justify-content: center;
     font-size: 12px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: #FFF8E1;
 }
 
@@ -399,7 +420,7 @@
 }
 
 .feature-tab-chip--active {
-    height: 32px;
+    height: 30px;
     background-color: #FFF8E1;
     border-width: 1.5px;
     border-bottom-width: 3px;
@@ -419,8 +440,8 @@
    FORM & NÚT BẤM MODAL
 =============================================================== */
 .cta-blue-button {
-    height: 50px;
-    margin-top: 8px;
+    height: 46px;
+    margin-top: 6px;
     background-color: #42A5F5;
     border-top-width: 2px;
     border-left-width: 2px;
@@ -430,9 +451,12 @@
     border-left-color: #1E88E5;
     border-right-color: #1E88E5;
     border-bottom-color: #1565C0;
-    border-radius: 18px;
-    font-size: 16px;
+    border-radius: 16px;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: #FFFDF5;
 }
 
@@ -459,7 +483,10 @@
 }
 
 .cozy-text-field > .unity-text-field__input {
-    height: 48px;
+    height: 44px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
     background-color: #FFF8E1;
     border-width: 2px;
     border-bottom-width: 3px;
@@ -467,11 +494,19 @@
     border-right-color: #C8B6A6;
     border-bottom-color: #C8B6A6;
     border-left-color: #C8B6A6;
-    border-radius: 14px;
-    padding-left: 15px;
-    padding-right: 15px;
-    font-size: 15px;
+    border-radius: 13px;
+    padding-left: 14px;
+    padding-right: 14px;
+    font-size: 14px;
+    -unity-text-align: middle-left;
+    --unity-cursor-color: #3E2723;
+    --unity-selection-color: rgba(66, 165, 245, 0.32);
     color: #3E2723;
+}
+
+.cozy-text-field > .unity-text-field__input > .unity-text-element {
+    flex-grow: 1;
+    -unity-text-align: middle-left;
 }
 
 .cozy-text-field:focus > .unity-text-field__input {
@@ -498,8 +533,9 @@
 }
 
 .cozy-modal-card {
-    width: 460px;
+    width: 440px;
     max-width: 94%;
+    max-height: 94%;
     background-color: #FFFDF5;
     border-width: 3px;
     border-bottom-width: 8px;
@@ -507,15 +543,15 @@
     border-right-color: #4E342E;
     border-bottom-color: #3E2723;
     border-left-color: #4E342E;
-    border-radius: 28px;
-    padding: 28px 32px 26px 32px;
+    border-radius: 26px;
+    padding: 24px 28px 22px 28px;
     align-items: stretch;
 }
 
 .modal-close-btn {
     position: absolute;
-    top: 16px;
-    right: 16px;
+    top: 14px;
+    right: 14px;
     width: 34px;
     height: 34px;
     border-radius: 17px;
@@ -542,13 +578,13 @@
 .emblem-badge-wrapper {
     align-items: center;
     margin-top: 0px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 .emblem-circle {
-    width: 62px;
-    height: 62px;
-    border-radius: 31px;
+    width: 56px;
+    height: 56px;
+    border-radius: 28px;
     background-color: #4E342E;
     border-width: 2.5px;
     border-bottom-width: 4px;
@@ -561,22 +597,22 @@
 }
 
 .lamp-shade {
-    width: 24px;
-    height: 12px;
+    width: 22px;
+    height: 11px;
     background-color: #4CAF50;
     border-width: 1.5px;
     border-top-color: #3E2723;
     border-right-color: #3E2723;
     border-bottom-color: #3E2723;
     border-left-color: #3E2723;
-    border-top-left-radius: 9px;
-    border-top-right-radius: 9px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
     border-bottom-left-radius: 3px;
     border-bottom-right-radius: 3px;
 }
 
 .lamp-glow {
-    width: 11px;
+    width: 10px;
     height: 4px;
     background-color: #FFFDE7;
     border-bottom-left-radius: 4px;
@@ -586,12 +622,12 @@
 
 .lamp-stem {
     width: 4px;
-    height: 10px;
+    height: 9px;
     background-color: #D7CCC8;
 }
 
 .lamp-base {
-    width: 18px;
+    width: 16px;
     height: 4px;
     background-color: #66BB6A;
     border-radius: 2px;
@@ -599,28 +635,28 @@
 
 .card-header {
     align-items: center;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .brand-title {
-    font-size: 27px;
+    font-size: 25px;
     -unity-font-style: bold;
     color: #3E2723;
     -unity-text-align: middle-center;
 }
 
 .brand-subtitle {
-    font-size: 14px;
+    font-size: 13px;
     color: #4E342E;
     -unity-text-align: middle-center;
-    margin-top: 4px;
+    margin-top: 3px;
 }
 
 .wood-divider {
     height: 2px;
     background-color: #EFE0C9;
     border-radius: 1px;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
 }
 
 .form-body {
@@ -628,7 +664,7 @@
 }
 
 .form-group {
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .label-row {
@@ -654,29 +690,34 @@
     color: #4E342E;
     white-space: normal;
     -unity-text-align: middle-center;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .otp-text-field > .unity-text-field__input {
-    height: 54px;
-    font-size: 22px;
+    height: 50px;
+    justify-content: center;
+    font-size: 21px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
     letter-spacing: 6px;
+}
+
+.otp-text-field > .unity-text-field__input > .unity-text-element {
+    -unity-text-align: middle-center;
 }
 
 .status-message {
     font-size: 13px;
     -unity-text-align: middle-center;
     white-space: normal;
-    padding: 10px 14px;
+    padding: 9px 13px;
     border-radius: 12px;
     border-width: 1.5px;
     border-top-color: #EF9A9A;
     border-right-color: #EF9A9A;
     border-bottom-color: #EF9A9A;
     border-left-color: #EF9A9A;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     color: #B71C1C;
     background-color: #FFEBEE;
 }
@@ -693,11 +734,14 @@
 .link-inline-button {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
-    padding: 2px 6px;
+    padding: 2px 4px;
     min-height: 24px;
     margin: 0;
+    align-items: center;
+    justify-content: center;
     font-size: 13px;
     -unity-font-style: bold;
+    -unity-text-align: middle-right;
     color: #1E88E5;
 }
 
@@ -706,11 +750,16 @@
 }
 
 .secondary-text-button {
-    margin-top: 14px;
+    margin-top: 12px;
+    padding: 4px 8px;
+    min-height: 28px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
+    align-items: center;
+    justify-content: center;
     font-size: 13px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: #4E342E;
 }
 
@@ -722,14 +771,19 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    margin-top: 8px;
+    margin-top: 6px;
 }
 
 /* ===============================================================
-   RESPONSIVE MÀN HÌNH NHỎ
+   RESPONSIVE CHO CÁC TỈ LỆ MÀN HÌNH KHÁC NHAU
 =============================================================== */
+.landing-root--short {
+    padding-top: 20px;
+    padding-bottom: 36px;
+}
+
 .landing-root--compact {
-    padding: 16px 20px;
+    padding: 20px 24px;
 }
 
 .landing-root--compact .showcase-main-column {
@@ -739,7 +793,10 @@
 }
 
 .landing-root--compact .hero-left-column {
-    max-width: 100%;
+    flex-grow: 0;
+    flex-basis: auto;
+    width: 100%;
+    max-width: 560px;
     margin-right: 0;
     margin-bottom: 18px;
     align-items: center;
@@ -767,26 +824,33 @@
 }
 
 .landing-root--compact .hero-cta-primary {
-    height: 50px;
-    min-width: 190px;
-    font-size: 16px;
+    height: 48px;
+    min-width: 186px;
+    font-size: 15px;
 }
 
 .landing-root--compact .hero-cta-secondary-btn {
-    height: 50px;
+    height: 48px;
     min-width: 130px;
     font-size: 15px;
 }
 
 .landing-root--compact .feature-showcase-container {
+    flex-grow: 0;
+    flex-basis: auto;
     width: 100%;
     max-width: 560px;
 }
 
-.landing-root--compact .feature-tab-items {
-    flex-wrap: wrap;
+.landing-root--compact .feature-card {
+    min-height: 0;
+    padding: 18px 20px;
 }
 
-.landing-root--compact .feature-card {
-    padding: 18px 20px;
+.landing-root--compact .feature-desc {
+    min-height: 0;
+}
+
+.landing-root--compact .cozy-modal-card {
+    padding: 20px 22px 18px 22px;
 }
