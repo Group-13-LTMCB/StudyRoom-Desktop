@@ -1,0 +1,652 @@
+#nullable enable
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using CozyFocus.Core;
+using CozyFocus.Models;
+using CozyFocus.Network;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace CozyFocus.UI
+{
+    // ══════════════════════════════════════════════════════════════════════════
+    //  LibraryChatController
+    //  MonoBehaviour nối EphemeralChatStore + IChatTransport + UI Toolkit.
+    //
+    //  Luồng chính:
+    //    OnEnable  → Khởi tạo Store / Transport → ConnectAsync → đăng ký sự kiện UI
+    //    Update()  → Rút ConcurrentQueue → TryAddMessage → tạo Label → auto-scroll
+    //               → Mỗi 1 giây: PurgeExpiredMessages → RemoveFromHierarchy
+    //    OnDisable → Huỷ event, DisconnectAsync, Clear RAM
+    //    OnDestroy → Dispose transport, Dispose CancellationTokenSource
+    // ══════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Controller kết nối <see cref="EphemeralChatStore"/>, <see cref="IChatTransport"/>,
+    /// và UI Toolkit (LibraryChat.uxml) thành một widget chat hoàn chỉnh.
+    /// </summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class LibraryChatController : MonoBehaviour
+    {
+        // ── Inspector Fields ────────────────────────────────────────────────
+
+        [Header("Mode")]
+        [Tooltip("Bật để chạy độc lập không cần Library Scene hay FocusSessionManager.")]
+        [SerializeField] private bool _standaloneTestMode = false;
+
+        [Tooltip("Dùng MockChatTransport (offline) thay vì Supabase Broadcast.")]
+        [SerializeField] private bool _useMockTransport = false;
+
+        [Header("Chat Config")]
+        [Tooltip("Tên kênh Realtime mặc định.")]
+        [SerializeField] private string _defaultRoomChannel = "room:library_1";
+
+        [Tooltip("TTL tin nhắn tính bằng giây (mặc định 600 = 10 phút).")]
+        [SerializeField] private int _messageTtlSeconds = 600;
+
+        [Tooltip("Thời gian cooldown tối thiểu giữa hai lần gửi (giây).")]
+        [SerializeField] private float _sendCooldownSeconds = 0.8f;
+
+        [Header("Standalone Test")]
+        [Tooltip("Tên hiển thị khi chạy Standalone Test Mode.")]
+        [SerializeField] private string _standaloneStudentName = "SV Test";
+
+        // ── UXML name constants ─────────────────────────────────────────────
+
+        private const string NameChatPanel       = "chat-panel";
+        private const string NameChatToggleBtn   = "chat-toggle-btn";
+        private const string NameChatIcon        = "chat-icon";
+        private const string NameChatChevron     = "chat-chevron";
+        private const string NameUnreadBadge     = "chat-unread-badge";
+        private const string NameMessageList     = "chat-message-list";
+        private const string NameInputField      = "chat-input-field";
+        private const string NameSendBtn         = "chat-send-btn";
+
+        private const string ClassCollapsed      = "chat-panel--collapsed";
+        private const string ClassExpanded       = "chat-panel--expanded";
+        private const string ClassUnreadHidden   = "chat-unread-badge--hidden";
+        private const string ClassMsgRow         = "chat-message-row";
+        private const string ClassMsgLabel       = "chat-message-label";
+
+        // ── Runtime State ───────────────────────────────────────────────────
+
+        private ILibraryChatContextProvider? _context;
+        private EphemeralChatStore?          _store;
+        private IChatTransport?              _transport;
+
+        // Thread-safe incoming message queue (producer: WebSocket thread, consumer: Update)
+        private readonly ConcurrentQueue<ChatMessage> _incomingQueue = new();
+
+        // Map MessageId → VisualElement row để xóa đúng phần tử khi purge
+        private readonly Dictionary<string, VisualElement> _messageElements = new();
+
+        private CancellationTokenSource? _cts;
+
+        // ── UI references ───────────────────────────────────────────────────
+
+        private VisualElement? _chatPanel;
+        private Button?        _toggleBtn;
+        private VisualElement? _chatIcon;
+        private VisualElement? _chatChevron;
+        private Label?         _unreadBadge;
+        private ScrollView?    _messageList;
+        private TextField?     _inputField;
+        private Button?        _sendBtn;
+
+        private bool  _isPanelExpanded   = true;    // mặc định thu gọn khi Start
+        private int   _unreadCount        = 0;
+        private float _lastSendTime       = -999f;
+        private float _nextPurgeTime      = 0f;
+
+        // ── Unity Lifecycle ─────────────────────────────────────────────────
+
+        private void OnEnable()
+        {
+            InitContext();
+
+            if (!ShouldActivate())
+            {
+                SetRootVisible(false);
+                enabled = false;
+                return;
+            }
+
+            SetRootVisible(true);
+            InitStore();
+            _nextPurgeTime = Time.unscaledTime + 1f;
+            BindUI();
+            _ = ConnectTransportAsync();
+        }
+
+        private void Update()
+        {
+            DrainIncomingQueue();
+
+            // Mỗi 1 giây: dọn tin hết hạn
+            if (Time.unscaledTime >= _nextPurgeTime)
+            {
+                _nextPurgeTime = Time.unscaledTime + 1f;
+                PurgeExpiredFromUI();
+            }
+        }
+
+        private void OnDisable()
+        {
+            UnbindUI();
+
+            _cts?.Cancel();
+            _cts?.Dispose();
+            _cts = null;
+
+            IChatTransport? transportToClose = _transport;
+            _transport = null;
+            _ = DisconnectAndDisposeTransportAsync(transportToClose);
+
+            _store?.Clear();
+            _messageElements.Clear();
+            _messageList?.Clear();
+            while (_incomingQueue.TryDequeue(out _)) { }
+        }
+
+        private void OnDestroy()
+        {
+            _cts?.Cancel();
+            _cts?.Dispose();
+            _cts = null;
+
+            if (_transport != null)
+            {
+                _transport.OnMessageReceived -= OnMessageReceived;
+                _transport.OnTransportError  -= OnTransportError;
+                _transport.Dispose();
+                _transport = null;
+            }
+        }
+
+        // ── Context / Activation ────────────────────────────────────────────
+
+        private void InitContext()
+        {
+            if (_standaloneTestMode)
+            {
+                // Tìm StandaloneLibraryChatContextProvider trên cùng GameObject hoặc tạo mới
+                var existing = GetComponent<StandaloneLibraryChatContextProvider>();
+                if (existing == null)
+                {
+                    existing = gameObject.AddComponent<StandaloneLibraryChatContextProvider>();
+                    existing.Configure(_defaultRoomChannel, _standaloneStudentName);
+                }
+                _context = existing;
+            }
+            else
+            {
+                _context = GetComponent<RuntimeLibraryChatContextProvider>()
+                        ?? gameObject.AddComponent<RuntimeLibraryChatContextProvider>();
+            }
+        }
+
+        private bool ShouldActivate()
+        {
+            if (_context == null) return false;
+            return _standaloneTestMode
+                || (_context.IsInLibraryScene && _context.IsFocusSessionActive);
+        }
+
+        // ── Store ────────────────────────────────────────────────────────────
+
+        private void InitStore()
+        {
+            _store = new EphemeralChatStore(
+                clock:            SystemClock.Instance,
+                ttlSeconds:       Mathf.Max(1, _messageTtlSeconds),
+                maxMessages:      100,
+                maxContentLength: 200);
+        }
+
+        // ── Transport ────────────────────────────────────────────────────────
+
+        private async Task ConnectTransportAsync()
+        {
+            _cts?.Cancel();
+            _cts?.Dispose();
+            _cts = new CancellationTokenSource();
+            CancellationToken ct = _cts.Token;
+
+            IChatTransport? previous = _transport;
+            _transport = null;
+            if (previous != null)
+                await DisconnectAndDisposeTransportAsync(previous);
+
+            string channel = _context?.RoomChannelName ?? _defaultRoomChannel;
+            if (string.IsNullOrWhiteSpace(channel)) channel = _defaultRoomChannel;
+
+            try
+            {
+                IChatTransport transport = _useMockTransport
+                    ? new MockChatTransport(simulateSelfEcho: true)
+                    : new SupabaseBroadcastChatTransport(
+                        () => SupabaseManager.Instance?.Client);
+
+                transport.OnMessageReceived += OnMessageReceived;
+                transport.OnTransportError  += OnTransportError;
+                _transport = transport;
+
+                await transport.ConnectAsync(channel, ct);
+
+                if (ct.IsCancellationRequested || !isActiveAndEnabled)
+                {
+                    if (_transport == transport) _transport = null;
+                    await DisconnectAndDisposeTransportAsync(transport);
+                    return;
+                }
+
+                Debug.Log($"[LibraryChatController] Connected → {channel}");
+            }
+            catch (OperationCanceledException)
+            {
+                Debug.Log("[LibraryChatController] ConnectAsync cancelled.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[LibraryChatController] ConnectAsync failed: {ex.Message}");
+            }
+        }
+
+        private async Task DisconnectAndDisposeTransportAsync(IChatTransport? transport)
+        {
+            if (transport == null) return;
+
+            transport.OnMessageReceived -= OnMessageReceived;
+            transport.OnTransportError  -= OnTransportError;
+
+            try
+            {
+                await transport.DisconnectAsync();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LibraryChatController] DisconnectAsync error: {ex.Message}");
+            }
+            finally
+            {
+                transport.Dispose();
+            }
+        }
+
+        // ── Incoming message callback (called on thread-pool thread) ─────────
+
+        /// <summary>
+        /// Thread-safe: chỉ đẩy vào ConcurrentQueue — không chạm UI.
+        /// Drain thực sự diễn ra trong <see cref="Update"/> trên Main Thread.
+        /// </summary>
+        private void OnMessageReceived(ChatMessage message)
+        {
+            _incomingQueue.Enqueue(message);
+        }
+
+        private void OnTransportError(string description)
+        {
+            // Chỉ log — không throw. UI không bị vỡ.
+            Debug.LogWarning($"[LibraryChatController] Transport error: {description}");
+        }
+
+        // ── Main-thread message drain ────────────────────────────────────────
+
+        private void DrainIncomingQueue()
+        {
+            if (_store == null || _messageList == null) return;
+
+            bool addedAny = false;
+
+            while (_incomingQueue.TryDequeue(out ChatMessage? raw))
+            {
+                if (raw == null) continue;
+
+                bool added = _store.TryAddMessage(
+                    rawMessage:        raw,
+                    sanitizedMessage:  out ChatMessage? sanitized,
+                    evictedMessageIds: out List<string> evicted);
+
+                // Xoá UI cho các tin bị evict do vượt maxMessages
+                foreach (string evictedId in evicted)
+                    RemoveMessageElement(evictedId);
+
+                if (!added || sanitized == null) continue;
+
+                // Tạo Label (enableRichText = false để tránh lỗi UI Toolkit)
+                var label = new Label(sanitized.FormatDisplayLine())
+                {
+                    enableRichText = false
+                };
+                label.AddToClassList(ClassMsgLabel);
+
+                var row = new VisualElement();
+                row.AddToClassList(ClassMsgRow);
+                row.Add(label);
+
+                _messageList.contentContainer.Add(row);
+                _messageElements[sanitized.MessageId] = row;
+                addedAny = true;
+
+                // Hiển thị unread badge nếu panel đang thu gọn
+                if (!_isPanelExpanded)
+                {
+                    _unreadCount++;
+                    ShowUnreadBadge(true);
+                }
+            }
+
+            if (addedAny)
+                ScrollToBottom();
+        }
+
+        // ── Purge expired messages ───────────────────────────────────────────
+
+        private void PurgeExpiredFromUI()
+        {
+            if (_store == null) return;
+
+            IReadOnlyList<string> expired = _store.PurgeExpiredMessages();
+            foreach (string id in expired)
+                RemoveMessageElement(id);
+        }
+
+        private void RemoveMessageElement(string messageId)
+        {
+            if (_messageElements.TryGetValue(messageId, out VisualElement? el))
+            {
+                el.RemoveFromHierarchy();
+                _messageElements.Remove(messageId);
+            }
+        }
+
+        // ── UI Binding ───────────────────────────────────────────────────────
+
+        private void SetRootVisible(bool visible)
+        {
+            var doc = GetComponent<UIDocument>();
+            if (doc?.rootVisualElement == null) return;
+            doc.rootVisualElement.style.display = visible
+                ? StyleKeyword.Null
+                : DisplayStyle.None;
+        }
+
+        private void BindUI()
+        {
+            var doc = GetComponent<UIDocument>();
+            if (doc?.rootVisualElement == null)
+            {
+                Debug.LogError("[LibraryChatController] UIDocument hoặc rootVisualElement là null.");
+                return;
+            }
+
+            VisualElement root = doc.rootVisualElement;
+
+            _chatPanel   = root.Q<VisualElement>(NameChatPanel);
+            _toggleBtn   = root.Q<Button>(NameChatToggleBtn);
+            _chatIcon    = root.Q<VisualElement>(NameChatIcon);
+            _chatChevron = root.Q<VisualElement>(NameChatChevron);
+            _unreadBadge = root.Q<Label>(NameUnreadBadge);
+            _messageList = root.Q<ScrollView>(NameMessageList);
+            _inputField  = root.Q<TextField>(NameInputField);
+            _sendBtn     = root.Q<Button>(NameSendBtn);
+
+            if (_chatPanel == null || _toggleBtn == null || _messageList == null
+                || _inputField == null || _sendBtn == null)
+            {
+                Debug.LogError("[LibraryChatController] Không tìm thấy đủ các phần tử UXML. " +
+                               "Hãy kiểm tra name trong LibraryChat.uxml.");
+                return;
+            }
+
+            // Vẽ icon vector nét mảnh bằng Painter2D (chat bubble & chevron)
+            if (_chatIcon != null)
+            {
+                _chatIcon.generateVisualContent -= OnGenerateChatIcon;
+                _chatIcon.generateVisualContent += OnGenerateChatIcon;
+                _chatIcon.MarkDirtyRepaint();
+            }
+
+            if (_chatChevron != null)
+            {
+                _chatChevron.generateVisualContent -= OnGenerateChatChevron;
+                _chatChevron.generateVisualContent += OnGenerateChatChevron;
+            }
+
+            // Xoá các tin nhắn mẫu trong LibraryChat.uxml trước khi hiển thị dữ liệu thật
+            _messageList.Clear();
+
+            // Mặc định: thu gọn panel và ẩn unread badge
+            _unreadCount = 0;
+            ShowUnreadBadge(false);
+            SetPanelCollapsed(collapsed: true);
+
+            // Toggle button
+            _toggleBtn.clicked += OnToggleClicked;
+
+            // Gửi bằng nút
+            _sendBtn.clicked += OnSendClicked;
+
+            // Gửi bằng Enter (TrickleDown để bắt sự kiện trước các phần tử con)
+            _inputField.RegisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
+        }
+
+        private void UnbindUI()
+        {
+            if (_toggleBtn != null)   _toggleBtn.clicked                 -= OnToggleClicked;
+            if (_chatIcon != null)    _chatIcon.generateVisualContent    -= OnGenerateChatIcon;
+            if (_chatChevron != null) _chatChevron.generateVisualContent -= OnGenerateChatChevron;
+            if (_sendBtn != null)     _sendBtn.clicked                   -= OnSendClicked;
+            if (_inputField != null)  _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
+        }
+
+        // ── Toggle Panel ─────────────────────────────────────────────────────
+
+        private void OnToggleClicked()
+        {
+            SetPanelCollapsed(_isPanelExpanded);  // flip
+        }
+
+        private void SetPanelCollapsed(bool collapsed)
+        {
+            if (_chatPanel == null || _toggleBtn == null) return;
+
+            _isPanelExpanded = !collapsed;
+
+            if (collapsed)
+            {
+                _chatPanel.RemoveFromClassList(ClassExpanded);
+                _chatPanel.AddToClassList(ClassCollapsed);
+            }
+            else
+            {
+                _chatPanel.RemoveFromClassList(ClassCollapsed);
+                _chatPanel.AddToClassList(ClassExpanded);
+
+                // Reset unread badge khi mở panel
+                _unreadCount = 0;
+                ShowUnreadBadge(false);
+                ScrollToBottom();
+            }
+
+            _chatChevron?.MarkDirtyRepaint();
+        }
+
+        // ── Vector Icon Drawing (Painter2D) ──────────────────────────────────
+
+        /// <summary>
+        /// Vẽ biểu tượng khung hội thoại nét mảnh màu trắng (hình chữ nhật bo góc có đuôi nhỏ góc dưới trái).
+        /// </summary>
+        private static void OnGenerateChatIcon(MeshGenerationContext mgc)
+        {
+            Rect rect = mgc.visualElement.contentRect;
+            if (rect.width <= 0f || rect.height <= 0f) return;
+
+            float w = rect.width;
+            float h = rect.height;
+
+            float left = rect.x + w * 0.115f;
+            float right = rect.x + w * 0.885f;
+            float top = rect.y + h * 0.135f;
+            float bottom = rect.y + h * 0.725f;
+            float tailBottom = rect.y + h * 0.885f;
+            float tailJoinX = left + w * 0.21f;
+            float rad = Mathf.Min(w, h) * 0.12f;
+
+            Painter2D painter = mgc.painter2D;
+            painter.strokeColor = Color.white;
+            painter.lineWidth = Mathf.Clamp(Mathf.Min(w, h) * 0.08f, 1.5f, 2.2f);
+            painter.lineCap = LineCap.Round;
+            painter.lineJoin = LineJoin.Round;
+
+            painter.BeginPath();
+            painter.MoveTo(new Vector2(left, top + rad));
+            painter.QuadraticCurveTo(new Vector2(left, top), new Vector2(left + rad, top));
+            painter.LineTo(new Vector2(right - rad, top));
+            painter.QuadraticCurveTo(new Vector2(right, top), new Vector2(right, top + rad));
+            painter.LineTo(new Vector2(right, bottom - rad));
+            painter.QuadraticCurveTo(new Vector2(right, bottom), new Vector2(right - rad, bottom));
+            painter.LineTo(new Vector2(tailJoinX, bottom));
+            painter.LineTo(new Vector2(left, tailBottom));
+            painter.ClosePath();
+            painter.Stroke();
+        }
+
+        /// <summary>
+        /// Vẽ mũi tên chữ V mảnh màu trắng: mở rộng quay xuống (v), thu gọn quay lên (^).
+        /// </summary>
+        private void OnGenerateChatChevron(MeshGenerationContext mgc)
+        {
+            Rect rect = mgc.visualElement.contentRect;
+            if (rect.width <= 0f || rect.height <= 0f) return;
+
+            float cx = rect.x + rect.width * 0.5f;
+            float cy = rect.y + rect.height * 0.5f;
+            float dx = rect.width * 0.30f;
+            float dy = rect.height * 0.15f;
+
+            float edgeY = _isPanelExpanded ? cy - dy : cy + dy;
+            float tipY = _isPanelExpanded ? cy + dy : cy - dy;
+
+            Painter2D painter = mgc.painter2D;
+            painter.strokeColor = Color.white;
+            painter.lineWidth = Mathf.Clamp(Mathf.Min(rect.width, rect.height) * 0.125f, 1.5f, 2.2f);
+            painter.lineCap = LineCap.Round;
+            painter.lineJoin = LineJoin.Round;
+
+            painter.BeginPath();
+            painter.MoveTo(new Vector2(cx - dx, edgeY));
+            painter.LineTo(new Vector2(cx, tipY));
+            painter.LineTo(new Vector2(cx + dx, edgeY));
+            painter.Stroke();
+        }
+
+        private void ShowUnreadBadge(bool show)
+        {
+            if (_unreadBadge == null) return;
+
+            if (show)
+                _unreadBadge.RemoveFromClassList(ClassUnreadHidden);
+            else
+                _unreadBadge.AddToClassList(ClassUnreadHidden);
+        }
+
+        // ── Send Message ─────────────────────────────────────────────────────
+
+        private void OnSendClicked() => TrySendMessage();
+
+        private void OnInputKeyDown(KeyDownEvent evt)
+        {
+            if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter)
+            {
+                TrySendMessage();
+                evt.StopPropagation();
+            }
+        }
+
+        private void TrySendMessage()
+        {
+            if (_transport == null || !_transport.IsConnected) return;
+            if (_inputField == null) return;
+
+            // Cooldown
+            if (Time.unscaledTime - _lastSendTime < _sendCooldownSeconds) return;
+
+            string text = _inputField.value?.Trim() ?? string.Empty;
+            if (text.Length == 0) return;
+
+            _lastSendTime = Time.unscaledTime;
+
+            // Xóa ô nhập ngay lập tức (trên Main Thread)
+            _inputField.SetValueWithoutNotify(string.Empty);
+            _inputField.Focus();
+
+            string userId = _context?.CurrentUserId ?? Guid.NewGuid().ToString("N");
+            string studentName = _standaloneTestMode && !string.IsNullOrWhiteSpace(_standaloneStudentName)
+                ? _standaloneStudentName
+                : (!string.IsNullOrWhiteSpace(_context?.CurrentStudentName) ? _context!.CurrentStudentName : "Sinh viên");
+
+            var message = new ChatMessage(
+                messageId:           Guid.NewGuid().ToString("N"),
+                senderId:            userId,
+                studentName:         studentName,
+                content:             text,
+                createdAtUtcSeconds: DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+            _ = SendAsync(message);
+        }
+
+        private async Task SendAsync(ChatMessage message)
+        {
+            if (_transport == null) return;
+            try
+            {
+                await _transport.SendMessageAsync(message,
+                    _cts?.Token ?? CancellationToken.None);
+            }
+            catch (OperationCanceledException) { /* đã huỷ — bỏ qua */ }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LibraryChatController] SendMessageAsync failed: {ex.Message}");
+            }
+        }
+
+        // ── Auto-scroll ──────────────────────────────────────────────────────
+
+        private void ScrollToBottom()
+        {
+            // Dùng schedule để đảm bảo layout đã xong trước khi scroll
+            _messageList?.schedule.Execute(() =>
+            {
+                if (_messageList == null || _messageList.contentContainer.childCount == 0) return;
+                _messageList.ScrollTo(_messageList.contentContainer.ElementAt(
+                    _messageList.contentContainer.childCount - 1));
+            });
+        }
+
+        // ── Context Menu (Editor debug) ──────────────────────────────────────
+
+        [ContextMenu("Mock: Simulate Incoming Message")]
+        private void SimulateIncomingMessage()
+        {
+            if (_transport is MockChatTransport mock)
+            {
+                mock.SimulateIncomingMessage("SV Debug", $"Test message @ {DateTime.Now:HH:mm:ss}");
+            }
+            else
+            {
+                // Inject thẳng vào queue để hoạt động với cả Supabase transport
+                var msg = new ChatMessage(
+                    messageId:           Guid.NewGuid().ToString("N"),
+                    senderId:            "debug-sender",
+                    studentName:         "SV Debug",
+                    content:             $"[Debug] Tin giả @ {DateTime.Now:HH:mm:ss}",
+                    createdAtUtcSeconds: DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                _incomingQueue.Enqueue(msg);
+            }
+        }
+    }
+}
