@@ -1,0 +1,104 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:uie="UnityEditor.UIElements"
+         xsi="http://www.w3.org/2001/XMLSchema-instance"
+         engine="UnityEngine.UIElements"
+         noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd"
+         editor-extension-mode="False">
+
+    <Style src="LibraryChat.uss" />
+
+    <!--
+        LibraryChat.uxml
+        VNU Focus — Library Chat Widget
+        Converted from design_ref/stitch_chat/chat.html → Unity 6 UI Toolkit
+        Root covers fullscreen; picking-mode Ignore so it never blocks the scene.
+        Chat panel anchored: position absolute, left 24px, bottom 24px.
+    -->
+
+    <!-- Full-screen transparent root — passes all pointer events through -->
+    <ui:VisualElement name="chat-screen-root"
+                      picking-mode="Ignore"
+                      class="chat-screen-root">
+
+        <!--
+            Chat panel wrapper anchored to bottom-left.
+            C# code toggles collapsed / expanded modifier classes.
+        -->
+        <ui:VisualElement name="chat-panel"
+                          picking-mode="Ignore"
+                          class="chat-panel chat-panel--expanded">
+
+            <!-- ── Header: Toggle button + unread badge ── -->
+            <ui:VisualElement name="chat-header"
+                              picking-mode="Ignore"
+                              class="chat-header">
+                <ui:Button name="chat-toggle-btn"
+                           text=""
+                           class="chat-toggle-btn">
+                    <ui:VisualElement name="chat-icon"
+                                      picking-mode="Ignore"
+                                      class="chat-icon" />
+                    <ui:Label name="chat-toggle-label"
+                              text="Chat"
+                              picking-mode="Ignore"
+                              class="chat-toggle-label" />
+                    <ui:VisualElement name="chat-chevron"
+                                      picking-mode="Ignore"
+                                      class="chat-chevron" />
+                </ui:Button>
+
+                <!-- Badge: hidden via hidden modifier class -->
+                <ui:Label name="chat-unread-badge"
+                          text=""
+                          picking-mode="Ignore"
+                          class="chat-unread-badge" />
+            </ui:VisualElement>
+
+            <!-- ── Body (messages + input) — hidden when panel is collapsed ── -->
+            <ui:VisualElement name="chat-body" class="chat-body">
+
+                <!-- Scrollable message list -->
+                <ui:ScrollView name="chat-message-list"
+                               class="chat-message-list"
+                               mode="Vertical"
+                               vertical-scroller-visibility="Auto"
+                               horizontal-scroller-visibility="Hidden">
+
+                    <!-- Sample messages (populated at runtime by ChatController) -->
+                    <ui:VisualElement class="chat-message-row">
+                        <ui:Label class="chat-message-label"
+                                  text="[Nguyễn Văn A]: Cùng cố gắng vượt qua kỳ thi nhé các bạn!" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="chat-message-row">
+                        <ui:Label class="chat-message-label"
+                                  text="[Trần Thị B]: Đang ôn Giải tích 1 căng quá..." />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="chat-message-row">
+                        <ui:Label class="chat-message-label"
+                                  text="[Lê Minh C]: Ai đang chạy phiên 45 phút không, cố lên!" />
+                    </ui:VisualElement>
+
+                </ui:ScrollView>
+
+                <!-- Input row -->
+                <ui:VisualElement name="chat-input-row" class="chat-input-row">
+                    <ui:TextField name="chat-input-field"
+                                  class="chat-input-field"
+                                  placeholder-text="Nhập tin nhắn thư viện..." />
+                    <ui:Button name="chat-send-btn"
+                               text="Gửi"
+                               class="chat-send-btn" />
+                </ui:VisualElement>
+
+            </ui:VisualElement>
+            <!-- /chat-body -->
+
+        </ui:VisualElement>
+        <!-- /chat-panel -->
+
+    </ui:VisualElement>
+    <!-- /chat-screen-root -->
+
+</ui:UXML>
