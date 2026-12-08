@@ -1,4 +1,4 @@
-﻿.hidden {
+.hidden {
     display: none;
 }
 
@@ -6,19 +6,17 @@
     width: 100%;
     height: 100%;
     position: relative;
-    background-color: #1A1412;
+    background-color: #F3EFE6;
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    padding: 32px 56px 96px 56px;
+    padding: 24px 32px;
 }
 
 .bg-viewport {
     position: absolute;
     top: 0;
     left: 0;
-    right: 0;
-    bottom: 0;
     width: 100%;
     height: 100%;
     background-size: cover;
@@ -32,7 +30,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(24, 15, 11, 0.06);
+    background-color: rgba(255, 248, 235, 0.08);
 }
 
 .lamp-green-dot {
@@ -45,38 +43,33 @@
 }
 
 /* ===============================================================
-   BỐ CỤC 2 CỘT CHO LAPTOP & DESKTOP
+   LAYOUT V3 - BỐ CỤC 1 CỘT Ở GIỮA
 =============================================================== */
 .showcase-main-column {
     width: 100%;
-    max-width: 1160px;
-    flex-direction: row;
+    max-width: 720px;
+    flex-direction: column;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
 }
 
 .hero-left-column {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    max-width: 495px;
-    margin-right: 32px;
-    align-items: flex-start;
+    flex-grow: 0;
+    flex-basis: auto;
+    width: 100%;
+    max-width: 720px;
+    margin-right: 0;
+    margin-bottom: 22px;
+    align-items: center;
     justify-content: center;
 }
 
 .hero-header-block {
     width: 100%;
-    align-items: flex-start;
-    background-color: rgba(255, 253, 245, 0.94);
-    border-width: 3px;
-    border-bottom-width: 7px;
-    border-top-color: #4E342E;
-    border-right-color: #4E342E;
-    border-bottom-color: #3E2723;
-    border-left-color: #4E342E;
-    border-radius: 24px;
-    padding: 24px 28px;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 0;
     margin-bottom: 18px;
 }
 
@@ -84,171 +77,229 @@
     flex-direction: row;
     align-items: center;
     background-color: #3E2723;
-    border-width: 1.5px;
-    border-top-color: #6D4C41;
-    border-right-color: #6D4C41;
-    border-bottom-color: #2A1D18;
-    border-left-color: #6D4C41;
-    border-radius: 16px;
-    padding: 5px 13px;
+    border-width: 0;
+    border-radius: 22px;
+    padding: 8px 18px;
     margin-bottom: 14px;
 }
 
 .hero-kicker-text {
-    font-size: 13px;
+    font-size: 18px;
     -unity-font-style: bold;
-    color: #FFFDE7;
+    color: #FFF8E1;
 }
 
 .hero-title {
-    font-size: 40px;
+    font-size: 44px;
     -unity-font-style: bold;
     color: #3E2723;
-    -unity-text-align: middle-left;
+    -unity-text-align: middle-center;
     letter-spacing: -0.5px;
     white-space: normal;
 }
 
 .hero-subtitle {
-    max-width: 460px;
-    font-size: 16px;
+    max-width: 480px;
+    font-size: 17px;
     color: #4E342E;
     white-space: normal;
-    -unity-text-align: middle-left;
-    margin-top: 10px;
+    -unity-text-align: middle-center;
+    margin-top: 8px;
 }
 
-/* ===============================================================
-   CỤM NÚT CTA CHÍNH
-=============================================================== */
 .hero-cta-row {
-    flex-direction: row;
-    flex-wrap: wrap;
+    flex-direction: column;
+    flex-wrap: nowrap;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
 }
 
 .hero-cta-primary {
     height: 52px;
-    min-width: 204px;
+    min-width: 260px;
     border-radius: 26px;
-    background-color: #42A5F5;
-    border-top-width: 2px;
-    border-left-width: 2px;
-    border-right-width: 2px;
-    border-bottom-width: 6px;
-    border-top-color: #90CAF9;
-    border-left-color: #1E88E5;
-    border-right-color: #1E88E5;
-    border-bottom-color: #1565C0;
+    background-color: #2E7D32;
+    border-width: 0;
+    border-bottom-width: 4px;
+    border-color: #1B5E20;
     padding: 0 28px;
-    margin-right: 12px;
-    margin-bottom: 4px;
+    margin-right: 0;
+    margin-bottom: 6px;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 17px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
     color: #FFFDF5;
+    transition-property: background-color, translate;
+    transition-duration: 0.12s;
 }
 
 .hero-cta-primary:hover {
-    background-color: #1E88E5;
+    background-color: #388E3C;
+    translate: 0 -1px;
 }
 
 .hero-cta-primary:active {
-    background-color: #1565C0;
-    border-bottom-width: 3px;
-    translate: 0 3px;
+    background-color: #1B5E20;
+    border-bottom-width: 2px;
+    translate: 0 2px;
+}
+
+.login-link-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
+}
+
+.login-link-hint {
+    font-size: 14px;
+    color: #3E2723;
 }
 
 .hero-cta-secondary-btn {
-    height: 52px;
-    min-width: 146px;
-    border-radius: 26px;
-    background-color: rgba(62, 39, 35, 0.94);
-    border-top-width: 2px;
-    border-left-width: 2px;
-    border-right-width: 2px;
-    border-bottom-width: 6px;
-    border-top-color: #8D6E63;
-    border-left-color: #4E342E;
-    border-right-color: #4E342E;
-    border-bottom-color: #2A1D18;
-    padding: 0 24px;
-    margin-bottom: 4px;
+    height: 30px;
+    min-width: 0;
+    padding: 0 8px;
+    margin: 0 0 0 2px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 10px;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 14px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
-    color: #FFFDE7;
+    color: #2E7D32;
 }
 
 .hero-cta-secondary-btn:hover {
-    background-color: #4E342E;
-    color: #FFFFFF;
+    background-color: #FFF8E1;
+    color: #1B5E20;
 }
 
 .hero-cta-secondary-btn:active {
+    border-bottom-width: 1px;
+}
+
+/* Thanh trạng thái phiên đã lưu trên màn hình chính */
+.saved-session-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding: 7px 12px 7px 14px;
+    background-color: rgba(255, 253, 245, 0.96);
+    border-width: 1.5px;
     border-bottom-width: 3px;
-    translate: 0 3px;
+    border-color: #4E342E;
+    border-bottom-color: #3E2723;
+    border-radius: 16px;
+}
+
+.saved-session-info {
+    flex-direction: row;
+    align-items: center;
+    margin-right: 12px;
+}
+
+.saved-session-text {
+    font-size: 12.5px;
+    -unity-font-style: bold;
+    color: #3E2723;
+}
+
+.saved-session-actions {
+    flex-direction: row;
+    align-items: center;
+}
+
+.saved-session-resume-btn {
+    height: 26px;
+    border-radius: 13px;
+    background-color: #2E7D32;
+    border-width: 0;
+    padding: 0 11px;
+    margin: 0 6px 0 0;
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #FFFDF5;
+}
+
+.saved-session-resume-btn:hover {
+    background-color: #388E3C;
+}
+
+.saved-session-logout-btn {
+    height: 26px;
+    border-radius: 13px;
+    background-color: #EFE2CE;
+    border-width: 0;
+    padding: 0 10px;
+    margin: 0;
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #4E342E;
+}
+
+.saved-session-logout-btn:hover {
+    background-color: #FFEBEE;
+    color: #B71C1C;
 }
 
 /* ===============================================================
-   CỘT PHẢI: THẺ TÍNH NĂNG & DOCK CHUYỂN TAB
+   THẺ TÍNH NĂNG & DOCK CHUYỂN TAB
 =============================================================== */
 .feature-showcase-container {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    max-width: 610px;
-    align-items: stretch;
+    flex-grow: 0;
+    flex-basis: auto;
+    width: 100%;
+    max-width: 620px;
+    align-items: center;
+}
+
+.feature-card-row {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
 }
 
 .feature-card {
-    width: 100%;
-    min-height: 228px;
+    width: auto;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin: 0 12px;
     justify-content: space-between;
-    background-color: rgba(255, 253, 245, 0.97);
-    border-width: 3px;
-    border-bottom-width: 7px;
-    border-top-color: #4E342E;
-    border-right-color: #4E342E;
-    border-bottom-color: #3E2723;
-    border-left-color: #4E342E;
-    border-radius: 24px;
-    padding: 24px 26px;
+    background-color: #FFFBEF;
+    border-width: 1.5px;
+    border-bottom-width: 3px;
+    border-color: #D7C2A8;
+    border-bottom-color: #BFA588;
+    border-radius: 22px;
+    padding: 18px 22px;
     overflow: hidden;
 }
 
 .feature-card-accent {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 6px;
-    background-color: #4CAF50;
+    display: none;
 }
 
 .feature-card-header {
     flex-direction: row;
     align-items: center;
-    margin-top: 4px;
-    margin-bottom: 12px;
+    margin-top: 2px;
+    margin-bottom: 10px;
 }
 
 .feature-icon-badge {
-    width: 50px;
-    height: 50px;
-    border-radius: 15px;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
     background-color: #4CAF50;
-    border-width: 2px;
-    border-bottom-width: 4px;
-    border-top-color: rgba(255, 255, 255, 0.45);
-    border-right-color: rgba(62, 39, 35, 0.35);
-    border-bottom-color: #3E2723;
-    border-left-color: rgba(62, 39, 35, 0.35);
+    border-width: 0;
     align-items: center;
     justify-content: center;
     margin-right: 14px;
@@ -256,8 +307,8 @@
 }
 
 .feature-icon-glyph {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
 }
 
 .feature-header-texts {
@@ -274,7 +325,7 @@
 }
 
 .feature-title {
-    font-size: 20px;
+    font-size: 19px;
     -unity-font-style: bold;
     color: #3E2723;
     white-space: normal;
@@ -284,11 +335,7 @@
     height: 28px;
     border-radius: 14px;
     background-color: #E8F5E9;
-    border-width: 1.5px;
-    border-top-color: #81C784;
-    border-right-color: #81C784;
-    border-bottom-color: #66BB6A;
-    border-left-color: #81C784;
+    border-width: 0;
     padding: 0 12px;
     align-items: center;
     justify-content: center;
@@ -304,23 +351,20 @@
 
 .feature-desc {
     font-size: 15px;
-    color: #4E342E;
+    color: #5D4037;
     white-space: normal;
-    min-height: 42px;
-    margin-bottom: 14px;
+    min-height: 40px;
+    margin-top: 2px;
+    margin-bottom: 10px;
 }
 
 .feature-preview-strip {
     flex-direction: row;
     align-items: center;
-    background-color: #FFF8E1;
-    border-width: 1.5px;
-    border-top-color: #D7CCC8;
-    border-right-color: #D7CCC8;
-    border-bottom-color: #BCAAA4;
-    border-left-color: #D7CCC8;
-    border-radius: 13px;
-    padding: 11px 14px;
+    background-color: #3E2723;
+    border-width: 0;
+    border-radius: 14px;
+    padding: 10px 14px;
 }
 
 .feature-preview-dot {
@@ -335,37 +379,17 @@
 .feature-preview-text {
     font-size: 13px;
     -unity-font-style: bold;
-    color: #3E2723;
+    color: #FFF8E1;
     white-space: normal;
 }
 
-.feature-tab-bar {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 14px;
-    padding: 8px 10px;
-    background-color: rgba(46, 30, 25, 0.92);
-    border-width: 1.5px;
-    border-bottom-width: 4px;
-    border-top-color: #6D4C41;
-    border-right-color: #4E342E;
-    border-bottom-color: #2A1D18;
-    border-left-color: #4E342E;
-    border-radius: 20px;
-}
-
 .slide-nav-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 15px;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
     background-color: rgba(255, 248, 225, 0.96);
     border-width: 1.5px;
-    border-bottom-width: 3px;
-    border-top-color: #4E342E;
-    border-right-color: #4E342E;
-    border-bottom-color: #3E2723;
-    border-left-color: #4E342E;
+    border-color: #D7C2A8;
     padding: 0;
     align-items: center;
     justify-content: center;
@@ -373,11 +397,8 @@
 }
 
 .slide-nav-btn:hover {
-    background-color: #42A5F5;
-    border-top-color: #1E88E5;
-    border-right-color: #1E88E5;
-    border-bottom-color: #1565C0;
-    border-left-color: #1E88E5;
+    background-color: #E8F5E9;
+    border-color: #4CAF50;
 }
 
 .nav-btn-icon {
@@ -385,12 +406,23 @@
     height: 12px;
 }
 
+.feature-tab-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin-top: 12px;
+    padding: 6px 10px;
+    background-color: #3E2723;
+    border-width: 0;
+    border-radius: 22px;
+}
+
 .feature-tab-items {
     flex-direction: row;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
-    flex-grow: 1;
+    flex-grow: 0;
     flex-shrink: 1;
     margin: 0 4px;
 }
@@ -398,24 +430,23 @@
 .feature-tab-chip {
     height: 30px;
     border-radius: 15px;
-    background-color: rgba(255, 248, 225, 0.14);
+    background-color: rgba(0, 0, 0, 0);
     border-width: 1px;
-    border-top-color: rgba(255, 248, 225, 0.22);
-    border-right-color: rgba(255, 248, 225, 0.22);
-    border-bottom-color: rgba(255, 248, 225, 0.22);
-    border-left-color: rgba(255, 248, 225, 0.22);
-    margin: 2px 2px;
-    padding: 0 8px;
+    border-color: rgba(0, 0, 0, 0);
+    margin: 0 2px;
+    padding: 0 10px;
     align-items: center;
     justify-content: center;
     font-size: 12px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
-    color: #FFF8E1;
+    color: #D9C6B4;
+    transition-property: background-color, color;
+    transition-duration: 0.15s;
 }
 
 .feature-tab-chip:hover {
-    background-color: rgba(255, 248, 225, 0.28);
+    background-color: rgba(255, 248, 225, 0.12);
     color: #FFFDE7;
 }
 
@@ -424,10 +455,7 @@
     background-color: #FFF8E1;
     border-width: 1.5px;
     border-bottom-width: 3px;
-    border-top-color: #66BB6A;
-    border-right-color: #66BB6A;
-    border-bottom-color: #4CAF50;
-    border-left-color: #66BB6A;
+    border-color: #66BB6A;
     color: #3E2723;
 }
 
@@ -437,45 +465,204 @@
 }
 
 /* ===============================================================
-   FORM & NÚT BẤM MODAL
+   MODAL XÁC THỰC (ĐỒNG BỘ TÔNG GỖ ẤM #3E2723 & XANH COZY #2E7D32)
 =============================================================== */
-.cta-blue-button {
-    height: 46px;
-    margin-top: 6px;
-    background-color: #42A5F5;
-    border-top-width: 2px;
-    border-left-width: 2px;
-    border-right-width: 2px;
-    border-bottom-width: 5px;
-    border-top-color: #90CAF9;
-    border-left-color: #1E88E5;
-    border-right-color: #1E88E5;
-    border-bottom-color: #1565C0;
+.modal-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(28, 18, 14, 0.72);
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.cozy-modal-card {
+    width: 416px;
+    max-width: 94%;
+    max-height: 94%;
+    background-color: #FFFDF5;
+    border-width: 2.5px;
+    border-bottom-width: 6px;
+    border-top-color: #5D4037;
+    border-left-color: #5D4037;
+    border-right-color: #5D4037;
+    border-bottom-color: #3E2723;
+    border-radius: 26px;
+    padding: 30px 32px 26px 32px;
+    align-items: stretch;
+}
+
+.modal-close-btn {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
     border-radius: 16px;
+    background-color: #F5EFE2;
+    border-width: 1.5px;
+    border-color: #D7C2A8;
+    padding: 0;
     align-items: center;
     justify-content: center;
-    font-size: 15px;
+}
+
+.modal-close-btn:hover {
+    background-color: #EBDCC8;
+    border-color: #8D6E63;
+}
+
+.close-btn-icon {
+    width: 13px;
+    height: 13px;
+}
+
+/* Minh họa đèn bàn thư viện ấm áp (tông xanh lá Cozy & gỗ nâu) */
+.emblem-badge-wrapper {
+    align-items: center;
+    margin-top: 0px;
+    margin-bottom: 10px;
+}
+
+.desk-lamp-art {
+    width: 58px;
+    height: 54px;
+    align-items: center;
+    justify-content: flex-end;
+    position: relative;
+}
+
+.desk-lamp-top-cap {
+    width: 18px;
+    height: 3.5px;
+    background-color: #2E7D32;
+    border-width: 1.5px;
+    border-bottom-width: 0;
+    border-color: #3E2723;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+}
+
+.desk-lamp-shade {
+    width: 36px;
+    height: 22px;
+    background-color: #4CAF50;
+    border-width: 1.8px;
+    border-color: #3E2723;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+    overflow: hidden;
+    align-items: flex-start;
+}
+
+.desk-lamp-shade-highlight {
+    width: 11px;
+    height: 100%;
+    background-color: rgba(255, 253, 231, 0.36);
+}
+
+.desk-lamp-pull-cord {
+    position: absolute;
+    right: 15px;
+    top: 24px;
+    width: 1.5px;
+    height: 9px;
+    background-color: #3E2723;
+}
+
+.desk-lamp-pull-knob {
+    position: absolute;
+    right: 13.5px;
+    top: 32px;
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: 3px;
+    background-color: #F4C978;
+    border-width: 1px;
+    border-color: #3E2723;
+}
+
+.desk-lamp-stem {
+    width: 5px;
+    height: 14px;
+    background-color: #8D6E63;
+    border-left-width: 1.5px;
+    border-right-width: 1.5px;
+    border-color: #3E2723;
+}
+
+.desk-lamp-base {
+    width: 28px;
+    height: 6px;
+    background-color: #6D4C41;
+    border-width: 1.6px;
+    border-color: #3E2723;
+    border-radius: 4px;
+}
+
+.card-header {
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.brand-title {
+    font-size: 27px;
     -unity-font-style: bold;
+    color: #3E2723;
     -unity-text-align: middle-center;
-    color: #FFFDF5;
+    letter-spacing: -0.4px;
 }
 
-.cta-blue-button:hover {
-    background-color: #1E88E5;
+.brand-subtitle {
+    font-size: 14px;
+    color: #6D4C41;
+    -unity-text-align: middle-center;
+    margin-top: 4px;
 }
 
-.cta-blue-button:active {
-    border-bottom-width: 3px;
-    translate: 0 2px;
-    background-color: #1565C0;
+.form-body {
+    align-items: stretch;
 }
 
-.cta-blue-button:disabled {
-    background-color: #90CAF9;
-    border-top-color: #64B5F6;
-    border-right-color: #64B5F6;
-    border-bottom-color: #64B5F6;
-    border-left-color: #64B5F6;
+.form-group {
+    margin-bottom: 16px;
+}
+
+.label-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.input-label {
+    font-size: 13.5px;
+    -unity-font-style: bold;
+    color: #3E2723;
+    margin-bottom: 6px;
+}
+
+.label-row > .input-label {
+    margin-bottom: 0px;
+}
+
+/* Input Wrapper + Placeholder + Eye Toggle */
+.input-wrapper {
+    position: relative;
+    justify-content: center;
+}
+
+.input-placeholder {
+    position: absolute;
+    left: 14px;
+    font-size: 14px;
+    color: #9C8A7B;
+    -unity-text-align: middle-left;
 }
 
 .cozy-text-field {
@@ -487,21 +674,23 @@
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
-    background-color: #FFF8E1;
-    border-width: 2px;
-    border-bottom-width: 3px;
-    border-top-color: #C8B6A6;
-    border-right-color: #C8B6A6;
-    border-bottom-color: #C8B6A6;
-    border-left-color: #C8B6A6;
+    background-color: #FFF9EC;
+    border-width: 1.6px;
+    border-color: #D2BFA8;
     border-radius: 13px;
     padding-left: 14px;
     padding-right: 14px;
     font-size: 14px;
     -unity-text-align: middle-left;
     --unity-cursor-color: #3E2723;
-    --unity-selection-color: rgba(66, 165, 245, 0.32);
+    --unity-selection-color: rgba(76, 175, 80, 0.28);
     color: #3E2723;
+    transition-property: border-color, background-color;
+    transition-duration: 0.12s;
+}
+
+.cozy-text-field--with-icon > .unity-text-field__input {
+    padding-right: 42px;
 }
 
 .cozy-text-field > .unity-text-field__input > .unity-text-element {
@@ -510,184 +699,219 @@
 }
 
 .cozy-text-field:focus > .unity-text-field__input {
-    border-top-color: #42A5F5;
-    border-right-color: #42A5F5;
-    border-bottom-color: #42A5F5;
-    border-left-color: #42A5F5;
-    background-color: #FFFDF5;
+    border-width: 2px;
+    border-color: #2E7D32;
+    background-color: #FFFFFF;
 }
 
-/* ===============================================================
-   MODAL XÁC THỰC
-=============================================================== */
-.modal-backdrop {
+/* Nút Con Mắt Ẩn/Hiện Mật Khẩu */
+.password-eye-btn {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(24, 16, 13, 0.72);
-    justify-content: center;
-    align-items: center;
-    padding: 20px;
-}
-
-.cozy-modal-card {
-    width: 440px;
-    max-width: 94%;
-    max-height: 94%;
-    background-color: #FFFDF5;
-    border-width: 3px;
-    border-bottom-width: 8px;
-    border-top-color: #4E342E;
-    border-right-color: #4E342E;
-    border-bottom-color: #3E2723;
-    border-left-color: #4E342E;
-    border-radius: 26px;
-    padding: 24px 28px 22px 28px;
-    align-items: stretch;
-}
-
-.modal-close-btn {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    width: 34px;
-    height: 34px;
-    border-radius: 17px;
-    background-color: #FFF8E1;
-    border-width: 1.5px;
-    border-top-color: #C8B6A6;
-    border-right-color: #C8B6A6;
-    border-bottom-color: #C8B6A6;
-    border-left-color: #C8B6A6;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
     padding: 0;
     align-items: center;
     justify-content: center;
 }
 
-.modal-close-btn:hover {
-    background-color: #EFE2CE;
+.password-eye-btn:hover {
+    background-color: rgba(62, 39, 35, 0.08);
 }
 
-.close-btn-icon {
-    width: 14px;
-    height: 14px;
-}
-
-.emblem-badge-wrapper {
+.eye-icon-graphic {
+    width: 18px;
+    height: 12px;
+    border-width: 1.6px;
+    border-color: #6D4C41;
+    border-radius: 9px;
     align-items: center;
-    margin-top: 0px;
-    margin-bottom: 10px;
+    justify-content: center;
+    position: relative;
 }
 
-.emblem-circle {
-    width: 56px;
-    height: 56px;
-    border-radius: 28px;
-    background-color: #4E342E;
-    border-width: 2.5px;
-    border-bottom-width: 4px;
-    border-top-color: #3E2723;
-    border-right-color: #3E2723;
-    border-bottom-color: #3E2723;
-    border-left-color: #3E2723;
+.eye-icon-pupil {
+    width: 5px;
+    height: 5px;
+    border-radius: 3px;
+    background-color: #6D4C41;
+}
+
+.eye-icon-slash {
+    position: absolute;
+    width: 20px;
+    height: 1.6px;
+    background-color: #6D4C41;
+    rotate: -32deg;
+}
+
+/* Ghi nhớ đăng nhập Box đồng bộ tông Cozy */
+.remember-me-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 2px;
+    margin-bottom: 18px;
+}
+
+.remember-me-box {
+    flex-direction: row;
+    align-items: center;
+    background-color: #F3F8F2;
+    border-width: 1.6px;
+    border-color: #66BB6A;
+    border-radius: 11px;
+    padding: 8px 14px;
+    margin: 0;
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
+}
+
+.remember-me-box:hover {
+    background-color: #E8F5E9;
+    border-color: #2E7D32;
+}
+
+.remember-checkbox {
+    width: 19px;
+    height: 19px;
+    border-radius: 5px;
+    border-width: 1.6px;
+    border-color: #2E7D32;
+    background-color: #FFFFFF;
+    margin-right: 9px;
     align-items: center;
     justify-content: center;
 }
 
-.lamp-shade {
-    width: 22px;
-    height: 11px;
-    background-color: #4CAF50;
-    border-width: 1.5px;
-    border-top-color: #3E2723;
-    border-right-color: #3E2723;
-    border-bottom-color: #3E2723;
-    border-left-color: #3E2723;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-    border-bottom-left-radius: 3px;
-    border-bottom-right-radius: 3px;
+.remember-checkbox--checked {
+    background-color: #2E7D32;
+    border-color: #1B5E20;
 }
 
-.lamp-glow {
-    width: 10px;
-    height: 4px;
-    background-color: #FFFDE7;
-    border-bottom-left-radius: 4px;
-    border-bottom-right-radius: 4px;
-    margin-top: -1px;
+.remember-checkmark-glyph {
+    width: 12px;
+    height: 10px;
+    position: relative;
 }
 
-.lamp-stem {
-    width: 4px;
-    height: 9px;
-    background-color: #D7CCC8;
-}
-
-.lamp-base {
-    width: 16px;
-    height: 4px;
-    background-color: #66BB6A;
-    border-radius: 2px;
-}
-
-.card-header {
-    align-items: center;
-    margin-bottom: 12px;
-}
-
-.brand-title {
-    font-size: 25px;
-    -unity-font-style: bold;
-    color: #3E2723;
-    -unity-text-align: middle-center;
-}
-
-.brand-subtitle {
-    font-size: 13px;
-    color: #4E342E;
-    -unity-text-align: middle-center;
-    margin-top: 3px;
-}
-
-.wood-divider {
+.checkmark-short-bar {
+    position: absolute;
+    left: 1px;
+    top: 5px;
+    width: 5px;
     height: 2px;
-    background-color: #EFE0C9;
+    background-color: #FFFDF5;
     border-radius: 1px;
-    margin-bottom: 16px;
+    rotate: 45deg;
 }
 
-.form-body {
-    align-items: stretch;
+.checkmark-long-bar {
+    position: absolute;
+    left: 3.5px;
+    top: 4px;
+    width: 9px;
+    height: 2px;
+    background-color: #FFFDF5;
+    border-radius: 1px;
+    rotate: -48deg;
 }
 
-.form-group {
-    margin-bottom: 14px;
-}
-
-.label-row {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-}
-
-.input-label {
-    font-size: 13px;
+.remember-toggle-label {
+    font-size: 13.5px;
     -unity-font-style: bold;
     color: #3E2723;
-    margin-bottom: 6px;
+    margin: 0;
 }
 
-.label-row > .input-label {
-    margin-bottom: 0px;
+/* Nút CTA chính đồng bộ xanh lá Cozy với màn hình ngoài */
+.cta-cozy-button {
+    height: 48px;
+    margin-top: 2px;
+    background-color: #2E7D32;
+    border-width: 0;
+    border-bottom-width: 4px;
+    border-color: #1B5E20;
+    border-radius: 14px;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: #FFFDF5;
+    transition-property: background-color, translate;
+    transition-duration: 0.12s;
+}
+
+.cta-cozy-button:hover {
+    background-color: #388E3C;
+    translate: 0 -1px;
+}
+
+.cta-cozy-button:active {
+    background-color: #1B5E20;
+    border-bottom-width: 2px;
+    translate: 0 2px;
+}
+
+.cta-cozy-button:disabled {
+    background-color: #A5D6A7;
+    border-color: #81C784;
+    translate: 0 0;
+}
+
+/* Dòng chuyển đổi Đăng nhập / Đăng ký ở đáy Modal */
+.modal-footer-switch-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin-top: 16px;
+}
+
+.footer-switch-hint {
+    font-size: 13.5px;
+    color: #6D4C41;
+    margin-right: 4px;
+}
+
+.footer-switch-link {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 2px 4px;
+    margin: 0;
+    min-height: 22px;
+    font-size: 13.5px;
+    -unity-font-style: bold;
+    color: #2E7D32;
+}
+
+.footer-switch-link:hover {
+    color: #1B5E20;
+}
+
+.link-inline-button {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 2px 4px;
+    min-height: 22px;
+    margin: 0;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-right;
+    color: #2E7D32;
+}
+
+.link-inline-button:hover {
+    color: #1B5E20;
 }
 
 .helper-hint-text {
-    font-size: 13px;
-    color: #4E342E;
+    font-size: 13.5px;
+    color: #5D4037;
     white-space: normal;
     -unity-text-align: middle-center;
     margin-bottom: 14px;
@@ -713,10 +937,7 @@
     padding: 9px 13px;
     border-radius: 12px;
     border-width: 1.5px;
-    border-top-color: #EF9A9A;
-    border-right-color: #EF9A9A;
-    border-bottom-color: #EF9A9A;
-    border-left-color: #EF9A9A;
+    border-color: #EF9A9A;
     margin-bottom: 14px;
     color: #B71C1C;
     background-color: #FFEBEE;
@@ -724,29 +945,8 @@
 
 .status-message--success {
     color: #1B5E20;
-    border-top-color: #66BB6A;
-    border-right-color: #66BB6A;
-    border-bottom-color: #4CAF50;
-    border-left-color: #66BB6A;
+    border-color: #66BB6A;
     background-color: #E8F5E9;
-}
-
-.link-inline-button {
-    background-color: rgba(0, 0, 0, 0);
-    border-width: 0;
-    padding: 2px 4px;
-    min-height: 24px;
-    margin: 0;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    -unity-font-style: bold;
-    -unity-text-align: middle-right;
-    color: #1E88E5;
-}
-
-.link-inline-button:hover {
-    color: #1565C0;
 }
 
 .secondary-text-button {
@@ -760,11 +960,11 @@
     font-size: 13px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
-    color: #4E342E;
+    color: #5D4037;
 }
 
 .secondary-text-button:hover {
-    color: #1E88E5;
+    color: #2E7D32;
 }
 
 .bottom-actions-row {
@@ -778,79 +978,26 @@
    RESPONSIVE CHO CÁC TỈ LỆ MÀN HÌNH KHÁC NHAU
 =============================================================== */
 .landing-root--short {
-    padding-top: 20px;
-    padding-bottom: 36px;
+    padding-top: 18px;
+    padding-bottom: 24px;
+}
+
+.landing-root--short .hero-title {
+    font-size: 34px;
+}
+
+.landing-root--short .hero-kicker-pill {
+    margin-bottom: 8px;
+}
+
+.landing-root--short .hero-left-column {
+    margin-bottom: 12px;
 }
 
 .landing-root--compact {
     padding: 20px 24px;
 }
 
-.landing-root--compact .showcase-main-column {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
-.landing-root--compact .hero-left-column {
-    flex-grow: 0;
-    flex-basis: auto;
-    width: 100%;
-    max-width: 560px;
-    margin-right: 0;
-    margin-bottom: 18px;
-    align-items: center;
-}
-
-.landing-root--compact .hero-header-block {
-    align-items: center;
-    padding: 20px 22px;
-    margin-bottom: 14px;
-}
-
-.landing-root--compact .hero-title {
-    font-size: 32px;
-    -unity-text-align: middle-center;
-}
-
-.landing-root--compact .hero-subtitle {
-    font-size: 14px;
-    -unity-text-align: middle-center;
-    margin-top: 8px;
-}
-
-.landing-root--compact .hero-cta-row {
-    justify-content: center;
-}
-
-.landing-root--compact .hero-cta-primary {
-    height: 48px;
-    min-width: 186px;
-    font-size: 15px;
-}
-
-.landing-root--compact .hero-cta-secondary-btn {
-    height: 48px;
-    min-width: 130px;
-    font-size: 15px;
-}
-
-.landing-root--compact .feature-showcase-container {
-    flex-grow: 0;
-    flex-basis: auto;
-    width: 100%;
-    max-width: 560px;
-}
-
-.landing-root--compact .feature-card {
-    min-height: 0;
-    padding: 18px 20px;
-}
-
-.landing-root--compact .feature-desc {
-    min-height: 0;
-}
-
 .landing-root--compact .cozy-modal-card {
-    padding: 20px 22px 18px 22px;
+    padding: 24px 22px 22px 22px;
 }

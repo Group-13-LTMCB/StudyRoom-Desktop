@@ -1,142 +1,199 @@
-﻿<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
     <Style src="LoginScreen.uss" />
 
     <ui:VisualElement name="LoginRoot" class="landing-root">
 
-        <!-- === LỚP NỀN: HÌNH NỀN TĨNH TOÀN MÀN HÌNH === -->
+        <!-- === LỚP NỀN: HÌNH NỀN TĨNH GIỮ ĐÚNG TỈ LỆ KHUNG HÌNH === -->
         <ui:VisualElement name="BackgroundViewport" picking-mode="Ignore" class="bg-viewport" />
         <ui:VisualElement picking-mode="Ignore" class="bg-scrim" />
 
-        <!-- === LỚP 1: BỐ CỤC 2 CỘT TINH GỌN === -->
+        <!-- === LỚP 1: BỐ CỤC 1 CỘT Ở GIỮA (LAYOUT V3) === -->
         <ui:VisualElement name="ShowcaseMainColumn" picking-mode="Ignore" class="showcase-main-column">
 
-            <!-- Cột trái: Thông điệp chính & Nút hành động -->
+            <!-- Thông điệp chính & Nút hành động -->
             <ui:VisualElement picking-mode="Ignore" class="hero-left-column">
                 <ui:VisualElement picking-mode="Ignore" class="hero-header-block">
                     <ui:VisualElement picking-mode="Ignore" class="hero-kicker-pill">
                         <ui:VisualElement picking-mode="Ignore" class="lamp-green-dot" />
-                        <ui:Label text="VNU Focus • ĐHQG-HCM" picking-mode="Ignore" class="hero-kicker-text" />
+                        <ui:Label text="VNU Focus" picking-mode="Ignore" class="hero-kicker-text" />
                     </ui:VisualElement>
                     <ui:Label text="Theo đuổi mục tiêu,&#10;tích lũy kiến thức" picking-mode="Ignore" class="hero-title" />
-                    <ui:Label text="Không gian thư viện 3D ấm cúng giúp bạn duy trì nhịp học mỗi ngày." picking-mode="Ignore" class="hero-subtitle" />
+                    <ui:Label text="Học cùng bạn bè trong thư viện 3D ấm cúng." picking-mode="Ignore" class="hero-subtitle" />
                 </ui:VisualElement>
 
                 <ui:VisualElement class="hero-cta-row">
                     <ui:Button name="EnterFocustownButton" text="Vào góc học tập" class="hero-cta-primary" />
-                    <ui:Button name="AlreadyAccountButton" text="Đăng nhập" class="hero-cta-secondary-btn" />
+                    <ui:VisualElement class="login-link-row">
+                        <ui:Label text="Đã có tài khoản?" class="login-link-hint" />
+                        <ui:Button name="AlreadyAccountButton" text="Đăng nhập" class="hero-cta-secondary-btn" />
+                    </ui:VisualElement>
+
+                    <!-- Thanh trạng thái phiên đã lưu (hiện khi có token lưu trong máy) -->
+                    <ui:VisualElement name="SavedSessionBar" class="saved-session-bar hidden">
+                        <ui:VisualElement picking-mode="Ignore" class="saved-session-info">
+                            <ui:VisualElement picking-mode="Ignore" class="lamp-green-dot" />
+                            <ui:Label name="SavedSessionEmailLabel" text="Đã lưu phiên: sinhvien@vnu.edu.vn" picking-mode="Ignore" class="saved-session-text" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="saved-session-actions">
+                            <ui:Button name="ResumeSessionButton" text="Tiếp tục" class="saved-session-resume-btn" />
+                            <ui:Button name="ClearSessionButton" text="Đăng xuất" class="saved-session-logout-btn" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- Cột phải: Thẻ tính năng & Thanh chuyển tab -->
+            <!-- Thẻ tính năng & Thanh chuyển tab -->
             <ui:VisualElement name="FeatureShowcaseContainer" class="feature-showcase-container">
-                <ui:VisualElement name="FeatureShowcaseCard" class="feature-card">
-                    <ui:VisualElement name="FeatureAccentBar" picking-mode="Ignore" class="feature-card-accent" />
-
-                    <ui:VisualElement picking-mode="Ignore" class="feature-card-header">
-                        <ui:VisualElement name="FeatureIconBadge" picking-mode="Ignore" class="feature-icon-badge">
-                            <ui:VisualElement name="FeatureIcon" picking-mode="Ignore" class="feature-icon-glyph" />
-                        </ui:VisualElement>
-
-                        <ui:VisualElement picking-mode="Ignore" class="feature-header-texts">
-                            <ui:Label name="FeatureStepLabel" text="01 / 05" picking-mode="Ignore" class="feature-step-kicker" />
-                            <ui:Label name="FeatureTitleLabel" text="Đồng hồ Pomodoro" picking-mode="Ignore" class="feature-title" />
-                        </ui:VisualElement>
-
-                        <ui:VisualElement name="FeatureTagPill" picking-mode="Ignore" class="feature-tag-pill">
-                            <ui:Label name="FeatureTagText" text="1 – 90 PHÚT" picking-mode="Ignore" class="feature-tag-text" />
-                        </ui:VisualElement>
-                    </ui:VisualElement>
-
-                    <ui:Label name="FeatureDescLabel" text="Tùy chỉnh thời gian tập trung linh hoạt kèm vòng tiến trình trực quan." picking-mode="Ignore" class="feature-desc" />
-
-                    <ui:VisualElement picking-mode="Ignore" class="feature-preview-strip">
-                        <ui:VisualElement name="FeaturePreviewDot" picking-mode="Ignore" class="feature-preview-dot" />
-                        <ui:Label name="FeaturePreviewText" text="Study  25:00  •  Gắn thẻ mục tiêu cho từng phiên" picking-mode="Ignore" class="feature-preview-text" />
-                    </ui:VisualElement>
-                </ui:VisualElement>
-
-                <ui:VisualElement class="feature-tab-bar">
+                <ui:VisualElement class="feature-card-row">
                     <ui:Button name="PrevFeatureButton" text="" class="slide-nav-btn">
                         <ui:VisualElement name="PrevFeatureIcon" picking-mode="Ignore" class="nav-btn-icon" />
                     </ui:Button>
+                    <ui:VisualElement name="FeatureShowcaseCard" class="feature-card">
+                        <ui:VisualElement name="FeatureAccentBar" picking-mode="Ignore" class="feature-card-accent" />
 
+                        <ui:VisualElement picking-mode="Ignore" class="feature-card-header">
+                            <ui:VisualElement name="FeatureIconBadge" picking-mode="Ignore" class="feature-icon-badge">
+                                <ui:VisualElement name="FeatureIcon" picking-mode="Ignore" class="feature-icon-glyph" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement picking-mode="Ignore" class="feature-header-texts">
+                                <ui:Label name="FeatureStepLabel" text="01 / 05" picking-mode="Ignore" class="feature-step-kicker" />
+                                <ui:Label name="FeatureTitleLabel" text="Đồng hồ Pomodoro" picking-mode="Ignore" class="feature-title" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement name="FeatureTagPill" picking-mode="Ignore" class="feature-tag-pill">
+                                <ui:Label name="FeatureTagText" text="1 – 90 PHÚT" picking-mode="Ignore" class="feature-tag-text" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:Label name="FeatureDescLabel" text="Tùy chỉnh thời gian tập trung linh hoạt kèm vòng tiến trình trực quan." picking-mode="Ignore" class="feature-desc" />
+
+                        <ui:VisualElement picking-mode="Ignore" class="feature-preview-strip">
+                            <ui:VisualElement name="FeaturePreviewDot" picking-mode="Ignore" class="feature-preview-dot" />
+                            <ui:Label name="FeaturePreviewText" text="Study  25:00  •  Gắn thẻ mục tiêu cho từng phiên" picking-mode="Ignore" class="feature-preview-text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Button name="NextFeatureButton" text="" class="slide-nav-btn">
+                        <ui:VisualElement name="NextFeatureIcon" picking-mode="Ignore" class="nav-btn-icon" />
+                    </ui:Button>
+                </ui:VisualElement>
+                <ui:VisualElement class="feature-tab-bar">
                     <ui:VisualElement class="feature-tab-items">
                         <ui:Button name="FeatureTab0" text="Pomodoro" class="feature-tab-chip feature-tab-chip--active" />
                         <ui:Button name="FeatureTab1" text="Điểm Rèn Luyện" class="feature-tab-chip" />
                         <ui:Button name="FeatureTab2" text="Thư viện 3D" class="feature-tab-chip" />
-                        <ui:Button name="FeatureTab3" text="Không gian" class="feature-tab-chip" />
+                        <ui:Button name="FeatureTab3" text="Phòng học" class="feature-tab-chip" />
                         <ui:Button name="FeatureTab4" text="Chat nhóm" class="feature-tab-chip" />
                     </ui:VisualElement>
-
-                    <ui:Button name="NextFeatureButton" text="" class="slide-nav-btn">
-                        <ui:VisualElement name="NextFeatureIcon" picking-mode="Ignore" class="nav-btn-icon" />
-                    </ui:Button>
                 </ui:VisualElement>
             </ui:VisualElement>
 
         </ui:VisualElement>
 
-        <!-- === LỚP 2: MODAL XÁC THỰC === -->
+        <!-- === LỚP 2: MODAL XÁC THỰC (ĐỒNG BỘ TÔNG GỖ ẤM & XANH COZY) === -->
         <ui:VisualElement name="AuthModalBackdrop" class="modal-backdrop hidden">
             <ui:VisualElement name="LoginPanelFrame" class="cozy-modal-card">
+
+                <!-- Biểu tượng đèn bàn thư viện ấm áp -->
                 <ui:VisualElement picking-mode="Ignore" class="emblem-badge-wrapper">
-                    <ui:VisualElement picking-mode="Ignore" class="emblem-circle">
-                        <ui:VisualElement picking-mode="Ignore" class="lamp-shade" />
-                        <ui:VisualElement picking-mode="Ignore" class="lamp-glow" />
-                        <ui:VisualElement picking-mode="Ignore" class="lamp-stem" />
-                        <ui:VisualElement picking-mode="Ignore" class="lamp-base" />
+                    <ui:VisualElement picking-mode="Ignore" class="desk-lamp-art">
+                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-top-cap" />
+                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-shade">
+                            <ui:VisualElement picking-mode="Ignore" class="desk-lamp-shade-highlight" />
+                        </ui:VisualElement>
+                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-pull-cord" />
+                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-pull-knob" />
+                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-stem" />
+                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-base" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
+                <!-- Tiêu đề & Mô tả -->
                 <ui:VisualElement picking-mode="Ignore" class="card-header">
                     <ui:Label text="VNU Focus" picking-mode="Ignore" class="brand-title" />
                     <ui:Label name="SubtitleLabel" text="Đăng nhập để vào góc học tập" picking-mode="Ignore" class="brand-subtitle" />
                 </ui:VisualElement>
 
-                <ui:VisualElement picking-mode="Ignore" class="wood-divider" />
-
                 <ui:VisualElement name="LoginCard" class="form-body">
                     <ui:Label name="StatusMessageLabel" text="" class="status-message hidden" />
 
+                    <!-- FORM ĐĂNG NHẬP / ĐĂNG KÝ -->
                     <ui:VisualElement name="AuthFormSection">
                         <ui:VisualElement class="form-group">
                             <ui:Label text="Email sinh viên" class="input-label" />
-                            <ui:TextField name="EmailInput" class="cozy-text-field" />
+                            <ui:VisualElement class="input-wrapper">
+                                <ui:TextField name="EmailInput" class="cozy-text-field" />
+                                <ui:Label name="EmailPlaceholder" text="sinhvien@vnu.edu.vn" picking-mode="Ignore" class="input-placeholder" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
+
                         <ui:VisualElement class="form-group">
                             <ui:VisualElement class="label-row">
                                 <ui:Label text="Mật khẩu" class="input-label" />
                                 <ui:Button name="ForgotPasswordButton" text="Quên mật khẩu?" class="link-inline-button" />
                             </ui:VisualElement>
-                            <ui:TextField name="PasswordInput" password="true" class="cozy-text-field" />
+                            <ui:VisualElement class="input-wrapper">
+                                <ui:TextField name="PasswordInput" password="true" class="cozy-text-field cozy-text-field--with-icon" />
+                                <ui:Label name="PasswordPlaceholder" text="••••••••" picking-mode="Ignore" class="input-placeholder" />
+                                <ui:Button name="TogglePasswordVisibilityButton" text="" tooltip="Hiện/Ẩn mật khẩu" class="password-eye-btn">
+                                    <ui:VisualElement name="PasswordEyeIcon" picking-mode="Ignore" class="eye-icon-graphic">
+                                        <ui:VisualElement picking-mode="Ignore" class="eye-icon-pupil" />
+                                        <ui:VisualElement name="PasswordEyeSlash" picking-mode="Ignore" class="eye-icon-slash" />
+                                    </ui:VisualElement>
+                                </ui:Button>
+                            </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:Button name="SubmitButton" text="Đăng nhập" class="cta-blue-button" />
-                        <ui:Button name="ToggleModeButton" text="Chưa có tài khoản? Đăng ký ngay" class="secondary-text-button" />
+
+                        <!-- Ghi nhớ đăng nhập với dấu tích trắng rõ nét -->
+                        <ui:VisualElement name="RememberMeRow" class="remember-me-row">
+                            <ui:Button name="RememberMeBoxButton" text="" class="remember-me-box">
+                                <ui:VisualElement name="RememberCheckBox" picking-mode="Ignore" class="remember-checkbox remember-checkbox--checked">
+                                    <ui:VisualElement name="RememberCheckMark" picking-mode="Ignore" class="remember-checkmark-glyph">
+                                        <ui:VisualElement picking-mode="Ignore" class="checkmark-short-bar" />
+                                        <ui:VisualElement picking-mode="Ignore" class="checkmark-long-bar" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                                <ui:Label text="Ghi nhớ đăng nhập" picking-mode="Ignore" class="remember-toggle-label" />
+                            </ui:Button>
+                        </ui:VisualElement>
+
+                        <ui:Button name="SubmitButton" text="Đăng nhập" class="cta-cozy-button" />
+
+                        <ui:VisualElement class="modal-footer-switch-row">
+                            <ui:Label name="ToggleModeHintLabel" text="Chưa có tài khoản?" picking-mode="Ignore" class="footer-switch-hint" />
+                            <ui:Button name="ToggleModeButton" text="Đăng ký ngay" class="footer-switch-link" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
 
+                    <!-- XÁC MINH OTP ĐĂNG KÝ -->
                     <ui:VisualElement name="VerifyOtpSection" class="hidden">
                         <ui:Label name="VerifyEmailHintLabel" text="Mã xác minh đã gửi tới email của bạn" class="helper-hint-text" />
                         <ui:VisualElement class="form-group">
                             <ui:Label text="Mã xác minh (OTP)" class="input-label" />
                             <ui:TextField name="SignUpOtpInput" max-length="8" class="cozy-text-field otp-text-field" />
                         </ui:VisualElement>
-                        <ui:Button name="VerifySignUpOtpButton" text="Xác nhận &amp; Vào phòng học" class="cta-blue-button" />
+                        <ui:Button name="VerifySignUpOtpButton" text="Xác nhận &amp; Vào phòng học" class="cta-cozy-button" />
                         <ui:VisualElement class="bottom-actions-row">
                             <ui:Button name="ResendSignUpOtpButton" text="Gửi lại mã" class="secondary-text-button" />
                             <ui:Button name="BackFromVerifyButton" text="← Quay lại" class="secondary-text-button" />
                         </ui:VisualElement>
                     </ui:VisualElement>
 
+                    <!-- QUÊN MẬT KHẨU: NHẬP EMAIL -->
                     <ui:VisualElement name="ForgotEmailSection" class="hidden">
                         <ui:Label text="Nhập email đã đăng ký để nhận mã khôi phục mật khẩu." class="helper-hint-text" />
                         <ui:VisualElement class="form-group">
                             <ui:Label text="Email sinh viên" class="input-label" />
-                            <ui:TextField name="ResetEmailInput" class="cozy-text-field" />
+                            <ui:VisualElement class="input-wrapper">
+                                <ui:TextField name="ResetEmailInput" class="cozy-text-field" />
+                                <ui:Label name="ResetEmailPlaceholder" text="sinhvien@vnu.edu.vn" picking-mode="Ignore" class="input-placeholder" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:Button name="SendResetOtpButton" text="Gửi mã khôi phục" class="cta-blue-button" />
+                        <ui:Button name="SendResetOtpButton" text="Gửi mã khôi phục" class="cta-cozy-button" />
                         <ui:Button name="BackFromForgotButton" text="← Quay lại đăng nhập" class="secondary-text-button" />
                     </ui:VisualElement>
 
+                    <!-- ĐẶT LẠI MẬT KHẨU MỚI -->
                     <ui:VisualElement name="ResetPasswordSection" class="hidden">
                         <ui:Label name="ResetEmailHintLabel" text="Nhập mã OTP từ email và đặt mật khẩu mới." class="helper-hint-text" />
                         <ui:VisualElement class="form-group">
@@ -145,9 +202,17 @@
                         </ui:VisualElement>
                         <ui:VisualElement class="form-group">
                             <ui:Label text="Mật khẩu mới (tối thiểu 6 ký tự)" class="input-label" />
-                            <ui:TextField name="NewPasswordInput" password="true" class="cozy-text-field" />
+                            <ui:VisualElement class="input-wrapper">
+                                <ui:TextField name="NewPasswordInput" password="true" class="cozy-text-field cozy-text-field--with-icon" />
+                                <ui:Button name="ToggleNewPasswordVisibilityButton" text="" tooltip="Hiện/Ẩn mật khẩu mới" class="password-eye-btn">
+                                    <ui:VisualElement name="NewPasswordEyeIcon" picking-mode="Ignore" class="eye-icon-graphic">
+                                        <ui:VisualElement picking-mode="Ignore" class="eye-icon-pupil" />
+                                        <ui:VisualElement name="NewPasswordEyeSlash" picking-mode="Ignore" class="eye-icon-slash" />
+                                    </ui:VisualElement>
+                                </ui:Button>
+                            </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:Button name="ConfirmResetButton" text="Đổi mật khẩu" class="cta-blue-button" />
+                        <ui:Button name="ConfirmResetButton" text="Đổi mật khẩu" class="cta-cozy-button" />
                         <ui:VisualElement class="bottom-actions-row">
                             <ui:Button name="ResendResetOtpButton" text="Gửi lại mã" class="secondary-text-button" />
                             <ui:Button name="BackFromResetButton" text="← Quay lại" class="secondary-text-button" />
@@ -155,6 +220,7 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
 
+                <!-- Nút đóng Modal góc phải trên -->
                 <ui:Button name="CloseModalButton" text="" class="modal-close-btn">
                     <ui:VisualElement name="CloseModalIcon" picking-mode="Ignore" class="close-btn-icon" />
                 </ui:Button>
