@@ -1,4 +1,5 @@
 using System;
+using CozyFocus.UI;
 using CozyFocus.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -85,6 +86,22 @@ public class LoginUIController : MonoBehaviour
     // Auth Modal Refs
     private VisualElement _authModalBackdrop;
     private Button _closeModalButton;
+
+    // Exit / Pause Modal Refs (ESC + Two-Step Quit Confirmation)
+    private VisualElement _exitMenuBackdrop;
+    private Label _exitMenuTitleLabel;
+    private Label _exitMenuSubtitleLabel;
+    private VisualElement _exitMainSection;
+    private Label _exitMenuNoticeLabel;
+    private Button _exitResumeButton;
+    private Button _exitSettingsButton;
+    private Button _exitQuitButton;
+
+    private VisualElement _exitQuitConfirmSection;
+    private Label _exitQuitConfirmText;
+    private Button _exitSignOutAndQuitButton;
+    private Button _exitKeepSessionAndQuitButton;
+    private Button _exitCancelQuitButton;
 
     private VisualElement _authFormSection;
     private VisualElement _verifyOtpSection;
@@ -264,6 +281,22 @@ public class LoginUIController : MonoBehaviour
         // Modal Auth Refs
         _authModalBackdrop = root.Q<VisualElement>("AuthModalBackdrop");
         _closeModalButton = root.Q<Button>("CloseModalButton");
+
+        // Exit / Pause Modal Refs (ESC + Two-Step Quit Confirmation)
+        _exitMenuBackdrop = root.Q<VisualElement>("ExitMenuBackdrop");
+        _exitMenuTitleLabel = root.Q<Label>("ExitMenuTitleLabel");
+        _exitMenuSubtitleLabel = root.Q<Label>("ExitMenuSubtitleLabel");
+        _exitMainSection = root.Q<VisualElement>("ExitMainSection");
+        _exitMenuNoticeLabel = root.Q<Label>("ExitMenuNoticeLabel");
+        _exitResumeButton = root.Q<Button>("ExitResumeButton");
+        _exitSettingsButton = root.Q<Button>("ExitSettingsButton");
+        _exitQuitButton = root.Q<Button>("ExitQuitButton");
+
+        _exitQuitConfirmSection = root.Q<VisualElement>("ExitQuitConfirmSection");
+        _exitQuitConfirmText = root.Q<Label>("ExitQuitConfirmText");
+        _exitSignOutAndQuitButton = root.Q<Button>("ExitSignOutAndQuitButton");
+        _exitKeepSessionAndQuitButton = root.Q<Button>("ExitKeepSessionAndQuitButton");
+        _exitCancelQuitButton = root.Q<Button>("ExitCancelQuitButton");
         _subtitleLabel = root.Q<Label>("SubtitleLabel");
         _statusMessageLabel = root.Q<Label>("StatusMessageLabel");
 
@@ -324,6 +357,21 @@ public class LoginUIController : MonoBehaviour
         SelectFeatureTab(0, playSound: false);
         SetFeaturesHidden(false, playSound: false);
         RefreshAccountStatusBar();
+
+        SystemMenuController.ExternalEscapeInterceptor = () =>
+        {
+            if (_authModalBackdrop != null && !_authModalBackdrop.ClassListContains("hidden"))
+            {
+                CloseAuthModal();
+                return true;
+            }
+            return false;
+        };
+    }
+
+    private void OnDisable()
+    {
+        SystemMenuController.ExternalEscapeInterceptor = null;
     }
 
     private void SetFeaturesHidden(bool hidden, bool playSound)
@@ -597,8 +645,9 @@ public class LoginUIController : MonoBehaviour
 
     private void Update()
     {
-        bool isModalClosed = _authModalBackdrop == null || _authModalBackdrop.ClassListContains("hidden");
-        if (isModalClosed && !_isHoveringFeatures && !_isFeaturesHidden)
+        bool isAuthClosed = _authModalBackdrop == null || _authModalBackdrop.ClassListContains("hidden");
+        bool isExitClosed = _exitMenuBackdrop == null || _exitMenuBackdrop.ClassListContains("hidden");
+        if (isAuthClosed && isExitClosed && !_isHoveringFeatures && !_isFeaturesHidden)
         {
             _featureTimer += Time.unscaledDeltaTime;
             if (_featureTimer >= featureAutoSlideSeconds)
@@ -612,9 +661,24 @@ public class LoginUIController : MonoBehaviour
 
         if (keyboard.escapeKey.wasPressedThisFrame)
         {
+            // Nếu đã gắn SystemMenuController dùng chung toàn game thì nhường phím ESC cho SystemMenuController
+            if (SystemMenuController.Instance != null)
+                return;
+
             if (_authModalBackdrop != null && !_authModalBackdrop.ClassListContains("hidden"))
             {
                 CloseAuthModal();
+            }
+            else if (_exitMenuBackdrop != null && !_exitMenuBackdrop.ClassListContains("hidden"))
+            {
+                if (_exitQuitConfirmSection != null && !_exitQuitConfirmSection.ClassListContains("hidden"))
+                    ShowExitMainStep();
+                else
+                    CloseExitMenu();
+            }
+            else
+            {
+                OpenExitMenu();
             }
         }
         else if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)
@@ -683,6 +747,37 @@ public class LoginUIController : MonoBehaviour
                     CloseAuthModal();
             });
         }
+
+        if (_exitMenuBackdrop != null)
+        {
+            _exitMenuBackdrop.RegisterCallback<ClickEvent>(evt =>
+            {
+                if (evt.target == _exitMenuBackdrop)
+                    CloseExitMenu();
+            });
+        }
+
+        if (_exitResumeButton != null)
+            _exitResumeButton.clicked += CloseExitMenu;
+
+        if (_exitSettingsButton != null)
+            _exitSettingsButton.clicked += HandleExitSettingsClick;
+
+        if (_exitQuitButton != null)
+            _exitQuitButton.clicked += HandleExitQuitClick;
+
+        if (_exitSignOutAndQuitButton != null)
+            _exitSignOutAndQuitButton.clicked += HandleSignOutAndQuit;
+
+        if (_exitKeepSessionAndQuitButton != null)
+            _exitKeepSessionAndQuitButton.clicked += HandleKeepSessionAndQuit;
+
+        if (_exitCancelQuitButton != null)
+            _exitCancelQuitButton.clicked += () =>
+            {
+                CozyUiAudio.PlayClick();
+                ShowExitMainStep();
+            };
 
         if (_rememberMeBoxButton != null)
         {
@@ -818,6 +913,140 @@ public class LoginUIController : MonoBehaviour
     {
         if (_isBusy) return;
         _authModalBackdrop?.AddToClassList("hidden");
+    }
+
+    private void OpenExitMenu()
+    {
+        if (_isBusy || _exitMenuBackdrop == null) return;
+        CozyUiAudio.PlayClick();
+
+        ShowExitMainStep();
+        _exitMenuBackdrop.RemoveFromClassList("hidden");
+    }
+
+    private void CloseExitMenu()
+    {
+        if (_isBusy) return;
+        CozyUiAudio.PlayClick();
+        _exitMenuBackdrop?.AddToClassList("hidden");
+    }
+
+    private void ShowExitMainStep()
+    {
+        if (_exitMenuTitleLabel != null)
+            _exitMenuTitleLabel.text = "Menu hệ thống";
+        if (_exitMenuSubtitleLabel != null)
+            _exitMenuSubtitleLabel.text = "Nhấn ESC hoặc Trở lại để tiếp tục";
+
+        _exitMenuNoticeLabel?.AddToClassList("hidden");
+        _exitQuitConfirmSection?.AddToClassList("hidden");
+        _exitMainSection?.RemoveFromClassList("hidden");
+    }
+
+    private void HandleExitSettingsClick()
+    {
+        CozyUiAudio.PlayClick();
+        if (_exitMenuNoticeLabel != null)
+        {
+            _exitMenuNoticeLabel.text = "Cài đặt (Toàn màn hình, FPS, Độ phân giải, Âm thanh) sẽ được bổ sung sau.";
+            _exitMenuNoticeLabel.RemoveFromClassList("hidden");
+        }
+    }
+
+    // Bước 2: Chỉ hiện thông báo hỏi đăng xuất khi người dùng bấm "Thoát chương trình"
+    private void HandleExitQuitClick()
+    {
+        if (_isBusy) return;
+
+        bool isSignedIn = AuthService.HasActiveOrSavedSession();
+        if (!isSignedIn)
+        {
+            // Chưa đăng nhập -> thoát thẳng
+            QuitApplication();
+            return;
+        }
+
+        CozyUiAudio.PlayClick();
+        string email = AuthService.GetActiveOrSavedEmail();
+
+        if (_exitMenuTitleLabel != null)
+            _exitMenuTitleLabel.text = "Xác nhận thoát";
+        if (_exitMenuSubtitleLabel != null)
+            _exitMenuSubtitleLabel.text = "Bạn đang đăng nhập trên thiết bị này";
+
+        if (_exitQuitConfirmText != null)
+        {
+            _exitQuitConfirmText.text = string.IsNullOrEmpty(email)
+                ? "Tài khoản hiện vẫn chưa đăng xuất. Bạn có muốn đăng xuất trước khi thoát chương trình không?"
+                : $"Tài khoản {email} hiện vẫn chưa đăng xuất. Bạn có muốn đăng xuất trước khi thoát chương trình không?";
+        }
+
+        _exitMainSection?.AddToClassList("hidden");
+        _exitQuitConfirmSection?.RemoveFromClassList("hidden");
+    }
+
+    // Chọn "Có, đăng xuất & Thoát" -> Xóa phiên đăng nhập rồi thoát
+    private async void HandleSignOutAndQuit()
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        CozyUiAudio.PlayClick();
+
+        if (_exitSignOutAndQuitButton != null)
+        {
+            _exitSignOutAndQuitButton.SetEnabled(false);
+            _exitSignOutAndQuitButton.text = "Đang đăng xuất...";
+        }
+
+        try
+        {
+            if (FocusSessionService.GetRegisteredClient() != null)
+            {
+                var authService = new AuthService();
+                await authService.SignOutAsync();
+            }
+            else
+            {
+                AuthService.ClearSavedSessionStatic();
+            }
+
+            RefreshAccountStatusBar();
+        }
+        finally
+        {
+            _isBusy = false;
+            QuitApplication(playSound: false);
+        }
+    }
+
+    // Chọn "Không, giữ tài khoản & Thoát" -> Giữ nguyên phiên đăng nhập và thoát chương trình
+    private void HandleKeepSessionAndQuit()
+    {
+        if (_isBusy) return;
+
+        // Bảo toàn phiên hiện tại xuống PlayerPrefs nếu đang có session trong RAM
+        if (FocusSessionService.GetRegisteredClient() != null)
+        {
+            var authService = new AuthService();
+            string email = AuthService.GetActiveOrSavedEmail();
+            authService.SaveCurrentSession(true, email);
+        }
+
+        QuitApplication(playSound: true);
+    }
+
+    private void QuitApplication(bool playSound = true)
+    {
+        if (playSound)
+            CozyUiAudio.PlayClick();
+
+        Debug.Log("[VNU Focus] Thoát chương trình theo yêu cầu người dùng.");
+
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     private void SwitchViewState(AuthViewState newState, bool clearMessage)

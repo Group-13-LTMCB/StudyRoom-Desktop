@@ -1,0 +1,82 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="SystemMenu.uss" />
+
+    <ui:VisualElement name="ExitMenuBackdrop" class="sys-modal-backdrop sys-hidden">
+        <ui:VisualElement name="ExitMenuCard" class="sys-modal-card">
+            <ui:VisualElement class="sys-inner-frame">
+
+                <!-- Header tối giản -->
+                <ui:VisualElement picking-mode="Ignore" class="sys-card-header">
+                    <ui:VisualElement picking-mode="Ignore" class="sys-brand-row">
+                        <ui:Label text="🍃" picking-mode="Ignore" class="sys-leaf-icon" />
+                        <ui:Label text="VNU FOCUS" picking-mode="Ignore" class="sys-brand-kicker" />
+                    </ui:VisualElement>
+                    <ui:Label name="ExitMenuTitleLabel" text="Menu hệ thống" picking-mode="Ignore" class="sys-main-title" />
+                    <ui:Label name="ExitMenuSubtitleLabel" text="Nhấn ESC hoặc Trở lại để tiếp tục" picking-mode="Ignore" class="sys-subtitle" />
+                </ui:VisualElement>
+
+                <!-- Đường kẻ mảnh kèm điểm nhấn lá -->
+                <ui:VisualElement picking-mode="Ignore" class="sys-divider-row">
+                    <ui:VisualElement picking-mode="Ignore" class="sys-divider-line" />
+                    <ui:Label text="🍃" picking-mode="Ignore" class="sys-divider-leaf" />
+                    <ui:VisualElement picking-mode="Ignore" class="sys-divider-line" />
+                </ui:VisualElement>
+
+                <!-- BƯỚC 1: 3 NÚT TỐI GIẢN -->
+                <ui:VisualElement name="ExitMainSection" class="sys-menu-actions">
+                    <ui:Label name="ExitMenuNoticeLabel" text="" class="sys-menu-notice sys-hidden" />
+
+                    <ui:Button name="ExitResumeButton" class="sys-menu-btn sys-resume-btn">
+                        <ui:VisualElement picking-mode="Ignore" class="sys-btn-left">
+                            <ui:Label text="↩" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--light" />
+                            <ui:Label text="Trở lại" picking-mode="Ignore" class="sys-resume-btn-text" />
+                        </ui:VisualElement>
+                        <ui:VisualElement picking-mode="Ignore" class="sys-keycap-badge">
+                            <ui:Label text="ESC" picking-mode="Ignore" class="sys-keycap-text" />
+                        </ui:VisualElement>
+                    </ui:Button>
+
+                    <ui:Button name="ExitSettingsButton" class="sys-menu-btn sys-settings-btn">
+                        <ui:VisualElement picking-mode="Ignore" class="sys-btn-left">
+                            <ui:Label text="⚙" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--dark" />
+                            <ui:Label text="Cài đặt" picking-mode="Ignore" class="sys-settings-btn-text" />
+                        </ui:VisualElement>
+                        <ui:VisualElement picking-mode="Ignore" class="sys-soon-badge">
+                            <ui:Label text="Sắp ra mắt" picking-mode="Ignore" class="sys-soon-badge-text" />
+                        </ui:VisualElement>
+                    </ui:Button>
+
+                    <ui:Button name="ExitQuitButton" class="sys-menu-btn sys-quit-btn">
+                        <ui:VisualElement picking-mode="Ignore" class="sys-btn-left">
+                            <ui:Label text="⏻" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--light" />
+                            <ui:Label text="Thoát chương trình" picking-mode="Ignore" class="sys-quit-btn-text" />
+                        </ui:VisualElement>
+                    </ui:Button>
+                </ui:VisualElement>
+
+                <!-- BƯỚC 2: XÁC NHẬN THOÁT KHI CHƯA ĐĂNG XUẤT -->
+                <ui:VisualElement name="ExitQuitConfirmSection" class="sys-confirm-section sys-hidden">
+                    <ui:VisualElement picking-mode="Ignore" class="sys-warning-box">
+                        <ui:VisualElement picking-mode="Ignore" class="sys-warning-header">
+                            <ui:VisualElement picking-mode="Ignore" class="sys-warning-dot" />
+                            <ui:Label text="Tài khoản chưa đăng xuất" picking-mode="Ignore" class="sys-warning-title" />
+                        </ui:VisualElement>
+                        <ui:Label name="ExitQuitConfirmText" text="Tài khoản của bạn hiện vẫn đang đăng nhập. Bạn có muốn đăng xuất trước khi thoát không?" picking-mode="Ignore" class="sys-warning-desc" />
+                        <ui:Label text="Nếu chọn Không, phiên đăng nhập vẫn được lưu giữ cho lần mở sau." picking-mode="Ignore" class="sys-warning-hint" />
+                    </ui:VisualElement>
+
+                    <ui:Button name="ExitSignOutAndQuitButton" text="Có, đăng xuất &amp; Thoát" class="sys-menu-btn sys-quit-btn sys-confirm-btn" />
+                    <ui:Button name="ExitKeepSessionAndQuitButton" text="Không, giữ tài khoản &amp; Thoát" class="sys-menu-btn sys-resume-btn sys-confirm-btn" />
+                    <ui:Button name="ExitCancelQuitButton" text="Quay lại Menu" class="sys-menu-btn sys-cancel-btn" />
+                </ui:VisualElement>
+
+                <!-- Footer tối giản -->
+                <ui:VisualElement picking-mode="Ignore" class="sys-footer-row">
+                    <ui:Label text="🍃" picking-mode="Ignore" class="sys-footer-leaf" />
+                    <ui:Label text="Phiên học được tự động lưu" picking-mode="Ignore" class="sys-footer-text" />
+                </ui:VisualElement>
+
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
