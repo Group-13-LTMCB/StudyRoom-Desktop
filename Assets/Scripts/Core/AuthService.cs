@@ -159,5 +159,25 @@ namespace CozyFocus.Core
             PlayerPrefs.DeleteKey(PrefRefreshToken);
             PlayerPrefs.Save();
         }
+
+        // 10. Kiểm tra cả phiên đang đăng nhập trong RAM lẫn phiên đã lưu trên ổ đĩa
+        public static bool HasActiveOrSavedSession()
+        {
+            if (HasSavedSession())
+                return true;
+
+            var client = FocusSessionService.GetRegisteredClient();
+            return client?.Auth?.CurrentSession?.User != null;
+        }
+
+        public static string GetActiveOrSavedEmail()
+        {
+            var client = FocusSessionService.GetRegisteredClient();
+            string activeEmail = client?.Auth?.CurrentSession?.User?.Email;
+            if (!string.IsNullOrEmpty(activeEmail))
+                return activeEmail;
+
+            return GetSavedSessionEmail();
+        }
     }
 }
