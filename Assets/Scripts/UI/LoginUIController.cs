@@ -1,6 +1,6 @@
 using System;
-using CozyFocus.UI;
 using CozyFocus.Core;
+using CozyFocus.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -151,6 +151,10 @@ public class LoginUIController : MonoBehaviour
     private string _pendingEmail;
     private string _pendingPassword;
     private bool _isBusy;
+    private bool _isCheckingEmail;
+    private string _lastCheckedEmail;
+    private bool _isEmailAlreadyRegistered;
+    private IVisualElementScheduledItem _emailCheckDebounce;
 
     private readonly AppFeatureSlide[] _appFeatures =
     {
@@ -823,6 +827,39 @@ public class LoginUIController : MonoBehaviour
             };
         }
 
+        if (_emailInput != null)
+        {
+            _emailInput.RegisterValueChangedCallback(evt =>
+            {
+                string current = evt.newValue?.Trim() ?? string.Empty;
+                if (!string.Equals(current, _lastCheckedEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    _isEmailAlreadyRegistered = false;
+                    _emailCheckDebounce?.Pause();
+
+                    if (_currentState == AuthViewState.SignUp && !_isBusy)
+                    {
+                        _submitButton?.SetEnabled(true);
+                        HideMessage();
+
+                        if (IsValidEmailFormat(current))
+                        {
+                            _emailCheckDebounce = _emailInput.schedule
+                                .Execute(TriggerAutoCheckEmail)
+                                .StartingIn(450);
+                        }
+                    }
+                }
+            });
+
+            _emailInput.RegisterCallback<FocusOutEvent>(evt =>
+            {
+                _emailCheckDebounce?.Pause();
+                if (_currentState == AuthViewState.SignUp)
+                    TriggerAutoCheckEmail();
+            });
+        }
+
         if (_submitButton != null) _submitButton.clicked += HandleAuthSubmit;
         if (_toggleModeButton != null) _toggleModeButton.clicked += HandleToggleSignInSignUp;
         if (_forgotPasswordButton != null) _forgotPasswordButton.clicked += () =>
@@ -1064,6 +1101,8 @@ public class LoginUIController : MonoBehaviour
         switch (newState)
         {
             case AuthViewState.SignIn:
+                _isEmailAlreadyRegistered = false;
+                _submitButton?.SetEnabled(true);
                 _authFormSection?.RemoveFromClassList("hidden");
                 _forgotPasswordButton?.RemoveFromClassList("hidden");
                 _rememberMeRow?.RemoveFromClassList("hidden");
@@ -1074,6 +1113,9 @@ public class LoginUIController : MonoBehaviour
                 break;
 
             case AuthViewState.SignUp:
+                _lastCheckedEmail = string.Empty;
+                _isEmailAlreadyRegistered = false;
+                _submitButton?.SetEnabled(true);
                 _authFormSection?.RemoveFromClassList("hidden");
                 _forgotPasswordButton?.AddToClassList("hidden");
                 _rememberMeRow?.AddToClassList("hidden");
@@ -1115,6 +1157,81 @@ public class LoginUIController : MonoBehaviour
             SwitchViewState(AuthViewState.SignIn, clearMessage: true);
     }
 
+    private async void TriggerAutoCheckEmail()
+    {
+        await AutoCheckEmailAvailabilityAsync();
+    }
+
+    private static bool IsValidEmailFormat(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        int atIdx = email.IndexOf('@');
+        if (atIdx <= 0 || atIdx >= email.Length - 3)
+            return false;
+
+        int dotIdx = email.IndexOf('.', atIdx + 2);
+        return dotIdx > atIdx + 1 && dotIdx < email.Length - 1;
+    }
+
+    private async System.Threading.Tasks.Task AutoCheckEmailAvailabilityAsync()
+    {
+        if (_isBusy || _isCheckingEmail || _currentState != AuthViewState.SignUp)
+            return;
+
+        string email = _emailInput?.value?.Trim();
+        if (!IsValidEmailFormat(email))
+            return;
+
+        if (string.Equals(email, _lastCheckedEmail, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _isCheckingEmail = true;
+        try
+        {
+            var authService = new AuthService();
+            var status = await authService.CheckEmailStatusAsync(email);
+
+            // Kiểm tra lại xem người dùng có vừa đổi sang email khác hoặc chuyển tab trong lúc chờ mạng không
+            string latestEmail = _emailInput?.value?.Trim();
+            if (_currentState != AuthViewState.SignUp ||
+                !string.Equals(email, latestEmail, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _lastCheckedEmail = email;
+
+            if (status == EmailRegistrationStatus.Registered)
+            {
+                _isEmailAlreadyRegistered = true;
+                _submitButton?.SetEnabled(false);
+                ShowMessage("Email này đã được đăng ký tài khoản trên hệ thống. Vui lòng chuyển sang Đăng nhập.", isSuccess: false);
+            }
+            else if (status == EmailRegistrationStatus.Unconfirmed)
+            {
+                _isEmailAlreadyRegistered = false;
+                _submitButton?.SetEnabled(true);
+                ShowMessage("Email này đã tạo tài khoản nhưng chưa xác minh OTP. Nhập mật khẩu và bấm Đăng ký để nhận lại mã.", isSuccess: true);
+            }
+            else
+            {
+                _isEmailAlreadyRegistered = false;
+                _submitButton?.SetEnabled(true);
+                HideMessage();
+            }
+        }
+        catch
+        {
+            // Bỏ qua lỗi mạng nhẹ khi kiểm tra nền; HandleAuthSubmit sẽ kiểm tra lại khi bấm Đăng ký
+        }
+        finally
+        {
+            _isCheckingEmail = false;
+        }
+    }
+
     private async void HandleAuthSubmit()
     {
         if (_isBusy) return;
@@ -1122,7 +1239,108 @@ public class LoginUIController : MonoBehaviour
         string email = _emailInput?.value?.Trim();
         string password = _passwordInput?.value;
 
-        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
+        if (string.IsNullOrEmpty(email))
+        {
+            ShowMessage("Vui lòng nhập địa chỉ email của bạn.", isSuccess: false);
+            return;
+        }
+
+        if (!IsValidEmailFormat(email))
+        {
+            ShowMessage("Định dạng email không hợp lệ.", isSuccess: false);
+            return;
+        }
+
+        // Ở chế độ Đăng ký: LUÔN kiểm tra email trên Supabase DB TRƯỚC khi kiểm tra mật khẩu
+        if (_currentState == AuthViewState.SignUp)
+        {
+            if (_isEmailAlreadyRegistered &&
+                string.Equals(email, _lastCheckedEmail, StringComparison.OrdinalIgnoreCase))
+            {
+                _submitButton?.SetEnabled(false);
+                ShowMessage("Email này đã được đăng ký tài khoản trên hệ thống. Vui lòng chuyển sang Đăng nhập.", isSuccess: false);
+                return;
+            }
+
+            SetBusy(true, _submitButton, "Đang kiểm tra email...");
+            HideMessage();
+
+            EmailRegistrationStatus emailStatus;
+            try
+            {
+                var checkService = new AuthService();
+                emailStatus = await checkService.CheckEmailStatusAsync(email);
+                _lastCheckedEmail = email;
+            }
+            catch (Exception ex)
+            {
+                SetBusy(false, _submitButton, "Đăng ký");
+                ShowMessage(FormatAuthError(ex.Message), isSuccess: false);
+                return;
+            }
+
+            if (emailStatus == EmailRegistrationStatus.Registered)
+            {
+                _isEmailAlreadyRegistered = true;
+                SetBusy(false, _submitButton, "Đăng ký");
+                _submitButton?.SetEnabled(false);
+                ShowMessage("Email này đã được đăng ký tài khoản trên hệ thống. Vui lòng chuyển sang Đăng nhập.", isSuccess: false);
+                return;
+            }
+
+            // Email chưa đăng ký -> bây giờ mới kiểm tra mật khẩu trước khi gọi SignUp
+            if (string.IsNullOrEmpty(password))
+            {
+                SetBusy(false, _submitButton, "Đăng ký");
+                ShowMessage("Vui lòng nhập mật khẩu để tạo tài khoản.", isSuccess: false);
+                return;
+            }
+
+            if (password.Length < 6)
+            {
+                SetBusy(false, _submitButton, "Đăng ký");
+                ShowMessage("Mật khẩu phải có ít nhất 6 ký tự.", isSuccess: false);
+                return;
+            }
+
+            SetBusy(true, _submitButton, "Đang đăng ký...");
+            try
+            {
+                var authService = new AuthService();
+                _pendingEmail = email;
+                _pendingPassword = password;
+
+                bool autoSignedIn = await authService.SignUpAsync(email, password, checkDuplicateBeforeSignUp: false);
+                SetBusy(false, _submitButton, "Đăng ký");
+
+                if (autoSignedIn)
+                {
+                    authService.SaveCurrentSession(true, email);
+                    RefreshAccountStatusBar();
+                    EnterStudyRoomScene(email);
+                    return;
+                }
+
+                SwitchViewState(AuthViewState.VerifySignUpOtp, clearMessage: false);
+                string otpMsg = emailStatus == EmailRegistrationStatus.Unconfirmed
+                    ? "Email này đang chờ xác minh. Đã gửi lại mã OTP mới về email của bạn!"
+                    : "Đã gửi mã xác minh về email của bạn!";
+                ShowMessage(otpMsg, isSuccess: true);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(FormatAuthError(ex.Message), isSuccess: false);
+            }
+            finally
+            {
+                if (_isBusy)
+                    SetBusy(false, _submitButton, "Đăng ký");
+            }
+            return;
+        }
+
+        // Chế độ Đăng nhập (SignIn)
+        if (string.IsNullOrEmpty(password))
         {
             ShowMessage("Vui lòng nhập đầy đủ email và mật khẩu.", isSuccess: false);
             return;
@@ -1140,36 +1358,13 @@ public class LoginUIController : MonoBehaviour
         try
         {
             var authService = new AuthService();
+            var result = await authService.SignInAsync(email, password);
+            _pendingEmail = result.email;
 
-            if (_currentState == AuthViewState.SignUp)
-            {
-                _pendingEmail = email;
-                _pendingPassword = password;
-
-                bool autoSignedIn = await authService.SignUpAsync(email, password);
-                SetBusy(false, _submitButton, "Đăng ký");
-
-                if (autoSignedIn)
-                {
-                    authService.SaveCurrentSession(true, email);
-                    RefreshAccountStatusBar();
-                    EnterStudyRoomScene(email);
-                    return;
-                }
-
-                SwitchViewState(AuthViewState.VerifySignUpOtp, clearMessage: false);
-                ShowMessage("Đã gửi mã xác minh về email của bạn!", isSuccess: true);
-            }
-            else
-            {
-                var result = await authService.SignInAsync(email, password);
-                _pendingEmail = result.email;
-
-                authService.SaveCurrentSession(_isRememberMeChecked, result.email);
-                RefreshAccountStatusBar();
-                SetBusy(false, _submitButton, "Đăng nhập");
-                EnterStudyRoomScene(result.email);
-            }
+            authService.SaveCurrentSession(_isRememberMeChecked, result.email);
+            RefreshAccountStatusBar();
+            SetBusy(false, _submitButton, "Đăng nhập");
+            EnterStudyRoomScene(result.email);
         }
         catch (Exception ex)
         {
@@ -1178,10 +1373,7 @@ public class LoginUIController : MonoBehaviour
         finally
         {
             if (_isBusy)
-            {
-                string defaultText = _currentState == AuthViewState.SignUp ? "Đăng ký" : "Đăng nhập";
-                SetBusy(false, _submitButton, defaultText);
-            }
+                SetBusy(false, _submitButton, "Đăng nhập");
         }
     }
 

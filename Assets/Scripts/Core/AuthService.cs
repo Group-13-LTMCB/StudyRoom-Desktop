@@ -1,10 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Supabase.Gotrue;
 using UnityEngine;
 
 namespace CozyFocus.Core
 {
+    public enum EmailRegistrationStatus
+    {
+        Available,
+        Registered,
+        Unconfirmed,
+        Unknown
+    }
+
     public class AuthService
     {
         private readonly Supabase.Client _client;
@@ -24,6 +33,37 @@ namespace CozyFocus.Core
             }
         }
 
+        // 0. Kiểm tra trực tiếp trên Supabase xem email đã có dữ liệu tài khoản chưa
+        public async Task<EmailRegistrationStatus> CheckEmailStatusAsync(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                return EmailRegistrationStatus.Available;
+
+            try
+            {
+                var rpcParams = new Dictionary<string, object>
+                {
+                    { "p_email", email.Trim() }
+                };
+
+                var response = await _client.Rpc("check_email_status", rpcParams);
+                string raw = response?.Content?.Trim().Trim('"').Trim().ToLowerInvariant();
+
+                return raw switch
+                {
+                    "registered" => EmailRegistrationStatus.Registered,
+                    "unconfirmed" => EmailRegistrationStatus.Unconfirmed,
+                    "available" => EmailRegistrationStatus.Available,
+                    _ => EmailRegistrationStatus.Unknown
+                };
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[AuthService] Không thể gọi RPC check_email_status (hãy chạy file SQL 03_check_email_registered.sql): {ex.Message}");
+                return EmailRegistrationStatus.Unknown;
+            }
+        }
+
         // 1. Đăng nhập
         public async Task<(string email, string userId)> SignInAsync(string email, string password)
         {
@@ -34,10 +74,28 @@ namespace CozyFocus.Core
             return (session.User.Email, session.User.Id);
         }
 
-        // 2. Đăng ký (Supabase sẽ gửi email chứa mã xác minh OTP nếu bật Confirm Email)
-        public async Task<bool> SignUpAsync(string email, string password)
+        // 2. Đăng ký (Kiểm tra email trước trên Supabase để tránh gửi OTP cho email đã đăng ký)
+        public async Task<bool> SignUpAsync(string email, string password, bool checkDuplicateBeforeSignUp = true)
         {
+            if (checkDuplicateBeforeSignUp)
+            {
+                var status = await CheckEmailStatusAsync(email);
+                if (status == EmailRegistrationStatus.Registered)
+                {
+                    throw new InvalidOperationException("User already registered");
+                }
+            }
+
             var session = await _client.Auth.SignUp(email, password);
+
+            // Lớp bảo vệ thứ 2: Khi Supabase bật Email Enumeration Protection,
+            // SignUp với email đã tồn tại sẽ trả về User có Identities rỗng.
+            if (session?.User != null &&
+                (session.User.Identities == null || session.User.Identities.Count == 0))
+            {
+                throw new InvalidOperationException("User already registered");
+            }
+
             return session != null && session.User != null && !string.IsNullOrEmpty(session.AccessToken);
         }
 
