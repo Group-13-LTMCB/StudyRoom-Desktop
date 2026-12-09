@@ -31,9 +31,6 @@ public class LoginUIController : MonoBehaviour
     [Header("Cấu hình chuyển Scene sau khi đăng nhập")]
     [SerializeField] private string nextSceneName = "CozyCampScene";
 
-    [Header("Tự động đăng nhập khi mở ứng dụng (nếu đã lưu phiên)")]
-    [SerializeField] private bool autoLoginOnStartup = true;
-
     [Header("Hình nền tĩnh")]
     [SerializeField] private Texture2D staticBackground;
 
@@ -47,16 +44,25 @@ public class LoginUIController : MonoBehaviour
     private Label _subtitleLabel;
     private Label _statusMessageLabel;
 
-    // Landing Buttons & Saved Session Bar
-    private Button _enterFocustownButton;
-    private Button _alreadyAccountButton;
-    private VisualElement _savedSessionBar;
-    private Label _savedSessionEmailLabel;
-    private Button _resumeSessionButton;
-    private Button _clearSessionButton;
+    // Top-Left Compact Account Status Bar
+    private VisualElement _accountStatusDot;
+    private Label _accountStatusLabel;
+    private Button _accountQuickLogoutBtn;
 
-    // App Features Showcase & Tab Strip
+    // Landing Buttons
+    private Button _enterFocustownButton;
+    private Label _loginLinkHintLabel;
+    private Button _alreadyAccountButton;
+
+    // App Features Showcase & Collapsible Controls
     private VisualElement _featureShowcaseContainer;
+    private VisualElement _expandFeaturesBar;
+    private VisualElement _featureCardRow;
+    private VisualElement _featureTabBar;
+    private Button _hideFeaturesButton;
+    private Button _showFeaturesButton;
+    private bool _isFeaturesHidden;
+
     private Button _prevFeatureButton;
     private Button _nextFeatureButton;
     private readonly Button[] _featureTabs = new Button[5];
@@ -209,17 +215,27 @@ public class LoginUIController : MonoBehaviour
         CozyIconBinder.Bind(root.Q<VisualElement>("PrevFeatureIcon"), CozyIconType.ChevronLeft, woodBrownIcon);
         CozyIconBinder.Bind(root.Q<VisualElement>("NextFeatureIcon"), CozyIconType.ChevronRight, woodBrownIcon);
         CozyIconBinder.Bind(root.Q<VisualElement>("CloseModalIcon"), CozyIconType.Close, woodBrownIcon);
+        CozyIconBinder.Bind(root.Q<VisualElement>("HideFeaturesIcon"), CozyIconType.ChevronRight, woodBrownIcon);
+        CozyIconBinder.Bind(root.Q<VisualElement>("ShowFeaturesIcon"), CozyIconType.ChevronRight, woodBrownIcon);
 
-        // Landing Buttons & Saved Session Bar
+        // Top-Left Account Status Bar
+        _accountStatusDot = root.Q<VisualElement>("AccountStatusDot");
+        _accountStatusLabel = root.Q<Label>("AccountStatusLabel");
+        _accountQuickLogoutBtn = root.Q<Button>("AccountQuickLogoutBtn");
+
+        // Landing Buttons
         _enterFocustownButton = root.Q<Button>("EnterFocustownButton");
+        _loginLinkHintLabel = root.Q<Label>("LoginLinkHintLabel");
         _alreadyAccountButton = root.Q<Button>("AlreadyAccountButton");
-        _savedSessionBar = root.Q<VisualElement>("SavedSessionBar");
-        _savedSessionEmailLabel = root.Q<Label>("SavedSessionEmailLabel");
-        _resumeSessionButton = root.Q<Button>("ResumeSessionButton");
-        _clearSessionButton = root.Q<Button>("ClearSessionButton");
 
-        // App Features Tabs & Card
+        // App Features Tabs, Card & Collapsible Controls
         _featureShowcaseContainer = root.Q<VisualElement>("FeatureShowcaseContainer");
+        _expandFeaturesBar = root.Q<VisualElement>("ExpandFeaturesBar");
+        _featureCardRow = root.Q<VisualElement>("FeatureCardRow");
+        _featureTabBar = root.Q<VisualElement>("FeatureTabBar");
+        _hideFeaturesButton = root.Q<Button>("HideFeaturesButton");
+        _showFeaturesButton = root.Q<Button>("ShowFeaturesButton");
+
         _prevFeatureButton = root.Q<Button>("PrevFeatureButton");
         _nextFeatureButton = root.Q<Button>("NextFeatureButton");
 
@@ -306,11 +322,30 @@ public class LoginUIController : MonoBehaviour
 
         BindEvents();
         SelectFeatureTab(0, playSound: false);
-        RefreshSavedSessionBanner();
+        SetFeaturesHidden(false, playSound: false);
+        RefreshAccountStatusBar();
+    }
 
-        // Kiểm tra tự động đăng nhập (Auto-Login)
-        if (autoLoginOnStartup)
-            TryAutoLoginOnStartup();
+    private void SetFeaturesHidden(bool hidden, bool playSound)
+    {
+        if (playSound)
+            CozyUiAudio.PlayClick();
+
+        _isFeaturesHidden = hidden;
+
+        if (hidden)
+        {
+            _featureCardRow?.AddToClassList("hidden");
+            _featureTabBar?.AddToClassList("hidden");
+            _expandFeaturesBar?.RemoveFromClassList("hidden");
+        }
+        else
+        {
+            _featureCardRow?.RemoveFromClassList("hidden");
+            _featureTabBar?.RemoveFromClassList("hidden");
+            _expandFeaturesBar?.AddToClassList("hidden");
+            _featureTimer = 0f;
+        }
     }
 
     private void UpdateRememberMeVisual()
@@ -332,26 +367,36 @@ public class LoginUIController : MonoBehaviour
         }
     }
 
-    private void RefreshSavedSessionBanner()
+    private void RefreshAccountStatusBar()
     {
-        if (_savedSessionBar == null) return;
-
         bool hasSavedSession = AuthService.HasSavedSession();
+
         if (!hasSavedSession)
         {
-            _savedSessionBar.AddToClassList("hidden");
+            _accountStatusDot?.RemoveFromClassList("account-status-dot--saved");
+            _accountStatusDot?.AddToClassList("account-status-dot--empty");
+
+            if (_accountStatusLabel != null)
+                _accountStatusLabel.text = "Chưa đăng nhập";
+
+            _accountQuickLogoutBtn?.AddToClassList("hidden");
+
+            if (_loginLinkHintLabel != null)
+                _loginLinkHintLabel.text = "Đã có tài khoản?";
             return;
         }
 
         string savedEmail = AuthService.GetSavedSessionEmail();
-        if (_savedSessionEmailLabel != null)
-        {
-            _savedSessionEmailLabel.text = string.IsNullOrEmpty(savedEmail)
-                ? "Đã lưu phiên đăng nhập"
-                : $"Phiên đã lưu: {savedEmail}";
-        }
+        _accountStatusDot?.RemoveFromClassList("account-status-dot--empty");
+        _accountStatusDot?.AddToClassList("account-status-dot--saved");
 
-        _savedSessionBar.RemoveFromClassList("hidden");
+        if (_accountStatusLabel != null)
+            _accountStatusLabel.text = string.IsNullOrEmpty(savedEmail) ? "Tài khoản đã lưu" : savedEmail;
+
+        _accountQuickLogoutBtn?.RemoveFromClassList("hidden");
+
+        if (_loginLinkHintLabel != null)
+            _loginLinkHintLabel.text = "Đổi tài khoản khác?";
     }
 
     private void SetupInputPlaceholders()
@@ -386,82 +431,47 @@ public class LoginUIController : MonoBehaviour
             placeholder.AddToClassList("hidden");
     }
 
-    private async void TryAutoLoginOnStartup()
+    private async void HandleEnterStudyRoomClick()
     {
+        if (_isBusy) return;
+        CozyUiAudio.PlayClick();
+
+        // Chưa có phiên đăng nhập lưu trên máy -> Mở form Đăng ký tài khoản
         if (!AuthService.HasSavedSession())
         {
-            Debug.Log("[VNUFocus Auth] Không có phiên đăng nhập nào được lưu trước đó.");
+            OpenAuthModal(AuthViewState.SignUp);
             return;
         }
 
-        Debug.Log("[VNUFocus Auth] Phát hiện phiên đã lưu, đang chờ Supabase Client khởi tạo...");
-
-        float waited = 0f;
-        while ((FocusSessionService.GetRegisteredClient() == null) && waited < 2.5f)
-        {
-            await System.Threading.Tasks.Task.Delay(100);
-            waited += 0.1f;
-        }
-
-        if (this == null || FocusSessionService.GetRegisteredClient() == null)
-        {
-            Debug.LogWarning("[VNUFocus Auth] Hết thời gian chờ Supabase Client. Bạn có thể bấm 'Tiếp tục' trên thanh Phiên đã lưu.");
-            return;
-        }
-
+        // Đã lưu phiên đăng nhập -> Tự động làm mới phiên & vào thẳng CozyCampScene
+        _isBusy = true;
         if (_enterFocustownButton != null)
         {
             _enterFocustownButton.SetEnabled(false);
-            _enterFocustownButton.text = "Đang khôi phục phiên...";
-        }
-
-        var authService = new AuthService();
-        string restoredEmail = await authService.TryRestoreSessionAsync();
-
-        if (this == null) return;
-
-        if (_enterFocustownButton != null)
-        {
-            _enterFocustownButton.SetEnabled(true);
-            _enterFocustownButton.text = "Vào góc học tập";
-        }
-
-        RefreshSavedSessionBanner();
-
-        if (!string.IsNullOrEmpty(restoredEmail))
-        {
-            Debug.Log($"[VNUFocus Auth] Tự động đăng nhập thành công cho: {restoredEmail}");
-            EnterStudyRoomScene(restoredEmail);
-        }
-        else
-        {
-            Debug.LogWarning("[VNUFocus Auth] Token đã hết hạn hoặc không hợp lệ, đã dọn sạch phiên cũ.");
-        }
-    }
-
-    private async void HandleResumeSavedSession()
-    {
-        if (_isBusy) return;
-
-        if (FocusSessionService.GetRegisteredClient() == null)
-        {
-            OpenAuthModal(AuthViewState.SignIn);
-            ShowMessage("Supabase Client chưa sẵn sàng trong Scene.", isSuccess: false);
-            return;
-        }
-
-        _isBusy = true;
-        if (_resumeSessionButton != null)
-        {
-            _resumeSessionButton.SetEnabled(false);
-            _resumeSessionButton.text = "Đang vào...";
+            _enterFocustownButton.text = "Đang vào góc học tập...";
         }
 
         try
         {
+            float waited = 0f;
+            while ((FocusSessionService.GetRegisteredClient() == null) && waited < 4.0f)
+            {
+                await System.Threading.Tasks.Task.Delay(100);
+                waited += 0.1f;
+            }
+
+            if (this == null) return;
+
+            if (FocusSessionService.GetRegisteredClient() == null)
+            {
+                OpenAuthModal(AuthViewState.SignIn);
+                ShowMessage("Máy chủ xác thực chưa sẵn sàng. Vui lòng thử lại.", isSuccess: false);
+                return;
+            }
+
             var authService = new AuthService();
             string restoredEmail = await authService.TryRestoreSessionAsync();
-            RefreshSavedSessionBanner();
+            RefreshAccountStatusBar();
 
             if (!string.IsNullOrEmpty(restoredEmail))
             {
@@ -476,10 +486,10 @@ public class LoginUIController : MonoBehaviour
         finally
         {
             _isBusy = false;
-            if (_resumeSessionButton != null)
+            if (_enterFocustownButton != null)
             {
-                _resumeSessionButton.SetEnabled(true);
-                _resumeSessionButton.text = "Tiếp tục";
+                _enterFocustownButton.SetEnabled(true);
+                _enterFocustownButton.text = "Vào góc học tập";
             }
         }
     }
@@ -499,40 +509,17 @@ public class LoginUIController : MonoBehaviour
             AuthService.ClearSavedSessionStatic();
         }
 
-        RefreshSavedSessionBanner();
-        Debug.Log("[VNUFocus Auth] Đã đăng xuất và xóa token khỏi bộ nhớ cục bộ.");
-    }
-
-    [ContextMenu("Kiểm tra trạng thái Session đã lưu")]
-    private void DebugCheckSavedSession()
-    {
-        Debug.Log(AuthService.GetSessionDebugSummary());
-    }
-
-    [ContextMenu("Xóa Session đã lưu (Test Đăng xuất)")]
-    private void DebugClearSavedSession()
-    {
-        AuthService.ClearSavedSessionStatic();
-        RefreshSavedSessionBanner();
-        Debug.Log("[VNUFocus Auth] Đã xóa toàn bộ dữ liệu phiên đăng nhập qua ContextMenu.");
+        RefreshAccountStatusBar();
     }
 
     private void ApplyStaticBackground()
     {
-        if (_bgViewport == null)
-        {
-            Debug.LogWarning("[LoginUIController] Không tìm thấy phần tử BackgroundViewport trong LoginScreen.uxml!");
-            return;
-        }
+        if (_bgViewport == null) return;
 
         _bgViewport.style.position = Position.Absolute;
         _bgViewport.style.backgroundColor = Color.clear;
 
-        if (staticBackground == null)
-        {
-            Debug.LogWarning("[LoginUIController] Chưa gắn ảnh vào ô Static Background trên Inspector!");
-            return;
-        }
+        if (staticBackground == null) return;
 
         _bgViewport.style.backgroundImage = Background.FromTexture2D(staticBackground);
         _bgViewport.style.unityBackgroundScaleMode = ScaleMode.ScaleAndCrop;
@@ -611,7 +598,7 @@ public class LoginUIController : MonoBehaviour
     private void Update()
     {
         bool isModalClosed = _authModalBackdrop == null || _authModalBackdrop.ClassListContains("hidden");
-        if (isModalClosed && !_isHoveringFeatures)
+        if (isModalClosed && !_isHoveringFeatures && !_isFeaturesHidden)
         {
             _featureTimer += Time.unscaledDeltaTime;
             if (_featureTimer >= featureAutoSlideSeconds)
@@ -658,6 +645,12 @@ public class LoginUIController : MonoBehaviour
 
     private void BindEvents()
     {
+        if (_hideFeaturesButton != null)
+            _hideFeaturesButton.clicked += () => SetFeaturesHidden(true, playSound: true);
+
+        if (_showFeaturesButton != null)
+            _showFeaturesButton.clicked += () => SetFeaturesHidden(false, playSound: true);
+
         if (_prevFeatureButton != null)
             _prevFeatureButton.clicked += () => SelectFeatureTab(_currentFeatureIndex - 1, playSound: true);
 
@@ -671,16 +664,13 @@ public class LoginUIController : MonoBehaviour
         }
 
         if (_enterFocustownButton != null)
-            _enterFocustownButton.clicked += () => OpenAuthModal(AuthViewState.SignUp);
+            _enterFocustownButton.clicked += HandleEnterStudyRoomClick;
 
         if (_alreadyAccountButton != null)
             _alreadyAccountButton.clicked += () => OpenAuthModal(AuthViewState.SignIn);
 
-        if (_resumeSessionButton != null)
-            _resumeSessionButton.clicked += HandleResumeSavedSession;
-
-        if (_clearSessionButton != null)
-            _clearSessionButton.clicked += HandleClearSavedSession;
+        if (_accountQuickLogoutBtn != null)
+            _accountQuickLogoutBtn.clicked += HandleClearSavedSession;
 
         if (_closeModalButton != null)
             _closeModalButton.clicked += CloseAuthModal;
@@ -933,7 +923,7 @@ public class LoginUIController : MonoBehaviour
                 if (autoSignedIn)
                 {
                     authService.SaveCurrentSession(true, email);
-                    RefreshSavedSessionBanner();
+                    RefreshAccountStatusBar();
                     EnterStudyRoomScene(email);
                     return;
                 }
@@ -947,7 +937,7 @@ public class LoginUIController : MonoBehaviour
                 _pendingEmail = result.email;
 
                 authService.SaveCurrentSession(_isRememberMeChecked, result.email);
-                RefreshSavedSessionBanner();
+                RefreshAccountStatusBar();
                 SetBusy(false, _submitButton, "Đăng nhập");
                 EnterStudyRoomScene(result.email);
             }
@@ -986,7 +976,7 @@ public class LoginUIController : MonoBehaviour
             await authService.VerifySignUpOtpAsync(_pendingEmail, otp);
 
             authService.SaveCurrentSession(true, _pendingEmail);
-            RefreshSavedSessionBanner();
+            RefreshAccountStatusBar();
             SetBusy(false, _verifySignUpOtpButton, "Xác nhận & Vào phòng học");
             EnterStudyRoomScene(_pendingEmail);
         }

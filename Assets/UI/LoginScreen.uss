@@ -43,6 +43,72 @@
 }
 
 /* ===============================================================
+   THANH GIAO DIỆN TÀI KHOẢN GỌN NHẸ (GÓC TRÊN TRÁI)
+=============================================================== */
+.account-status-bar {
+    position: absolute;
+    top: 18px;
+    left: 22px;
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(255, 253, 245, 0.96);
+    border-width: 1.5px;
+    border-bottom-width: 3px;
+    border-color: #5D4037;
+    border-bottom-color: #3E2723;
+    border-radius: 20px;
+    padding: 7px 14px;
+}
+
+.account-status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 5px;
+    margin-right: 9px;
+    flex-shrink: 0;
+}
+
+.account-status-dot--empty {
+    background-color: #BDB2A4;
+    border-width: 1.5px;
+    border-color: #8D7E71;
+}
+
+.account-status-dot--saved {
+    background-color: #4CAF50;
+    border-width: 1.5px;
+    border-color: #1B5E20;
+}
+
+.account-status-title {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: #3E2723;
+}
+
+.account-bar-logout-btn {
+    height: 27px;
+    border-radius: 14px;
+    background-color: #EFE2CE;
+    border-width: 1px;
+    border-color: #D7C2A8;
+    padding: 0 12px;
+    margin: 0 0 0 12px;
+    font-size: 12px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: #4E342E;
+    transition-property: background-color, color, border-color;
+    transition-duration: 0.12s;
+}
+
+.account-bar-logout-btn:hover {
+    background-color: #FFEBEE;
+    border-color: #EF9A9A;
+    color: #B71C1C;
+}
+
+/* ===============================================================
    LAYOUT V3 - BỐ CỤC 1 CỘT Ở GIỮA
 =============================================================== */
 .showcase-main-column {
@@ -146,6 +212,12 @@
     translate: 0 2px;
 }
 
+.hero-cta-primary:disabled {
+    background-color: #66BB6A;
+    border-color: #388E3C;
+    translate: 0 0;
+}
+
 .login-link-row {
     flex-direction: row;
     align-items: center;
@@ -183,73 +255,8 @@
     border-bottom-width: 1px;
 }
 
-/* Thanh trạng thái phiên đã lưu trên màn hình chính */
-.saved-session-bar {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 10px;
-    padding: 7px 12px 7px 14px;
-    background-color: rgba(255, 253, 245, 0.96);
-    border-width: 1.5px;
-    border-bottom-width: 3px;
-    border-color: #4E342E;
-    border-bottom-color: #3E2723;
-    border-radius: 16px;
-}
-
-.saved-session-info {
-    flex-direction: row;
-    align-items: center;
-    margin-right: 12px;
-}
-
-.saved-session-text {
-    font-size: 12.5px;
-    -unity-font-style: bold;
-    color: #3E2723;
-}
-
-.saved-session-actions {
-    flex-direction: row;
-    align-items: center;
-}
-
-.saved-session-resume-btn {
-    height: 26px;
-    border-radius: 13px;
-    background-color: #2E7D32;
-    border-width: 0;
-    padding: 0 11px;
-    margin: 0 6px 0 0;
-    font-size: 12px;
-    -unity-font-style: bold;
-    color: #FFFDF5;
-}
-
-.saved-session-resume-btn:hover {
-    background-color: #388E3C;
-}
-
-.saved-session-logout-btn {
-    height: 26px;
-    border-radius: 13px;
-    background-color: #EFE2CE;
-    border-width: 0;
-    padding: 0 10px;
-    margin: 0;
-    font-size: 12px;
-    -unity-font-style: bold;
-    color: #4E342E;
-}
-
-.saved-session-logout-btn:hover {
-    background-color: #FFEBEE;
-    color: #B71C1C;
-}
-
 /* ===============================================================
-   THẺ TÍNH NĂNG & DOCK CHUYỂN TAB
+   THẺ TÍNH NĂNG, DOCK CHUYỂN TAB & NÚT ẨN/HIỆN
 =============================================================== */
 .feature-showcase-container {
     flex-grow: 0;
@@ -257,6 +264,77 @@
     width: 100%;
     max-width: 620px;
     align-items: center;
+}
+
+.expand-features-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+}
+
+.feature-card-top-toggle-row {
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.feature-toggle-pill {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    border-radius: 13px;
+    background-color: #F4EAD8;
+    border-width: 1.2px;
+    border-color: #D7C2A8;
+    padding: 0 11px;
+    margin: 0;
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
+}
+
+.feature-toggle-pill:hover {
+    background-color: #E8F5E9;
+    border-color: #66BB6A;
+}
+
+.feature-toggle-pill--collapsed {
+    height: 32px;
+    border-radius: 16px;
+    background-color: rgba(255, 253, 245, 0.96);
+    border-width: 1.5px;
+    border-bottom-width: 3px;
+    border-color: #5D4037;
+    border-bottom-color: #3E2723;
+    padding: 0 16px;
+}
+
+.feature-toggle-pill--collapsed:hover {
+    background-color: #FFF8E1;
+    border-color: #2E7D32;
+}
+
+.feature-toggle-text {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: #3E2723;
+}
+
+.feature-toggle-icon {
+    width: 10px;
+    height: 10px;
+    margin-left: 6px;
+    flex-shrink: 0;
+}
+
+.feature-toggle-icon--up {
+    rotate: -90deg;
+}
+
+.feature-toggle-icon--down {
+    rotate: 90deg;
 }
 
 .feature-card-row {
@@ -279,7 +357,7 @@
     border-color: #D7C2A8;
     border-bottom-color: #BFA588;
     border-radius: 22px;
-    padding: 18px 22px;
+    padding: 14px 22px 18px 22px;
     overflow: hidden;
 }
 
@@ -290,7 +368,7 @@
 .feature-card-header {
     flex-direction: row;
     align-items: center;
-    margin-top: 2px;
+    margin-top: 0;
     margin-bottom: 10px;
 }
 
@@ -978,8 +1056,8 @@
    RESPONSIVE CHO CÁC TỈ LỆ MÀN HÌNH KHÁC NHAU
 =============================================================== */
 .landing-root--short {
-    padding-top: 18px;
-    padding-bottom: 24px;
+    padding-top: 54px;
+    padding-bottom: 20px;
 }
 
 .landing-root--short .hero-title {

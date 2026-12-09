@@ -90,16 +90,14 @@ namespace CozyFocus.Core
                     PlayerPrefs.SetString(PrefSavedEmail, emailToSave);
 
                 PlayerPrefs.Save();
-                Debug.Log($"[AuthService] Đã lưu Session Token thành công (Email: {emailToSave}, RefreshToken length: {session.RefreshToken.Length}).");
             }
             else
             {
                 ClearSavedSessionStatic();
-                Debug.Log("[AuthService] Không bật 'Ghi nhớ đăng nhập' -> đã xóa Session Token cũ.");
             }
         }
 
-        // 7. Thử khôi phục phiên tự động (Auto-Login)
+        // 7. Khôi phục phiên thực tế: nạp token cũ -> ép RefreshSession() lấy AccessToken mới
         public async Task<string> TryRestoreSessionAsync()
         {
             if (!HasSavedSession())
@@ -110,23 +108,22 @@ namespace CozyFocus.Core
 
             try
             {
-                Debug.Log("[AuthService] Đang gửi RefreshToken lên Supabase để khôi phục phiên...");
-                var session = await _client.Auth.SetSession(accessToken, refreshToken);
-                if (session?.User != null)
+                await _client.Auth.SetSession(accessToken, refreshToken);
+                var refreshedSession = await _client.Auth.RefreshSession();
+                if (refreshedSession?.User != null && !string.IsNullOrEmpty(refreshedSession.RefreshToken))
                 {
-                    PlayerPrefs.SetString(PrefAccessToken, session.AccessToken ?? string.Empty);
-                    PlayerPrefs.SetString(PrefRefreshToken, session.RefreshToken ?? refreshToken);
-                    if (!string.IsNullOrEmpty(session.User.Email))
-                        PlayerPrefs.SetString(PrefSavedEmail, session.User.Email);
+                    PlayerPrefs.SetString(PrefAccessToken, refreshedSession.AccessToken ?? string.Empty);
+                    PlayerPrefs.SetString(PrefRefreshToken, refreshedSession.RefreshToken);
+                    if (!string.IsNullOrEmpty(refreshedSession.User.Email))
+                        PlayerPrefs.SetString(PrefSavedEmail, refreshedSession.User.Email);
                     PlayerPrefs.Save();
 
-                    Debug.Log($"[AuthService] Khôi phục phiên hợp lệ! User: {session.User.Email}");
-                    return session.User.Email;
+                    return refreshedSession.User.Email;
                 }
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[AuthService] Không thể khôi phục phiên (token hết hạn/thu hồi): {ex.Message}");
+                Debug.LogWarning($"[AuthService] Phiên đã hết hạn hoặc bị thu hồi: {ex.Message}");
                 ClearSavedSessionStatic();
             }
 
@@ -161,20 +158,6 @@ namespace CozyFocus.Core
             PlayerPrefs.DeleteKey(PrefAccessToken);
             PlayerPrefs.DeleteKey(PrefRefreshToken);
             PlayerPrefs.Save();
-        }
-
-        public static string GetSessionDebugSummary()
-        {
-            int remember = PlayerPrefs.GetInt(PrefRememberMe, 0);
-            string email = PlayerPrefs.GetString(PrefSavedEmail, "(trống)");
-            string access = PlayerPrefs.GetString(PrefAccessToken, string.Empty);
-            string refresh = PlayerPrefs.GetString(PrefRefreshToken, string.Empty);
-
-            return $"[VNUFocus Session Check]\n" +
-                   $"- RememberMe: {remember}\n" +
-                   $"- Saved Email: {email}\n" +
-                   $"- AccessToken: {(string.IsNullOrEmpty(access) ? "Trống" : $"Có ({access.Length} ký tự)")}\n" +
-                   $"- RefreshToken: {(string.IsNullOrEmpty(refresh) ? "Trống" : $"Có ({refresh.Length} ký tự)")}";
         }
     }
 }

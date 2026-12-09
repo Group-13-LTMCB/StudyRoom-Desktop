@@ -7,6 +7,13 @@
         <ui:VisualElement name="BackgroundViewport" picking-mode="Ignore" class="bg-viewport" />
         <ui:VisualElement picking-mode="Ignore" class="bg-scrim" />
 
+        <!-- === THANH GIAO DIỆN TÀI KHOẢN GỌN NHẸ (GÓC TRÊN TRÁI) === -->
+        <ui:VisualElement name="AccountStatusBar" class="account-status-bar">
+            <ui:VisualElement name="AccountStatusDot" picking-mode="Ignore" class="account-status-dot account-status-dot--empty" />
+            <ui:Label name="AccountStatusLabel" text="Chưa đăng nhập" picking-mode="Ignore" class="account-status-title" />
+            <ui:Button name="AccountQuickLogoutBtn" text="Đăng xuất" class="account-bar-logout-btn hidden" />
+        </ui:VisualElement>
+
         <!-- === LỚP 1: BỐ CỤC 1 CỘT Ở GIỮA (LAYOUT V3) === -->
         <ui:VisualElement name="ShowcaseMainColumn" picking-mode="Ignore" class="showcase-main-column">
 
@@ -24,32 +31,37 @@
                 <ui:VisualElement class="hero-cta-row">
                     <ui:Button name="EnterFocustownButton" text="Vào góc học tập" class="hero-cta-primary" />
                     <ui:VisualElement class="login-link-row">
-                        <ui:Label text="Đã có tài khoản?" class="login-link-hint" />
+                        <ui:Label name="LoginLinkHintLabel" text="Đã có tài khoản?" class="login-link-hint" />
                         <ui:Button name="AlreadyAccountButton" text="Đăng nhập" class="hero-cta-secondary-btn" />
-                    </ui:VisualElement>
-
-                    <!-- Thanh trạng thái phiên đã lưu (hiện khi có token lưu trong máy) -->
-                    <ui:VisualElement name="SavedSessionBar" class="saved-session-bar hidden">
-                        <ui:VisualElement picking-mode="Ignore" class="saved-session-info">
-                            <ui:VisualElement picking-mode="Ignore" class="lamp-green-dot" />
-                            <ui:Label name="SavedSessionEmailLabel" text="Đã lưu phiên: sinhvien@vnu.edu.vn" picking-mode="Ignore" class="saved-session-text" />
-                        </ui:VisualElement>
-                        <ui:VisualElement class="saved-session-actions">
-                            <ui:Button name="ResumeSessionButton" text="Tiếp tục" class="saved-session-resume-btn" />
-                            <ui:Button name="ClearSessionButton" text="Đăng xuất" class="saved-session-logout-btn" />
-                        </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- Thẻ tính năng & Thanh chuyển tab -->
+            <!-- Thẻ tính năng & Thanh chuyển tab (Có thể ẩn/hiện) -->
             <ui:VisualElement name="FeatureShowcaseContainer" class="feature-showcase-container">
-                <ui:VisualElement class="feature-card-row">
+
+                <!-- Nút mở lại khi đang ẩn danh sách tính năng -->
+                <ui:VisualElement name="ExpandFeaturesBar" class="expand-features-bar hidden">
+                    <ui:Button name="ShowFeaturesButton" class="feature-toggle-pill feature-toggle-pill--collapsed">
+                        <ui:Label text="Hiện tính năng" picking-mode="Ignore" class="feature-toggle-text" />
+                        <ui:VisualElement name="ShowFeaturesIcon" picking-mode="Ignore" class="feature-toggle-icon feature-toggle-icon--down" />
+                    </ui:Button>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="FeatureCardRow" class="feature-card-row">
                     <ui:Button name="PrevFeatureButton" text="" class="slide-nav-btn">
                         <ui:VisualElement name="PrevFeatureIcon" picking-mode="Ignore" class="nav-btn-icon" />
                     </ui:Button>
                     <ui:VisualElement name="FeatureShowcaseCard" class="feature-card">
                         <ui:VisualElement name="FeatureAccentBar" picking-mode="Ignore" class="feature-card-accent" />
+
+                        <!-- Nút Ẩn tính năng ở góc trên phải của thẻ -->
+                        <ui:VisualElement picking-mode="Ignore" class="feature-card-top-toggle-row">
+                            <ui:Button name="HideFeaturesButton" class="feature-toggle-pill">
+                                <ui:Label text="Ẩn tính năng" picking-mode="Ignore" class="feature-toggle-text" />
+                                <ui:VisualElement name="HideFeaturesIcon" picking-mode="Ignore" class="feature-toggle-icon feature-toggle-icon--up" />
+                            </ui:Button>
+                        </ui:VisualElement>
 
                         <ui:VisualElement picking-mode="Ignore" class="feature-card-header">
                             <ui:VisualElement name="FeatureIconBadge" picking-mode="Ignore" class="feature-icon-badge">
@@ -77,12 +89,13 @@
                         <ui:VisualElement name="NextFeatureIcon" picking-mode="Ignore" class="nav-btn-icon" />
                     </ui:Button>
                 </ui:VisualElement>
-                <ui:VisualElement class="feature-tab-bar">
+
+                <ui:VisualElement name="FeatureTabBar" class="feature-tab-bar">
                     <ui:VisualElement class="feature-tab-items">
                         <ui:Button name="FeatureTab0" text="Pomodoro" class="feature-tab-chip feature-tab-chip--active" />
                         <ui:Button name="FeatureTab1" text="Điểm Rèn Luyện" class="feature-tab-chip" />
                         <ui:Button name="FeatureTab2" text="Thư viện 3D" class="feature-tab-chip" />
-                        <ui:Button name="FeatureTab3" text="Phòng học" class="feature-tab-chip" />
+                        <ui:Button name="FeatureTab3" text="Không gian" class="feature-tab-chip" />
                         <ui:Button name="FeatureTab4" text="Chat nhóm" class="feature-tab-chip" />
                     </ui:VisualElement>
                 </ui:VisualElement>
