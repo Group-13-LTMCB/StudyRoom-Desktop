@@ -56,7 +56,9 @@ namespace CozyFocus.UI
 
         // ── UXML name constants ─────────────────────────────────────────────
 
+        private const string NameChatScreenRoot  = "chat-screen-root";
         private const string NameChatPanel       = "chat-panel";
+        private const string NameChatBody        = "chat-body";
         private const string NameChatToggleBtn   = "chat-toggle-btn";
         private const string NameChatIcon        = "chat-icon";
         private const string NameChatChevron     = "chat-chevron";
@@ -65,11 +67,14 @@ namespace CozyFocus.UI
         private const string NameInputField      = "chat-input-field";
         private const string NameSendBtn         = "chat-send-btn";
 
-        private const string ClassCollapsed      = "chat-panel--collapsed";
-        private const string ClassExpanded       = "chat-panel--expanded";
+        private const string ClassBodyOpen       = "chat-body--open";
+        private const string ClassBodyClosed     = "chat-body--closed";
         private const string ClassUnreadHidden   = "chat-unread-badge--hidden";
         private const string ClassMsgRow         = "chat-message-row";
         private const string ClassMsgLabel       = "chat-message-label";
+
+        private const string InputPlaceholderText = "Hãy chia sẻ những câu chuyện thú vị của bạn";
+        private const long   CloseHideDelayMs     = 230;
 
         // ── Runtime State ───────────────────────────────────────────────────
 
@@ -87,7 +92,9 @@ namespace CozyFocus.UI
 
         // ── UI references ───────────────────────────────────────────────────
 
+        private VisualElement? _chatScreenRoot;
         private VisualElement? _chatPanel;
+        private VisualElement? _chatBody;
         private Button?        _toggleBtn;
         private VisualElement? _chatIcon;
         private VisualElement? _chatChevron;
@@ -96,10 +103,15 @@ namespace CozyFocus.UI
         private TextField?     _inputField;
         private Button?        _sendBtn;
 
-        private bool  _isPanelExpanded   = true;    // mặc định thu gọn khi Start
+        private IVisualElementScheduledItem? _openBodySchedule;
+        private IVisualElementScheduledItem? _hideBodySchedule;
+
+        private bool  _isPanelExpanded   = false;   // mặc định thu gọn khi Start
         private int   _unreadCount        = 0;
         private float _lastSendTime       = -999f;
         private float _nextPurgeTime      = 0f;
+
+        public bool IsStandaloneTestMode => _standaloneTestMode;
 
         // ── Unity Lifecycle ─────────────────────────────────────────────────
 
@@ -135,6 +147,7 @@ namespace CozyFocus.UI
 
         private void OnDisable()
         {
+            SetRootVisible(false);
             UnbindUI();
 
             _cts?.Cancel();
@@ -225,6 +238,27 @@ namespace CozyFocus.UI
 
             try
             {
+                if (!_useMockTransport)
+                {
+                    float waited = 0f;
+                    while (SupabaseManager.Instance != null
+                        && !SupabaseManager.Instance.IsInitialized
+                        && waited < 5f)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        await Task.Delay(100, ct);
+                        waited += 0.1f;
+                    }
+
+                    if (SupabaseManager.Instance == null
+                        || !SupabaseManager.Instance.IsInitialized
+                        || SupabaseManager.Instance.Client == null)
+                    {
+                        Debug.LogWarning("[LibraryChatController] SupabaseManager chưa sẵn sàng — bỏ qua kết nối Broadcast.");
+                        return;
+                    }
+                }
+
                 IChatTransport transport = _useMockTransport
                     ? new MockChatTransport(simulateSelfEcho: true)
                     : new SupabaseBroadcastChatTransport(
@@ -384,8 +418,14 @@ namespace CozyFocus.UI
             }
 
             VisualElement root = doc.rootVisualElement;
+            ForceFullscreenOverlay(root);
+
+            _chatScreenRoot = root.Q<VisualElement>(NameChatScreenRoot);
+            if (_chatScreenRoot != null)
+                ForceFullscreenOverlay(_chatScreenRoot);
 
             _chatPanel   = root.Q<VisualElement>(NameChatPanel);
+            _chatBody    = root.Q<VisualElement>(NameChatBody);
             _toggleBtn   = root.Q<Button>(NameChatToggleBtn);
             _chatIcon    = root.Q<VisualElement>(NameChatIcon);
             _chatChevron = root.Q<VisualElement>(NameChatChevron);
@@ -394,8 +434,8 @@ namespace CozyFocus.UI
             _inputField  = root.Q<TextField>(NameInputField);
             _sendBtn     = root.Q<Button>(NameSendBtn);
 
-            if (_chatPanel == null || _toggleBtn == null || _messageList == null
-                || _inputField == null || _sendBtn == null)
+            if (_chatPanel == null || _chatBody == null || _toggleBtn == null
+                || _messageList == null || _inputField == null || _sendBtn == null)
             {
                 Debug.LogError("[LibraryChatController] Không tìm thấy đủ các phần tử UXML. " +
                                "Hãy kiểm tra name trong LibraryChat.uxml.");
@@ -416,31 +456,50 @@ namespace CozyFocus.UI
                 _chatChevron.generateVisualContent += OnGenerateChatChevron;
             }
 
+            // Placeholder chuẩn Unity 6 cho TextField
+            _inputField.textEdition.placeholder = InputPlaceholderText;
+            _inputField.textEdition.hidePlaceholderOnFocus = true;
+            _inputField.SetValueWithoutNotify(string.Empty);
+
             // Xoá các tin nhắn mẫu trong LibraryChat.uxml trước khi hiển thị dữ liệu thật
             _messageList.Clear();
 
-            // Mặc định: thu gọn panel và ẩn unread badge
+            // Mặc định: khởi tạo ở trạng thái đóng sẵn (không chớp khung khi mới vào cảnh)
             _unreadCount = 0;
             ShowUnreadBadge(false);
-            SetPanelCollapsed(collapsed: true);
+            InitializeClosedBodyState();
 
             // Toggle button
+            _toggleBtn.clicked -= OnToggleClicked;
             _toggleBtn.clicked += OnToggleClicked;
 
             // Gửi bằng nút
+            _sendBtn.clicked -= OnSendClicked;
             _sendBtn.clicked += OnSendClicked;
 
             // Gửi bằng Enter (TrickleDown để bắt sự kiện trước các phần tử con)
+            _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
             _inputField.RegisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
         }
 
         private void UnbindUI()
         {
+            CancelBodyAnimationSchedules();
             if (_toggleBtn != null)   _toggleBtn.clicked                 -= OnToggleClicked;
             if (_chatIcon != null)    _chatIcon.generateVisualContent    -= OnGenerateChatIcon;
             if (_chatChevron != null) _chatChevron.generateVisualContent -= OnGenerateChatChevron;
             if (_sendBtn != null)     _sendBtn.clicked                   -= OnSendClicked;
             if (_inputField != null)  _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
+        }
+
+        private static void ForceFullscreenOverlay(VisualElement element)
+        {
+            element.style.position = Position.Absolute;
+            element.style.left     = 0f;
+            element.style.right    = 0f;
+            element.style.top      = 0f;
+            element.style.bottom   = 0f;
+            element.pickingMode    = PickingMode.Ignore;
         }
 
         // ── Toggle Panel ─────────────────────────────────────────────────────
@@ -450,26 +509,87 @@ namespace CozyFocus.UI
             SetPanelCollapsed(_isPanelExpanded);  // flip
         }
 
+        private void InitializeClosedBodyState()
+        {
+            CancelBodyAnimationSchedules();
+            _isPanelExpanded = false;
+
+            if (_chatBody != null)
+            {
+                _chatBody.RemoveFromClassList(ClassBodyOpen);
+                _chatBody.AddToClassList(ClassBodyClosed);
+                _chatBody.pickingMode   = PickingMode.Ignore;
+                _chatBody.style.display = DisplayStyle.None;
+            }
+
+            _chatChevron?.MarkDirtyRepaint();
+        }
+
+        private void CancelBodyAnimationSchedules()
+        {
+            _openBodySchedule?.Pause();
+            _openBodySchedule = null;
+            _hideBodySchedule?.Pause();
+            _hideBodySchedule = null;
+        }
+
         private void SetPanelCollapsed(bool collapsed)
         {
-            if (_chatPanel == null || _toggleBtn == null) return;
+            if (_chatBody == null || _toggleBtn == null) return;
 
             _isPanelExpanded = !collapsed;
+            CancelBodyAnimationSchedules();
 
             if (collapsed)
             {
-                _chatPanel.RemoveFromClassList(ClassExpanded);
-                _chatPanel.AddToClassList(ClassCollapsed);
+                _chatBody.RemoveFromClassList(ClassBodyOpen);
+                _chatBody.AddToClassList(ClassBodyClosed);
+                _chatBody.pickingMode = PickingMode.Ignore;
+                _inputField?.Blur();
+
+                if (_chatBody.resolvedStyle.display == DisplayStyle.None)
+                {
+                    _chatBody.style.display = DisplayStyle.None;
+                }
+                else
+                {
+                    _hideBodySchedule = _chatBody.schedule.Execute(() =>
+                    {
+                        _hideBodySchedule = null;
+                        if (_isPanelExpanded || _chatBody == null) return;
+                        _chatBody.style.display = DisplayStyle.None;
+                    }).StartingIn(CloseHideDelayMs);
+                }
             }
             else
             {
-                _chatPanel.RemoveFromClassList(ClassCollapsed);
-                _chatPanel.AddToClassList(ClassExpanded);
+                if (_chatBody.resolvedStyle.display == DisplayStyle.None)
+                {
+                    _chatBody.RemoveFromClassList(ClassBodyOpen);
+                    _chatBody.AddToClassList(ClassBodyClosed);
+                }
+
+                _chatBody.style.display = DisplayStyle.Flex;
+                _chatBody.pickingMode   = PickingMode.Position;
 
                 // Reset unread badge khi mở panel
                 _unreadCount = 0;
                 ShowUnreadBadge(false);
                 ScrollToBottom();
+
+                // Đợi layout/style tick kế tiếp rồi mới chuyển class để CSS transition scale+opacity chạy mượt
+                _openBodySchedule = _chatBody.schedule.Execute(() =>
+                {
+                    if (!_isPanelExpanded || _chatBody == null) return;
+                    _openBodySchedule = _chatBody.schedule.Execute(() =>
+                    {
+                        _openBodySchedule = null;
+                        if (!_isPanelExpanded || _chatBody == null) return;
+                        _chatBody.RemoveFromClassList(ClassBodyClosed);
+                        _chatBody.AddToClassList(ClassBodyOpen);
+                        ScrollToBottom();
+                    });
+                });
             }
 
             _chatChevron?.MarkDirtyRepaint();

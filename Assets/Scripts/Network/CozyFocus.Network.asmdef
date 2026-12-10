@@ -1,0 +1,16 @@
+{
+    "name": "CozyFocus.Network",
+    "rootNamespace": "CozyFocus.Network",
+    "references": [
+        "CozyFocus.Models"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

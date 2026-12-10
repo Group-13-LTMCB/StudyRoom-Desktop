@@ -22,24 +22,15 @@
    ══════════════════════════════════════════════════════════════ */
 .chat-panel {
     position: absolute;
-    left: 24px;
-    bottom: 24px;
-    width: 510px;
+    left: 20px;
+    bottom: 20px;
+    width: 480px;
     flex-direction: column;
-    align-items: stretch;
+    align-items: flex-start;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     margin: 0;
     padding: 0;
-}
-
-.chat-panel--expanded {
-}
-
-/* Collapsed state: hide body completely */
-.chat-panel--collapsed #chat-body,
-.chat-panel--collapsed .chat-body {
-    display: none;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -138,22 +129,42 @@
    BODY — warm brown card containing message list + input row
    ══════════════════════════════════════════════════════════════ */
 .chat-body {
+    width: 100%;
+    height: 380px;
     flex-direction: column;
     align-items: stretch;
-    margin-top: 12px;
+    margin: 0;
+    margin-bottom: 10px;
     background-color: #453E38;
     border-color: rgba(255, 245, 235, 0.14);
     border-width: 1px;
     border-radius: 22px;
     overflow: hidden;
+    transform-origin: left bottom;
+    transition-property: scale, opacity, translate;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out-cubic;
+}
+
+.chat-body--open {
+    scale: 1 1;
+    opacity: 1;
+    translate: 0 0;
+}
+
+.chat-body--closed {
+    scale: 0.15 0.15;
+    opacity: 0;
+    translate: 0 16px;
 }
 
 /* ── Scrollable message list ── */
 .chat-message-list {
-    flex-grow: 0;
-    flex-shrink: 0;
-    height: 360px;
-    padding: 20px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    height: 307px;
+    padding: 16px 18px;
     background-color: rgba(0, 0, 0, 0);
 }
 
@@ -230,7 +241,8 @@
 .chat-input-row {
     flex-direction: row;
     align-items: center;
-    padding: 14px 16px;
+    flex-shrink: 0;
+    padding: 12px 14px;
     background-color: #3A322C;
     border-top-width: 1px;
     border-top-color: rgba(255, 245, 235, 0.08);
@@ -246,44 +258,60 @@
     flex-grow: 1;
     flex-shrink: 1;
     min-width: 0;
-    height: 48px;
+    height: 46px;
     font-size: 18px;
     border-radius: 12px;
     margin: 0;
     padding: 0;
 }
 
-.chat-input-field .unity-base-text-field__input {
+#chat-input-field .unity-text-field__input,
+#chat-input-field .unity-base-text-field__input {
+    flex-direction: row;
+    align-items: center;
     background-color: #2E2620;
-    color: #FAF3E8;
+    color: #FFF8F0;
     border-color: rgba(168, 143, 120, 0.25);
     border-width: 1px;
     border-radius: 12px;
     padding: 0 14px;
     margin: 0;
-    height: 48px;
-    min-height: 48px;
+    height: 46px;
+    min-height: 46px;
     font-size: 18px;
     -unity-text-align: middle-left;
+    --unity-cursor-color: #FFF8F0;
     --unity-selection-color: rgba(99, 185, 113, 0.35);
 }
 
-.chat-input-field .unity-base-text-field__input:hover {
+#chat-input-field .unity-text-field__input > .unity-text-element,
+#chat-input-field .unity-base-text-field__input > .unity-text-element {
+    flex-grow: 1;
+    -unity-text-align: middle-left;
+}
+
+#chat-input-field .unity-text-field__input:hover,
+#chat-input-field .unity-base-text-field__input:hover {
     border-color: rgba(168, 143, 120, 0.45);
 }
 
-.chat-input-field .unity-base-text-field__input:focus {
+#chat-input-field .unity-text-field__input:focus,
+#chat-input-field .unity-base-text-field__input:focus,
+#chat-input-field:focus .unity-text-field__input,
+#chat-input-field:focus .unity-base-text-field__input {
     background-color: #2E2620;
     border-color: #8B6F56;
+    --unity-cursor-color: #FFF8F0;
 }
 
-.chat-input-field .unity-base-text-field__input--placeholder {
-    color: #B8A392;
+#chat-input-field .unity-base-text-field__input--placeholder,
+#chat-input-field .unity-text-field__input.unity-base-text-field__input--placeholder {
+    color: #B8AEA6;
 }
 
 /* ── Send button ── */
 .chat-send-btn {
-    height: 48px;
+    height: 46px;
     min-width: 88px;
     padding: 0 18px;
     background-color: #63B971;

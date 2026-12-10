@@ -12,7 +12,8 @@
         VNU Focus — Library Chat Widget
         Converted from design_ref/stitch_chat/chat.html → Unity 6 UI Toolkit
         Root covers fullscreen; picking-mode Ignore so it never blocks the scene.
-        Chat panel anchored: position absolute, left 24px, bottom 24px.
+        Chat panel anchored: position absolute, left 20px, bottom 20px.
+        #chat-body sits ABOVE #chat-header so expanding grows upward without moving the Chat button.
     -->
 
     <!-- Full-screen transparent root — passes all pointer events through -->
@@ -22,40 +23,16 @@
 
         <!--
             Chat panel wrapper anchored to bottom-left.
-            C# code toggles collapsed / expanded modifier classes.
+            #chat-body comes before #chat-header so the Chat toggle pill stays pinned bottom-left.
         -->
         <ui:VisualElement name="chat-panel"
                           picking-mode="Ignore"
-                          class="chat-panel chat-panel--expanded">
+                          class="chat-panel">
 
-            <!-- ── Header: Toggle button + unread badge ── -->
-            <ui:VisualElement name="chat-header"
+            <!-- ── Body (messages + input) — bung lên phía trên nút Chat ── -->
+            <ui:VisualElement name="chat-body"
                               picking-mode="Ignore"
-                              class="chat-header">
-                <ui:Button name="chat-toggle-btn"
-                           text=""
-                           class="chat-toggle-btn">
-                    <ui:VisualElement name="chat-icon"
-                                      picking-mode="Ignore"
-                                      class="chat-icon" />
-                    <ui:Label name="chat-toggle-label"
-                              text="Chat"
-                              picking-mode="Ignore"
-                              class="chat-toggle-label" />
-                    <ui:VisualElement name="chat-chevron"
-                                      picking-mode="Ignore"
-                                      class="chat-chevron" />
-                </ui:Button>
-
-                <!-- Badge: hidden via hidden modifier class -->
-                <ui:Label name="chat-unread-badge"
-                          text=""
-                          picking-mode="Ignore"
-                          class="chat-unread-badge" />
-            </ui:VisualElement>
-
-            <!-- ── Body (messages + input) — hidden when panel is collapsed ── -->
-            <ui:VisualElement name="chat-body" class="chat-body">
+                              class="chat-body chat-body--closed">
 
                 <!-- Scrollable message list -->
                 <ui:ScrollView name="chat-message-list"
@@ -86,7 +63,8 @@
                 <ui:VisualElement name="chat-input-row" class="chat-input-row">
                     <ui:TextField name="chat-input-field"
                                   class="chat-input-field"
-                                  placeholder-text="Nhập tin nhắn thư viện..." />
+                                  placeholder-text="Hãy chia sẻ những câu chuyện thú vị của bạn"
+                                  hide-placeholder-on-focus="true" />
                     <ui:Button name="chat-send-btn"
                                text="Gửi"
                                class="chat-send-btn" />
@@ -94,6 +72,32 @@
 
             </ui:VisualElement>
             <!-- /chat-body -->
+
+            <!-- ── Header: Toggle button + unread badge (pinned at bottom-left) ── -->
+            <ui:VisualElement name="chat-header"
+                              picking-mode="Ignore"
+                              class="chat-header">
+                <ui:Button name="chat-toggle-btn"
+                           text=""
+                           class="chat-toggle-btn">
+                    <ui:VisualElement name="chat-icon"
+                                      picking-mode="Ignore"
+                                      class="chat-icon" />
+                    <ui:Label name="chat-toggle-label"
+                              text="Chat"
+                              picking-mode="Ignore"
+                              class="chat-toggle-label" />
+                    <ui:VisualElement name="chat-chevron"
+                                      picking-mode="Ignore"
+                                      class="chat-chevron" />
+                </ui:Button>
+
+                <!-- Badge: hidden via hidden modifier class -->
+                <ui:Label name="chat-unread-badge"
+                          text=""
+                          picking-mode="Ignore"
+                          class="chat-unread-badge" />
+            </ui:VisualElement>
 
         </ui:VisualElement>
         <!-- /chat-panel -->
