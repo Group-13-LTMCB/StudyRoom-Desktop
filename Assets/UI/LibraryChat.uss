@@ -1,0 +1,340 @@
+/*
+ * LibraryChat.uss
+ * VNU Focus — Library Chat Widget
+ * Unity 6 UI Toolkit — valid USS properties & selectors only.
+ * Matches design_ref/stitch_chat/chat.png.
+ */
+
+/* ══════════════════════════════════════════════════════════════
+   ROOT — full-screen transparent overlay
+   ══════════════════════════════════════════════════════════════ */
+.chat-screen-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PANEL — anchored bottom-left, transparent wrapper holding
+   floating capsule toggle button and chat body card
+   ══════════════════════════════════════════════════════════════ */
+.chat-panel {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    width: 480px;
+    flex-direction: column;
+    align-items: flex-start;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HEADER — compact pill button + top-right unread badge dot
+   ══════════════════════════════════════════════════════════════ */
+.chat-header {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    align-self: flex-start;
+    margin: 0;
+    padding: 0;
+}
+
+/* ── Toggle button (capsule pill: radius = half of height) ── */
+.chat-toggle-btn {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    height: 48px;
+    padding: 0 20px;
+    margin: 0;
+    background-color: #513B2F;
+    color: #FFFFFF;
+    border-width: 1px;
+    border-color: rgba(255, 245, 235, 0.16);
+    border-radius: 24px;
+    font-size: 20px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+
+.chat-toggle-btn:focus {
+    background-color: #513B2F;
+    border-color: rgba(255, 245, 235, 0.32);
+}
+
+.chat-toggle-btn:hover {
+    background-color: #604739;
+    border-color: rgba(255, 245, 235, 0.28);
+}
+
+.chat-toggle-btn:active {
+    background-color: #422F25;
+}
+
+.chat-icon {
+    width: 22px;
+    height: 22px;
+    margin-right: 10px;
+    flex-shrink: 0;
+}
+
+.chat-toggle-label {
+    color: #FFFFFF;
+    font-size: 20px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+    flex-shrink: 0;
+}
+
+.chat-chevron {
+    width: 14px;
+    height: 14px;
+    margin-left: 10px;
+    flex-shrink: 0;
+}
+
+/* ── Unread badge dot (green dot on top-right of capsule button) ── */
+.chat-unread-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    background-color: #63B971;
+    border-color: #FFFFFF;
+    border-width: 2px;
+    color: rgba(0, 0, 0, 0);
+    font-size: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* Hidden badge — toggled by C# */
+.chat-unread-badge--hidden {
+    display: none;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BODY — warm brown card containing message list + input row
+   ══════════════════════════════════════════════════════════════ */
+.chat-body {
+    width: 100%;
+    height: 380px;
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    margin-bottom: 10px;
+    background-color: #453E38;
+    border-color: rgba(255, 245, 235, 0.14);
+    border-width: 1px;
+    border-radius: 22px;
+    overflow: hidden;
+    transform-origin: left bottom;
+    transition-property: scale, opacity, translate;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out-cubic;
+}
+
+.chat-body--open {
+    scale: 1 1;
+    opacity: 1;
+    translate: 0 0;
+}
+
+.chat-body--closed {
+    scale: 0.15 0.15;
+    opacity: 0;
+    translate: 0 16px;
+}
+
+/* ── Scrollable message list ── */
+.chat-message-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    height: 307px;
+    padding: 16px 18px;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.chat-message-list #unity-content-viewport {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.chat-message-list #unity-content-container {
+    flex-direction: column;
+    padding-right: 6px;
+}
+
+/* Slim scrollbar matching dark warm card */
+.chat-message-list .unity-scroller--vertical {
+    width: 8px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    margin: 0;
+}
+
+.chat-message-list .unity-scroller__low-button,
+.chat-message-list .unity-scroller__high-button {
+    display: none;
+}
+
+.chat-message-list .unity-scroller__slider {
+    width: 8px;
+    min-width: 8px;
+    margin: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.chat-message-list .unity-base-slider__tracker {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.chat-message-list #unity-dragger {
+    background-color: rgba(168, 143, 120, 0.45);
+    border-radius: 4px;
+    border-width: 0;
+    width: 8px;
+    min-height: 36px;
+    left: 0;
+    margin: 0;
+}
+
+.chat-message-list #unity-dragger:hover {
+    background-color: rgba(168, 143, 120, 0.72);
+}
+
+/* ── Individual message row ── */
+.chat-message-row {
+    flex-direction: row;
+    margin: 0;
+}
+
+/* ── Message text ── */
+.chat-message-label {
+    white-space: normal;
+    color: #FAF3E8;
+    font-size: 20px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0;
+    margin-bottom: 12px;
+    padding: 0;
+    -unity-text-align: upper-left;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   INPUT ROW
+   ══════════════════════════════════════════════════════════════ */
+.chat-input-row {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 12px 14px;
+    background-color: #3A322C;
+    border-top-width: 1px;
+    border-top-color: rgba(255, 245, 235, 0.08);
+    border-left-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
+    border-bottom-left-radius: 21px;
+    border-bottom-right-radius: 21px;
+}
+
+/* ── Text field ── */
+.chat-input-field {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    height: 46px;
+    font-size: 18px;
+    border-radius: 12px;
+    margin: 0;
+    padding: 0;
+}
+
+#chat-input-field .unity-text-field__input,
+#chat-input-field .unity-base-text-field__input {
+    flex-direction: row;
+    align-items: center;
+    background-color: #2E2620;
+    color: #FFF8F0;
+    border-color: rgba(168, 143, 120, 0.25);
+    border-width: 1px;
+    border-radius: 12px;
+    padding: 0 14px;
+    margin: 0;
+    height: 46px;
+    min-height: 46px;
+    font-size: 18px;
+    -unity-text-align: middle-left;
+    --unity-cursor-color: #FFF8F0;
+    --unity-selection-color: rgba(99, 185, 113, 0.35);
+}
+
+#chat-input-field .unity-text-field__input > .unity-text-element,
+#chat-input-field .unity-base-text-field__input > .unity-text-element {
+    flex-grow: 1;
+    -unity-text-align: middle-left;
+}
+
+#chat-input-field .unity-text-field__input:hover,
+#chat-input-field .unity-base-text-field__input:hover {
+    border-color: rgba(168, 143, 120, 0.45);
+}
+
+#chat-input-field .unity-text-field__input:focus,
+#chat-input-field .unity-base-text-field__input:focus,
+#chat-input-field:focus .unity-text-field__input,
+#chat-input-field:focus .unity-base-text-field__input {
+    background-color: #2E2620;
+    border-color: #8B6F56;
+    --unity-cursor-color: #FFF8F0;
+}
+
+#chat-input-field .unity-base-text-field__input--placeholder,
+#chat-input-field .unity-text-field__input.unity-base-text-field__input--placeholder {
+    color: #B8AEA6;
+}
+
+/* ── Send button ── */
+.chat-send-btn {
+    height: 46px;
+    min-width: 88px;
+    padding: 0 18px;
+    background-color: #63B971;
+    color: #000000;
+    border-width: 0;
+    border-radius: 12px;
+    font-size: 19px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+    margin: 0;
+    margin-left: 12px;
+}
+
+.chat-send-btn:focus {
+    background-color: #63B971;
+    border-width: 0;
+}
+
+.chat-send-btn:hover {
+    background-color: #72C780;
+}
+
+.chat-send-btn:active {
+    background-color: #54A662;
+}

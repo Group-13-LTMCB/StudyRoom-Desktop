@@ -5,6 +5,7 @@
         "CozyFocus.Core",
         "CozyFocus.Models",
         "CozyFocus.Gameplay",
+        "CozyFocus.Network",
         "Unity.TextMeshPro",
         "Unity.InputSystem"
     ],

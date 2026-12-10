@@ -4,6 +4,7 @@ using UnityEngine.AI;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace CozyFocus.Gameplay
 {
@@ -61,6 +62,8 @@ namespace CozyFocus.Gameplay
         private static readonly int HashIsMoving = Animator.StringToHash("IsMoving");
         private static readonly int HashSpeed = Animator.StringToHash("Speed");
         private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(8);
+        private UIDocument _cachedChatDocument;
+        private float _nextChatDocSearchTime;
 
         public bool IsSeated => _isSeated;
 
@@ -345,11 +348,137 @@ namespace CozyFocus.Gameplay
 
         private bool IsPointerOverUI(Vector2 screenPos)
         {
+            if (IsPointerOverChatPanel(screenPos))
+                return true;
+
             if (EventSystem.current == null) return false;
             var eventData = new PointerEventData(EventSystem.current) { position = screenPos };
             _uiRaycastResults.Clear();
             EventSystem.current.RaycastAll(eventData, _uiRaycastResults);
             return _uiRaycastResults.Count > 0;
+        }
+
+        private bool IsPointerOverChatPanel(Vector2 screenPos)
+        {
+            if (!TryResolveChatElements(
+                    out UIDocument chatDoc,
+                    out VisualElement chatPanel,
+                    out VisualElement toggleBtn,
+                    out VisualElement chatBody))
+                return false;
+
+            if (!chatDoc.gameObject.activeInHierarchy || !chatDoc.enabled)
+                return false;
+
+            VisualElement root = chatDoc.rootVisualElement;
+            if (root == null || root.panel == null)
+                return false;
+
+            if (root.resolvedStyle.display == DisplayStyle.None
+                || root.resolvedStyle.visibility != Visibility.Visible)
+                return false;
+
+            if (chatPanel.resolvedStyle.display == DisplayStyle.None
+                || chatPanel.resolvedStyle.visibility != Visibility.Visible)
+                return false;
+
+            Vector2 topOriginScreenPos = new Vector2(screenPos.x, Screen.height - screenPos.y);
+            Vector2 panelPos = RuntimePanelUtils.ScreenToPanel(root.panel, topOriginScreenPos);
+            VisualElement picked = root.panel.Pick(panelPos);
+
+            // Khi đóng: chỉ chặn click trên #chat-toggle-btn.
+            // Khi mở: chặn click trên cả #chat-toggle-btn và #chat-body.
+            if (IsPointerOverInteractiveElement(toggleBtn, panelPos, picked))
+                return true;
+
+            if (IsPointerOverInteractiveElement(chatBody, panelPos, picked))
+                return true;
+
+            return false;
+        }
+
+        private bool TryResolveChatElements(
+            out UIDocument chatDoc,
+            out VisualElement chatPanel,
+            out VisualElement toggleBtn,
+            out VisualElement chatBody)
+        {
+            if (_cachedChatDocument != null)
+            {
+                VisualElement cachedRoot = _cachedChatDocument.rootVisualElement;
+                chatPanel = cachedRoot?.Q<VisualElement>("chat-panel");
+                if (chatPanel != null)
+                {
+                    chatDoc = _cachedChatDocument;
+                    toggleBtn = cachedRoot.Q<VisualElement>("chat-toggle-btn");
+                    chatBody = cachedRoot.Q<VisualElement>("chat-body");
+                    return true;
+                }
+            }
+
+            if (Time.unscaledTime >= _nextChatDocSearchTime)
+            {
+                _nextChatDocSearchTime = Time.unscaledTime + 0.5f;
+                UIDocument[] docs = FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude);
+
+                for (int i = 0; i < docs.Length; i++)
+                {
+                    UIDocument doc = docs[i];
+                    if (doc == null || !doc.enabled || doc.rootVisualElement == null)
+                        continue;
+
+                    VisualElement panel = doc.rootVisualElement.Q<VisualElement>("chat-panel");
+                    if (panel != null)
+                    {
+                        _cachedChatDocument = doc;
+                        chatDoc = doc;
+                        chatPanel = panel;
+                        toggleBtn = doc.rootVisualElement.Q<VisualElement>("chat-toggle-btn");
+                        chatBody = doc.rootVisualElement.Q<VisualElement>("chat-body");
+                        return true;
+                    }
+                }
+            }
+
+            chatDoc = null;
+            chatPanel = null;
+            toggleBtn = null;
+            chatBody = null;
+            return false;
+        }
+
+        private static bool IsPointerOverInteractiveElement(
+            VisualElement element,
+            Vector2 panelPos,
+            VisualElement picked)
+        {
+            if (element == null)
+                return false;
+
+            if (element.pickingMode == PickingMode.Ignore)
+                return false;
+
+            if (element.resolvedStyle.display == DisplayStyle.None
+                || element.resolvedStyle.visibility != Visibility.Visible)
+                return false;
+
+            Rect bounds = element.worldBound;
+            if (bounds.width > 0f && bounds.height > 0f && bounds.Contains(panelPos))
+                return true;
+
+            return picked != null && IsVisualElementDescendant(picked, element);
+        }
+
+        private static bool IsVisualElementDescendant(VisualElement element, VisualElement ancestor)
+        {
+            VisualElement current = element;
+            while (current != null)
+            {
+                if (current == ancestor)
+                    return true;
+                current = current.parent;
+            }
+            return false;
         }
     }
 }
