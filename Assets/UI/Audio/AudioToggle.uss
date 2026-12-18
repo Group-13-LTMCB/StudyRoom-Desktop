@@ -1,0 +1,93 @@
+/*
+ * AudioToggle.uss
+ * VNU Focus — CozyCampScene Audio Toggle HUD
+ * Unity 6 UI Toolkit — valid USS properties & selectors only.
+ */
+
+/* Full-screen transparent overlay (click-through to 3D floor) */
+.audio-screen-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/*
+ * Positioned above FocusSessionHUD's TimerWidget (.timer-card.bottom-right at bottom: 22px; right: 22px;)
+ * so the button aligns cleanly along right: 22px without overlapping the timer (even when tags expand
+ * horizontally) or the bottom-center ChairHintPill.
+ */
+.audio-toggle-btn {
+    position: absolute;
+    right: 22px;
+    bottom: 142px;
+    width: 46px;
+    height: 46px;
+    border-radius: 23px;
+    border-width: 2px;
+    padding: 0;
+    margin: 0;
+    align-items: center;
+    justify-content: center;
+    scale: 1 1;
+    transition-property: scale, background-color, border-color, opacity;
+    transition-duration: 0.16s;
+    transition-timing-function: ease-out;
+}
+
+.audio-toggle-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+/* Sound ON state: warm cozy brown with soft green border */
+.audio-toggle--on {
+    background-color: #513B2F;
+    border-color: #63B971;
+    opacity: 1;
+}
+
+.audio-toggle--on:focus {
+    background-color: #513B2F;
+    border-color: #72C780;
+}
+
+.audio-toggle--on:hover {
+    background-color: #604739;
+    border-color: #81D48E;
+    scale: 1.07 1.07;
+}
+
+.audio-toggle--on:active {
+    background-color: #422F25;
+    border-color: #54A662;
+    scale: 0.94 0.94;
+}
+
+/* Sound MUTED state: muted charcoal-grey with reduced visual prominence */
+.audio-toggle--muted {
+    background-color: #4A4644;
+    border-color: rgba(214, 206, 198, 0.35);
+    opacity: 0.85;
+}
+
+.audio-toggle--muted:focus {
+    background-color: #4A4644;
+    border-color: rgba(214, 206, 198, 0.52);
+}
+
+.audio-toggle--muted:hover {
+    background-color: #585350;
+    border-color: rgba(235, 226, 218, 0.58);
+    opacity: 0.96;
+    scale: 1.07 1.07;
+}
+
+.audio-toggle--muted:active {
+    background-color: #3D3937;
+    border-color: rgba(214, 206, 198, 0.40);
+    scale: 0.94 0.94;
+}

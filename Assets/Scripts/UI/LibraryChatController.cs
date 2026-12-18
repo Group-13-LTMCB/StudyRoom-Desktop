@@ -105,6 +105,7 @@ namespace CozyFocus.UI
 
         private IVisualElementScheduledItem? _openBodySchedule;
         private IVisualElementScheduledItem? _hideBodySchedule;
+        private readonly UIButtonClickSoundBinder _clickSoundBinder = new();
 
         private bool  _isPanelExpanded   = false;   // mặc định thu gọn khi Start
         private int   _unreadCount        = 0;
@@ -374,7 +375,33 @@ namespace CozyFocus.UI
             }
 
             if (addedAny)
+            {
                 ScrollToBottom();
+                if (IsChatWidgetVisible())
+                    AudioManager.Instance?.PlayChatPopSfx();
+            }
+        }
+
+        private bool IsChatWidgetVisible()
+        {
+            if (!isActiveAndEnabled) return false;
+
+            var doc = GetComponent<UIDocument>();
+            VisualElement? root = doc != null ? doc.rootVisualElement : null;
+            if (root == null
+                || root.style.display == DisplayStyle.None
+                || root.resolvedStyle.display == DisplayStyle.None
+                || root.resolvedStyle.visibility != Visibility.Visible)
+                return false;
+
+            if (_chatScreenRoot != null
+                && (_chatScreenRoot.resolvedStyle.display == DisplayStyle.None
+                    || _chatScreenRoot.resolvedStyle.visibility != Visibility.Visible))
+                return false;
+
+            return _chatPanel != null
+                && _chatPanel.resolvedStyle.display != DisplayStyle.None
+                && _chatPanel.resolvedStyle.visibility == Visibility.Visible;
         }
 
         // ── Purge expired messages ───────────────────────────────────────────
@@ -480,10 +507,13 @@ namespace CozyFocus.UI
             // Gửi bằng Enter (TrickleDown để bắt sự kiện trước các phần tử con)
             _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
             _inputField.RegisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
+
+            _clickSoundBinder.Bind(doc);
         }
 
         private void UnbindUI()
         {
+            _clickSoundBinder.Unbind();
             CancelBodyAnimationSchedules();
             if (_toggleBtn != null)   _toggleBtn.clicked                 -= OnToggleClicked;
             if (_chatIcon != null)    _chatIcon.generateVisualContent    -= OnGenerateChatIcon;

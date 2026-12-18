@@ -2,6 +2,7 @@
     "name": "CozyFocus.Core",
     "rootNamespace": "CozyFocus.Core",
     "references": [
+        "CozyFocus.Audio",
         "CozyFocus.Models"
     ],
     "includePlatforms": [],

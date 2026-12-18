@@ -1,0 +1,9 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/Audio/AudioToggle.uss" />
+
+    <ui:VisualElement name="audio-screen-root" class="audio-screen-root" picking-mode="Ignore">
+        <ui:Button name="audio-toggle-btn" class="audio-toggle-btn audio-toggle--on" picking-mode="Position" text="">
+            <ui:VisualElement name="audio-toggle-icon" class="audio-toggle-icon" picking-mode="Ignore" />
+        </ui:Button>
+    </ui:VisualElement>
+</ui:UXML>

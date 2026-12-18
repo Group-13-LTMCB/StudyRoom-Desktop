@@ -40,6 +40,7 @@ namespace CozyFocus.UI
         private Button _exitKeepSessionAndQuitButton;
         private Button _exitCancelQuitButton;
 
+        private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
         private bool _isBusy;
 
         private void Awake()
@@ -94,6 +95,13 @@ namespace CozyFocus.UI
             _exitCancelQuitButton = root.Q<Button>("ExitCancelQuitButton");
 
             BindEvents();
+            _clickSoundBinder.Bind(_uiDocument);
+        }
+
+        private void OnDisable()
+        {
+            _clickSoundBinder.Unbind();
+            UnbindEvents();
         }
 
         private void OnDestroy()
@@ -129,17 +137,13 @@ namespace CozyFocus.UI
 
         private void BindEvents()
         {
+            UnbindEvents();
+
             if (_exitMenuBackdrop != null)
-            {
-                _exitMenuBackdrop.RegisterCallback<ClickEvent>(evt =>
-                {
-                    if (evt.target == _exitMenuBackdrop)
-                        CloseMenu();
-                });
-            }
+                _exitMenuBackdrop.RegisterCallback<ClickEvent>(HandleBackdropClicked);
 
             if (_exitResumeButton != null)
-                _exitResumeButton.clicked += CloseMenu;
+                _exitResumeButton.clicked += HandleResumeClicked;
 
             if (_exitSettingsButton != null)
                 _exitSettingsButton.clicked += HandleSettingsClick;
@@ -154,19 +158,53 @@ namespace CozyFocus.UI
                 _exitKeepSessionAndQuitButton.clicked += HandleKeepSessionAndQuit;
 
             if (_exitCancelQuitButton != null)
-            {
-                _exitCancelQuitButton.clicked += () =>
-                {
-                    CozyUiAudio.PlayClick();
-                    ShowMainStep();
-                };
-            }
+                _exitCancelQuitButton.clicked += HandleCancelQuitClicked;
+        }
+
+        private void UnbindEvents()
+        {
+            if (_exitMenuBackdrop != null)
+                _exitMenuBackdrop.UnregisterCallback<ClickEvent>(HandleBackdropClicked);
+
+            if (_exitResumeButton != null)
+                _exitResumeButton.clicked -= HandleResumeClicked;
+
+            if (_exitSettingsButton != null)
+                _exitSettingsButton.clicked -= HandleSettingsClick;
+
+            if (_exitQuitButton != null)
+                _exitQuitButton.clicked -= HandleQuitClick;
+
+            if (_exitSignOutAndQuitButton != null)
+                _exitSignOutAndQuitButton.clicked -= HandleSignOutAndQuit;
+
+            if (_exitKeepSessionAndQuitButton != null)
+                _exitKeepSessionAndQuitButton.clicked -= HandleKeepSessionAndQuit;
+
+            if (_exitCancelQuitButton != null)
+                _exitCancelQuitButton.clicked -= HandleCancelQuitClicked;
+        }
+
+        private void HandleBackdropClicked(ClickEvent evt)
+        {
+            if (evt.target == _exitMenuBackdrop)
+                CloseMenu();
+        }
+
+        private void HandleResumeClicked()
+        {
+            CloseMenuInternal(playSound: false);
+        }
+
+        private void HandleCancelQuitClicked()
+        {
+            ShowMainStep();
         }
 
         public void OpenMenu()
         {
             if (_isBusy || _exitMenuBackdrop == null) return;
-            CozyUiAudio.PlayClick();
+            AudioManager.Instance?.PlayClickSfx();
 
             ShowMainStep();
             _exitMenuBackdrop.RemoveFromClassList("sys-hidden");
@@ -174,8 +212,15 @@ namespace CozyFocus.UI
 
         public void CloseMenu()
         {
+            CloseMenuInternal(playSound: true);
+        }
+
+        private void CloseMenuInternal(bool playSound)
+        {
             if (_isBusy) return;
-            CozyUiAudio.PlayClick();
+            if (playSound)
+                AudioManager.Instance?.PlayClickSfx();
+
             _exitMenuBackdrop?.AddToClassList("sys-hidden");
         }
 
@@ -193,7 +238,6 @@ namespace CozyFocus.UI
 
         private void HandleSettingsClick()
         {
-            CozyUiAudio.PlayClick();
             if (_exitMenuNoticeLabel != null)
             {
                 _exitMenuNoticeLabel.text = "Cài đặt (Toàn màn hình, FPS, Độ phân giải, Âm thanh) sẽ được bổ sung sau.";
@@ -211,7 +255,6 @@ namespace CozyFocus.UI
                 return;
             }
 
-            CozyUiAudio.PlayClick();
             string email = AuthService.GetActiveOrSavedEmail();
 
             if (_exitMenuTitleLabel != null)
@@ -234,7 +277,6 @@ namespace CozyFocus.UI
         {
             if (_isBusy) return;
             _isBusy = true;
-            CozyUiAudio.PlayClick();
 
             if (_exitSignOutAndQuitButton != null)
             {
@@ -257,7 +299,7 @@ namespace CozyFocus.UI
             finally
             {
                 _isBusy = false;
-                QuitApplication(playSound: false);
+                QuitApplication();
             }
         }
 
@@ -272,14 +314,11 @@ namespace CozyFocus.UI
                 authService.SaveCurrentSession(true, email);
             }
 
-            QuitApplication(playSound: true);
+            QuitApplication();
         }
 
-        private void QuitApplication(bool playSound = true)
+        private void QuitApplication()
         {
-            if (playSound)
-                CozyUiAudio.PlayClick();
-
             Debug.Log("[VNU Focus] Thoát chương trình theo yêu cầu người dùng.");
 
 #if UNITY_EDITOR
