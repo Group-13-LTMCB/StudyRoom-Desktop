@@ -1,6 +1,7 @@
 using System;
 using CozyFocus.Core;
 using CozyFocus.Models;
+using CozyFocus.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -14,12 +15,23 @@ public class RewardPopupController : MonoBehaviour
     private Label _totalPointsAfterLabel;
     private Button _continueButton;
     private SessionSetupController _setupController;
+    private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
 
     public event Action OnFlowCompleted;
 
     private void Awake()
     {
         _uiDocument = GetComponent<UIDocument>();
+    }
+
+    private void OnEnable()
+    {
+        BindClickSounds();
+    }
+
+    private void OnDisable()
+    {
+        _clickSoundBinder.Unbind();
     }
 
     private void Start()
@@ -45,12 +57,16 @@ public class RewardPopupController : MonoBehaviour
         if (_continueButton != null)
             _continueButton.clicked += HandleContinueClicked;
 
+        BindClickSounds();
+
         if (FocusSessionManager.Instance != null)
             FocusSessionManager.Instance.OnRewardClaimed += HandleRewardClaimed;
     }
 
     private void OnDestroy()
     {
+        _clickSoundBinder.Unbind();
+
         if (_continueButton != null)
             _continueButton.clicked -= HandleContinueClicked;
 
@@ -75,12 +91,20 @@ public class RewardPopupController : MonoBehaviour
             _totalPointsAfterLabel.text = $"Tổng tích lũy: {result.NewTotalPoints} ĐRL";
 
         _completionModal?.RemoveFromClassList("hidden");
-        CozyUiAudio.PlaySessionComplete();
+        AudioManager.Instance?.PlayCompleteDingSfx();
+    }
+
+    private void BindClickSounds()
+    {
+        _uiDocument ??= GetComponent<UIDocument>();
+        VisualElement root = _uiDocument != null ? _uiDocument.rootVisualElement : null;
+        if (root == null) return;
+
+        _clickSoundBinder.Bind(root.Q<VisualElement>("CompletionModal"));
     }
 
     private void HandleContinueClicked()
     {
-        CozyUiAudio.PlayClick();
         Hide();
         OnFlowCompleted?.Invoke();
     }

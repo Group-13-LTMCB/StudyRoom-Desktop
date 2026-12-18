@@ -1,4 +1,5 @@
 using System;
+using CozyFocus.Core;
 using CozyFocus.Gameplay;
 using TMPro;
 using UnityEngine;
@@ -171,7 +172,7 @@ namespace CozyFocus.UI
             if (closeSetupButton != null) closeSetupButton.onClick.AddListener(ExitStudyMode);
 
             if (pauseButton != null) pauseButton.onClick.AddListener(TogglePause);
-            if (endEarlyButton != null) endEarlyButton.onClick.AddListener(() => FinishSession(false));
+            if (endEarlyButton != null) endEarlyButton.onClick.AddListener(HandleEndEarlyClicked);
             if (minimizeButton != null) minimizeButton.onClick.AddListener(() => SetMinimized(true));
             if (expandButton != null) expandButton.onClick.AddListener(() => SetMinimized(false));
 
@@ -245,6 +246,7 @@ namespace CozyFocus.UI
 
             ShowOnlyStudyPanel(setupCard);
             RefreshSetupCard();
+            AudioManager.Instance?.PlayPopupOpenSfx();
         }
 
         public void StartSession()
@@ -269,11 +271,13 @@ namespace CozyFocus.UI
             }
             if (splashTimerText != null) splashTimerText.text = FormatMMSS(_sessionRemainingSeconds);
             RefreshRunningUI();
+            AudioManager.Instance?.PlaySessionStartSfx();
         }
 
         public void TogglePause()
         {
             if (_phase != StudyPhase.Running) return;
+            AudioManager.Instance?.PlayClickSfx();
             _isPaused = !_isPaused;
             if (_chibiAnimator != null) _chibiAnimator.speed = _isPaused ? 0.15f : 1f;
             if (pauseBtnLabel != null) pauseBtnLabel.text = _isPaused ? ">" : "||";
@@ -319,10 +323,14 @@ namespace CozyFocus.UI
                 summaryNoteText.text = qualifiesReward
                     ? "Tuyệt vời! Bạn đã nhận được hạt cà phê và xu thưởng."
                     : "Hãy tập trung ít nhất nửa phiên để nhận hạt cà phê nhé.";
+
+            if (completedNaturally)
+                AudioManager.Instance?.PlayCompleteDingSfx();
         }
 
         public void OpenBreakPhase()
         {
+            AudioManager.Instance?.PlayClickSfx();
             _phase = StudyPhase.Break;
             _breakRunning = false;
             _breakRemainingSeconds = _breakMinutes * 60f;
@@ -334,6 +342,7 @@ namespace CozyFocus.UI
 
         public void ExitStudyMode()
         {
+            AudioManager.Instance?.PlayClickSfx();
             _phase = StudyPhase.None;
             _isPaused = false;
             _breakRunning = false;
@@ -429,12 +438,20 @@ namespace CozyFocus.UI
 
         private void CycleTag()
         {
+            AudioManager.Instance?.PlayClickSfx();
             _tagIndex = (_tagIndex + 1) % StudyTags.Length;
             RefreshSetupCard();
         }
 
+        private void HandleEndEarlyClicked()
+        {
+            AudioManager.Instance?.PlayClickSfx();
+            FinishSession(false);
+        }
+
         private void ToggleBreakCountdown()
         {
+            AudioManager.Instance?.PlayClickSfx();
             _breakRunning = !_breakRunning;
             if (startBreakBtnLabel != null)
                 startBreakBtnLabel.text = _breakRunning ? "Tạm dừng nghỉ" : "Tiếp tục nghỉ";
@@ -442,6 +459,7 @@ namespace CozyFocus.UI
 
         private void SetMinimized(bool minimized)
         {
+            AudioManager.Instance?.PlayClickSfx();
             _isMinimized = minimized;
             if (_phase == StudyPhase.Running)
                 ShowOnlyStudyPanel(_isMinimized ? miniBar : runningBar);

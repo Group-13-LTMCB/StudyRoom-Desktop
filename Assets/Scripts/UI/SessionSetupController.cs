@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CozyFocus.Core;
+using CozyFocus.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
@@ -28,7 +29,9 @@ public class SessionSetupController : MonoBehaviour
 
     private readonly Dictionary<int, Button> _presetButtons = new Dictionary<int, Button>();
     private readonly List<Button> _quickTagButtons = new List<Button>();
+    private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
     private IVisualElementScheduledItem _errorHideSchedule;
+    private AudioManager _subscribedAudioManager;
 
     public string CurrentSessionTag =>
         (_sessionTagInput != null && !string.IsNullOrWhiteSpace(_sessionTagInput.value))
@@ -40,6 +43,19 @@ public class SessionSetupController : MonoBehaviour
     private void Awake()
     {
         _uiDocument = GetComponent<UIDocument>();
+    }
+
+    private void OnEnable()
+    {
+        BindClickSounds();
+        SubscribeAudioManager();
+        RefreshSoundIcon();
+    }
+
+    private void OnDisable()
+    {
+        _clickSoundBinder.Unbind();
+        UnsubscribeAudioManager();
     }
 
     private void Start()
@@ -92,7 +108,9 @@ public class SessionSetupController : MonoBehaviour
         int initialMinutes = _durationSlider != null ? _durationSlider.value : 25;
         RefreshLabels(initialMinutes);
         RefreshQuickTagHighlight(CurrentSessionTag);
+        SubscribeAudioManager();
         RefreshSoundIcon();
+        BindClickSounds();
 
         if (FocusSessionManager.Instance != null)
         {
@@ -105,6 +123,8 @@ public class SessionSetupController : MonoBehaviour
 
     private void OnDestroy()
     {
+        _clickSoundBinder.Unbind();
+        UnsubscribeAudioManager();
         _durationSlider?.UnregisterValueChangedCallback(OnSliderValueChanged);
         _sessionTagInput?.UnregisterValueChangedCallback(OnSessionTagChanged);
 
@@ -135,8 +155,18 @@ public class SessionSetupController : MonoBehaviour
 
         CozyIconBinder.Bind(root.Q<VisualElement>("RewardSparkleIcon"), CozyIconType.Sparkle, green);
         CozyIconBinder.Bind(root.Q<VisualElement>("CloseSetupIcon"), CozyIconType.Close, cream);
-        CozyIconBinder.Bind(_soundToggleIcon, CozyUiAudio.IsMuted ? CozyIconType.SoundOff : CozyIconType.SoundOn, cream, new Color(0.94f, 0.33f, 0.31f, 1f));
+        CozyIconBinder.Bind(_soundToggleIcon, IsAudioMuted() ? CozyIconType.SoundOff : CozyIconType.SoundOn, cream, new Color(0.94f, 0.33f, 0.31f, 1f));
         CozyIconBinder.Bind(root.Q<VisualElement>("CloseErrorIcon"), CozyIconType.Close, cream);
+    }
+
+    private void BindClickSounds()
+    {
+        _uiDocument ??= GetComponent<UIDocument>();
+        VisualElement root = _uiDocument != null ? _uiDocument.rootVisualElement : null;
+        if (root == null) return;
+
+        _clickSoundBinder.Bind(root.Q<VisualElement>("SessionSetupModal"), "StartSessionButton", "SoundToggleButton");
+        _clickSoundBinder.BindAdditional(root.Q<VisualElement>("ErrorBanner"));
     }
 
     private void RegisterPresetButton(VisualElement root, string buttonName, int minutes)
@@ -147,7 +177,6 @@ public class SessionSetupController : MonoBehaviour
         _presetButtons[minutes] = btn;
         btn.clicked += () =>
         {
-            CozyUiAudio.PlayClick();
             if (_durationSlider != null)
                 _durationSlider.value = minutes;
         };
@@ -161,7 +190,6 @@ public class SessionSetupController : MonoBehaviour
         _quickTagButtons.Add(btn);
         btn.clicked += () =>
         {
-            CozyUiAudio.PlayClick();
             if (_sessionTagInput != null)
                 _sessionTagInput.value = btn.text;
         };
@@ -209,7 +237,6 @@ public class SessionSetupController : MonoBehaviour
 
     private void HandleStartClicked()
     {
-        CozyUiAudio.PlayClick();
         int selectedMinutes = _durationSlider != null ? _durationSlider.value : 25;
         string roomType = ResolveRoomType();
 
@@ -221,13 +248,13 @@ public class SessionSetupController : MonoBehaviour
         }
         else
         {
+            AudioManager.Instance?.PlayClickSfx();
             ShowError("Không tìm thấy FocusSessionManager trên [Services].");
         }
     }
 
     private void HandleCloseClicked()
     {
-        CozyUiAudio.PlayClick();
         Hide();
     }
 
@@ -260,7 +287,7 @@ public class SessionSetupController : MonoBehaviour
         ResetStartButton();
         HideError();
         Hide();
-        CozyUiAudio.PlaySessionStart();
+        AudioManager.Instance?.PlaySessionStartSfx();
     }
 
     private void HandleSessionError(string errorMessage)
@@ -284,7 +311,6 @@ public class SessionSetupController : MonoBehaviour
 
     private void HandleRetryClaimClicked()
     {
-        CozyUiAudio.PlayClick();
         if (FocusSessionManager.Instance == null || !FocusSessionManager.Instance.CanRetryClaim)
             return;
 
@@ -316,17 +342,47 @@ public class SessionSetupController : MonoBehaviour
 
     private void HandleSoundToggled()
     {
-        bool newMuted = !CozyUiAudio.IsMuted;
-        CozyUiAudio.SetMuted(newMuted);
+        AudioManager manager = AudioManager.EnsureInstance();
+        if (manager == null) return;
+
+        SubscribeAudioManager();
+        bool newMuted = manager.ToggleMute();
         RefreshSoundIcon();
-        if (!newMuted) CozyUiAudio.PlayClick();
+        if (!newMuted) manager.PlayClickSfx();
 
         OnSoundToggled?.Invoke(newMuted);
     }
 
+    private void SubscribeAudioManager()
+    {
+        AudioManager current = AudioManager.Instance;
+        if (current == null || _subscribedAudioManager == current) return;
+
+        UnsubscribeAudioManager();
+        _subscribedAudioManager = current;
+        _subscribedAudioManager.OnMuteChanged += HandleAudioMuteChanged;
+    }
+
+    private void UnsubscribeAudioManager()
+    {
+        if (_subscribedAudioManager == null) return;
+        _subscribedAudioManager.OnMuteChanged -= HandleAudioMuteChanged;
+        _subscribedAudioManager = null;
+    }
+
+    private void HandleAudioMuteChanged(bool _)
+    {
+        RefreshSoundIcon();
+    }
+
+    private static bool IsAudioMuted()
+    {
+        return AudioManager.Instance != null && AudioManager.Instance.IsMuted;
+    }
+
     private void RefreshSoundIcon()
     {
-        CozyIconBinder.UpdateType(_soundToggleIcon, CozyUiAudio.IsMuted ? CozyIconType.SoundOff : CozyIconType.SoundOn);
+        CozyIconBinder.UpdateType(_soundToggleIcon, IsAudioMuted() ? CozyIconType.SoundOff : CozyIconType.SoundOn);
     }
 
     public void Show()
@@ -335,6 +391,7 @@ public class SessionSetupController : MonoBehaviour
         HideError();
         RefreshSoundIcon();
         _sessionSetupModal?.RemoveFromClassList("hidden");
+        AudioManager.Instance?.PlayPopupOpenSfx();
     }
 
     public void Hide()

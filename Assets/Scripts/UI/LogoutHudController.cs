@@ -1,5 +1,6 @@
 using System;
 using CozyFocus.Core;
+using CozyFocus.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
@@ -35,10 +36,25 @@ public class LogoutHudController : MonoBehaviour
     private Label _logoutWarningLabel;
     private Button _logoutButton;
     private bool _isLoggingOut;
+    private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
+    private AudioManager _subscribedAudioManager;
 
     private void Awake()
     {
         _uiDocument = GetComponent<UIDocument>();
+    }
+
+    private void OnEnable()
+    {
+        BindClickSounds();
+        SubscribeAudioManager();
+        RefreshSoundMenuItem();
+    }
+
+    private void OnDisable()
+    {
+        _clickSoundBinder.Unbind();
+        UnsubscribeAudioManager();
     }
 
     private void Start()
@@ -62,6 +78,7 @@ public class LogoutHudController : MonoBehaviour
 
         PopulateStudentProfile(root);
         BindMenuIcons(root);
+        SubscribeAudioManager();
         RefreshSoundMenuItem();
 
         if (_profileHudPill != null)
@@ -71,10 +88,14 @@ public class LogoutHudController : MonoBehaviour
             _menuSoundToggleButton.clicked += HandleSoundMenuToggle;
 
         _logoutButton.clicked += HandleLogoutClicked;
+        BindClickSounds();
     }
 
     private void OnDestroy()
     {
+        _clickSoundBinder.Unbind();
+        UnsubscribeAudioManager();
+
         if (_profileHudPill != null)
             _profileHudPill.clicked -= ToggleDropdownMenu;
         if (_menuSoundToggleButton != null)
@@ -117,14 +138,22 @@ public class LogoutHudController : MonoBehaviour
         Color brown = new Color(0.243f, 0.153f, 0.137f, 1f);
         Color red = new Color(0.776f, 0.157f, 0.157f, 1f);
 
-        CozyIconBinder.Bind(_menuSoundIcon, CozyUiAudio.IsMuted ? CozyIconType.SoundOff : CozyIconType.SoundOn, brown, red);
+        CozyIconBinder.Bind(_menuSoundIcon, IsAudioMuted() ? CozyIconType.SoundOff : CozyIconType.SoundOn, brown, red);
         CozyIconBinder.Bind(root.Q<VisualElement>("MenuLogoutIcon"), CozyIconType.Logout, red);
+    }
+
+    private void BindClickSounds()
+    {
+        _uiDocument ??= GetComponent<UIDocument>();
+        VisualElement root = _uiDocument != null ? _uiDocument.rootVisualElement : null;
+        if (root == null) return;
+
+        _clickSoundBinder.Bind(root.Q<VisualElement>("ProfileHudContainer"), "MenuSoundToggleButton");
     }
 
     private void ToggleDropdownMenu()
     {
         if (_profileDropdownMenu == null) return;
-        CozyUiAudio.PlayClick();
 
         bool willShow = _profileDropdownMenu.ClassListContains("hidden");
         if (willShow)
@@ -146,17 +175,48 @@ public class LogoutHudController : MonoBehaviour
 
     private void HandleSoundMenuToggle()
     {
-        bool newMuted = !CozyUiAudio.IsMuted;
-        CozyUiAudio.SetMuted(newMuted);
+        AudioManager manager = AudioManager.EnsureInstance();
+        if (manager == null) return;
+
+        SubscribeAudioManager();
+        bool newMuted = manager.ToggleMute();
         RefreshSoundMenuItem();
-        if (!newMuted) CozyUiAudio.PlayClick();
+        if (!newMuted) manager.PlayClickSfx();
+    }
+
+    private void SubscribeAudioManager()
+    {
+        AudioManager current = AudioManager.Instance;
+        if (current == null || _subscribedAudioManager == current) return;
+
+        UnsubscribeAudioManager();
+        _subscribedAudioManager = current;
+        _subscribedAudioManager.OnMuteChanged += HandleAudioMuteChanged;
+    }
+
+    private void UnsubscribeAudioManager()
+    {
+        if (_subscribedAudioManager == null) return;
+        _subscribedAudioManager.OnMuteChanged -= HandleAudioMuteChanged;
+        _subscribedAudioManager = null;
+    }
+
+    private void HandleAudioMuteChanged(bool _)
+    {
+        RefreshSoundMenuItem();
+    }
+
+    private static bool IsAudioMuted()
+    {
+        return AudioManager.Instance != null && AudioManager.Instance.IsMuted;
     }
 
     private void RefreshSoundMenuItem()
     {
-        CozyIconBinder.UpdateType(_menuSoundIcon, CozyUiAudio.IsMuted ? CozyIconType.SoundOff : CozyIconType.SoundOn);
+        bool muted = IsAudioMuted();
+        CozyIconBinder.UpdateType(_menuSoundIcon, muted ? CozyIconType.SoundOff : CozyIconType.SoundOn);
         if (_menuSoundLabel != null)
-            _menuSoundLabel.text = CozyUiAudio.IsMuted ? "Âm thanh: Đang tắt" : "Âm thanh: Đang bật";
+            _menuSoundLabel.text = muted ? "Âm thanh: Đang tắt" : "Âm thanh: Đang bật";
     }
 
     private Button CreateFallbackLogoutButton()

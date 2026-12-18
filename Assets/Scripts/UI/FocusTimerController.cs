@@ -1,6 +1,7 @@
 using System;
 using CozyFocus.Core;
 using CozyFocus.Models;
+using CozyFocus.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -30,6 +31,7 @@ public class FocusTimerController : MonoBehaviour
     private float _totalDurationSeconds;
     private float _currentProgress = 1f;
     private bool _isZenMode;
+    private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
 
     private static readonly Color TrackRingColor = new Color(1f, 0.97f, 0.88f, 0.16f);
     private static readonly Color ActiveRingColor = new Color(0.40f, 0.73f, 0.42f, 1f); // #66BB6A
@@ -37,6 +39,16 @@ public class FocusTimerController : MonoBehaviour
     private void Awake()
     {
         _uiDocument = GetComponent<UIDocument>();
+    }
+
+    private void OnEnable()
+    {
+        BindClickSounds();
+    }
+
+    private void OnDisable()
+    {
+        _clickSoundBinder.Unbind();
     }
 
     private void Start()
@@ -79,6 +91,8 @@ public class FocusTimerController : MonoBehaviour
         if (_confirmCancelButton != null)
             _confirmCancelButton.clicked += ConfirmCancelSession;
 
+        BindClickSounds();
+
         if (FocusSessionManager.Instance != null)
         {
             FocusSessionManager.Instance.OnSessionStarted += HandleSessionStarted;
@@ -105,6 +119,8 @@ public class FocusTimerController : MonoBehaviour
 
     private void OnDestroy()
     {
+        _clickSoundBinder.Unbind();
+
         if (_timerProgressRing != null)
             _timerProgressRing.generateVisualContent -= OnGenerateProgressRing;
 
@@ -174,9 +190,18 @@ public class FocusTimerController : MonoBehaviour
         HideTimer();
     }
 
+    private void BindClickSounds()
+    {
+        _uiDocument ??= GetComponent<UIDocument>();
+        VisualElement root = _uiDocument != null ? _uiDocument.rootVisualElement : null;
+        if (root == null) return;
+
+        _clickSoundBinder.Bind(root.Q<VisualElement>("TimerWidget"));
+        _clickSoundBinder.BindAdditional(root.Q<VisualElement>("CancelSessionModal"));
+    }
+
     private void ToggleZenMode()
     {
-        CozyUiAudio.PlayClick();
         SetZenMode(!_isZenMode);
     }
 
@@ -200,19 +225,16 @@ public class FocusTimerController : MonoBehaviour
 
     private void OpenCancelConfirmModal()
     {
-        CozyUiAudio.PlayClick();
         _cancelSessionModal?.RemoveFromClassList("hidden");
     }
 
     private void CloseCancelConfirmModal()
     {
-        CozyUiAudio.PlayClick();
         _cancelSessionModal?.AddToClassList("hidden");
     }
 
     private void ConfirmCancelSession()
     {
-        CozyUiAudio.PlayClick();
         CloseCancelConfirmModal();
         FocusSessionManager.Instance?.CancelLocalSession();
     }

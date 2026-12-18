@@ -64,6 +64,8 @@ namespace CozyFocus.Gameplay
         private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(8);
         private UIDocument _cachedChatDocument;
         private float _nextChatDocSearchTime;
+        private UIDocument _cachedAudioDocument;
+        private float _nextAudioDocSearchTime;
 
         public bool IsSeated => _isSeated;
 
@@ -348,7 +350,7 @@ namespace CozyFocus.Gameplay
 
         private bool IsPointerOverUI(Vector2 screenPos)
         {
-            if (IsPointerOverChatPanel(screenPos))
+            if (IsPointerOverChatPanel(screenPos) || IsPointerOverAudioToggle(screenPos))
                 return true;
 
             if (EventSystem.current == null) return false;
@@ -360,31 +362,25 @@ namespace CozyFocus.Gameplay
 
         private bool IsPointerOverChatPanel(Vector2 screenPos)
         {
-            if (!TryResolveChatElements(
+            if (!TryResolveDocumentByElement(
+                    ref _cachedChatDocument,
+                    ref _nextChatDocSearchTime,
+                    "chat-panel",
                     out UIDocument chatDoc,
-                    out VisualElement chatPanel,
-                    out VisualElement toggleBtn,
-                    out VisualElement chatBody))
+                    out VisualElement root))
                 return false;
 
-            if (!chatDoc.gameObject.activeInHierarchy || !chatDoc.enabled)
+            if (!TryBeginPanelPointerCheck(chatDoc, root, screenPos, out Vector2 panelPos, out VisualElement picked))
                 return false;
 
-            VisualElement root = chatDoc.rootVisualElement;
-            if (root == null || root.panel == null)
-                return false;
-
-            if (root.resolvedStyle.display == DisplayStyle.None
-                || root.resolvedStyle.visibility != Visibility.Visible)
-                return false;
-
-            if (chatPanel.resolvedStyle.display == DisplayStyle.None
+            VisualElement chatPanel = root.Q<VisualElement>("chat-panel");
+            if (chatPanel == null
+                || chatPanel.resolvedStyle.display == DisplayStyle.None
                 || chatPanel.resolvedStyle.visibility != Visibility.Visible)
                 return false;
 
-            Vector2 topOriginScreenPos = new Vector2(screenPos.x, Screen.height - screenPos.y);
-            Vector2 panelPos = RuntimePanelUtils.ScreenToPanel(root.panel, topOriginScreenPos);
-            VisualElement picked = root.panel.Pick(panelPos);
+            VisualElement toggleBtn = root.Q<VisualElement>("chat-toggle-btn");
+            VisualElement chatBody = root.Q<VisualElement>("chat-body");
 
             // Khi đóng: chỉ chặn click trên #chat-toggle-btn.
             // Khi mở: chặn click trên cả #chat-toggle-btn và #chat-body.
@@ -397,28 +393,53 @@ namespace CozyFocus.Gameplay
             return false;
         }
 
-        private bool TryResolveChatElements(
-            out UIDocument chatDoc,
-            out VisualElement chatPanel,
-            out VisualElement toggleBtn,
-            out VisualElement chatBody)
+        private bool IsPointerOverAudioToggle(Vector2 screenPos)
         {
-            if (_cachedChatDocument != null)
+            if (!TryResolveDocumentByElement(
+                    ref _cachedAudioDocument,
+                    ref _nextAudioDocSearchTime,
+                    "audio-toggle-btn",
+                    out UIDocument audioDoc,
+                    out VisualElement root))
+                return false;
+
+            if (!TryBeginPanelPointerCheck(audioDoc, root, screenPos, out Vector2 panelPos, out VisualElement picked))
+                return false;
+
+            VisualElement screenRoot = root.Q<VisualElement>("audio-screen-root");
+            if (screenRoot != null
+                && (screenRoot.resolvedStyle.display == DisplayStyle.None
+                    || screenRoot.resolvedStyle.visibility != Visibility.Visible))
+                return false;
+
+            VisualElement audioToggleBtn = root.Q<VisualElement>("audio-toggle-btn");
+            if (IsPointerOverInteractiveElement(audioToggleBtn, panelPos, picked))
+                return true;
+
+            return IsPickedElementWithinVisibleButton(picked, panelPos);
+        }
+
+        private static bool TryResolveDocumentByElement(
+            ref UIDocument cachedDoc,
+            ref float nextSearchTime,
+            string elementName,
+            out UIDocument document,
+            out VisualElement root)
+        {
+            if (cachedDoc != null)
             {
-                VisualElement cachedRoot = _cachedChatDocument.rootVisualElement;
-                chatPanel = cachedRoot?.Q<VisualElement>("chat-panel");
-                if (chatPanel != null)
+                VisualElement cachedRoot = cachedDoc.rootVisualElement;
+                if (cachedRoot != null && cachedRoot.Q<VisualElement>(elementName) != null)
                 {
-                    chatDoc = _cachedChatDocument;
-                    toggleBtn = cachedRoot.Q<VisualElement>("chat-toggle-btn");
-                    chatBody = cachedRoot.Q<VisualElement>("chat-body");
+                    document = cachedDoc;
+                    root = cachedRoot;
                     return true;
                 }
             }
 
-            if (Time.unscaledTime >= _nextChatDocSearchTime)
+            if (Time.unscaledTime >= nextSearchTime)
             {
-                _nextChatDocSearchTime = Time.unscaledTime + 0.5f;
+                nextSearchTime = Time.unscaledTime + 0.5f;
                 UIDocument[] docs = FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude);
 
                 for (int i = 0; i < docs.Length; i++)
@@ -427,23 +448,57 @@ namespace CozyFocus.Gameplay
                     if (doc == null || !doc.enabled || doc.rootVisualElement == null)
                         continue;
 
-                    VisualElement panel = doc.rootVisualElement.Q<VisualElement>("chat-panel");
-                    if (panel != null)
+                    if (doc.rootVisualElement.Q<VisualElement>(elementName) != null)
                     {
-                        _cachedChatDocument = doc;
-                        chatDoc = doc;
-                        chatPanel = panel;
-                        toggleBtn = doc.rootVisualElement.Q<VisualElement>("chat-toggle-btn");
-                        chatBody = doc.rootVisualElement.Q<VisualElement>("chat-body");
+                        cachedDoc = doc;
+                        document = doc;
+                        root = doc.rootVisualElement;
                         return true;
                     }
                 }
             }
 
-            chatDoc = null;
-            chatPanel = null;
-            toggleBtn = null;
-            chatBody = null;
+            document = null;
+            root = null;
+            return false;
+        }
+
+        private static bool TryBeginPanelPointerCheck(
+            UIDocument doc,
+            VisualElement root,
+            Vector2 screenPos,
+            out Vector2 panelPos,
+            out VisualElement picked)
+        {
+            panelPos = default;
+            picked = null;
+
+            if (doc == null || !doc.gameObject.activeInHierarchy || !doc.enabled)
+                return false;
+
+            if (root == null || root.panel == null)
+                return false;
+
+            if (root.resolvedStyle.display == DisplayStyle.None
+                || root.resolvedStyle.visibility != Visibility.Visible)
+                return false;
+
+            Vector2 topOriginScreenPos = new Vector2(screenPos.x, Screen.height - screenPos.y);
+            panelPos = RuntimePanelUtils.ScreenToPanel(root.panel, topOriginScreenPos);
+            picked = root.panel.Pick(panelPos);
+            return true;
+        }
+
+        private static bool IsPickedElementWithinVisibleButton(VisualElement picked, Vector2 panelPos)
+        {
+            VisualElement current = picked;
+            while (current != null)
+            {
+                if (current is Button button)
+                    return IsPointerOverInteractiveElement(button, panelPos, picked);
+                current = current.parent;
+            }
+
             return false;
         }
 
