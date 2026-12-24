@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using CozyFocus.Audio;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace CozyFocus.Core
 {
@@ -35,6 +36,9 @@ namespace CozyFocus.Core
         [SerializeField] private AudioSource bgmSource;
         [SerializeField] private AudioSource sfxSource;
 
+        [Header("Scene BGM Rules")]
+        [SerializeField] private string[] bgmDisabledScenes = { "LoginScene" };
+
         private AudioStateController _stateController;
         private AudioClip[] _bgmPlaylist = Array.Empty<AudioClip>();
         private AudioClip _sfxClick;
@@ -49,6 +53,8 @@ namespace CozyFocus.Core
         private float _resumeCheckCooldown;
 
         private bool _isInitialized;
+        private bool _isSceneLoadedSubscribed;
+        private bool _isBgmAllowedInCurrentScene;
         private bool _hasStartedBgm;
         private bool _awaitingTrackCompletion;
         private bool _isApplicationPaused;
@@ -128,17 +134,12 @@ namespace CozyFocus.Core
         private void Start()
         {
             EnsureInitialized();
-
-            if (!_hasStartedBgm)
-            {
-                _hasStartedBgm = true;
-                PlayNextBgmTrack();
-            }
+            ApplySceneBgmPolicy(SceneManager.GetActiveScene().name);
         }
 
         private void Update()
         {
-            if (!_isInitialized || !_hasStartedBgm || IsApplicationSuspended() || AudioListener.pause)
+            if (!_isInitialized || !_isBgmAllowedInCurrentScene || !_hasStartedBgm || IsApplicationSuspended() || AudioListener.pause)
             {
                 return;
             }
@@ -174,18 +175,13 @@ namespace CozyFocus.Core
 
         private void OnDisable()
         {
-            if (_duckCoroutine != null)
-            {
-                StopCoroutine(_duckCoroutine);
-                _duckCoroutine = null;
-            }
-
-            _bgmDuckMultiplier = 1f;
-            ApplyBgmVolume();
+            ResetBgmDucking();
         }
 
         private void OnDestroy()
         {
+            UnsubscribeSceneLoaded();
+
             if (_stateController != null)
             {
                 _stateController.OnMuteChanged -= HandleMuteChanged;
@@ -222,9 +218,49 @@ namespace CozyFocus.Core
             _stateController.SetSfxVolume(volume);
         }
 
+        public void StartBgm()
+        {
+            EnsureInitialized();
+
+            if (!_isBgmAllowedInCurrentScene)
+            {
+                return;
+            }
+
+            if (bgmSource == null || _bgmPlaylist == null || _bgmPlaylist.Length == 0 || bgmSource.isPlaying)
+            {
+                return;
+            }
+
+            PlayNextBgmTrack();
+        }
+
+        public void StopBgm()
+        {
+            EnsureInitialized();
+
+            _hasStartedBgm = false;
+            _awaitingTrackCompletion = false;
+            ResetBgmDucking();
+
+            if (bgmSource != null)
+            {
+                bgmSource.Stop();
+                if (bgmSource.clip != null && bgmSource.time > 0f)
+                {
+                    bgmSource.time = 0f;
+                }
+            }
+        }
+
         public void PlayNextBgmTrack()
         {
             EnsureInitialized();
+
+            if (!_isBgmAllowedInCurrentScene)
+            {
+                return;
+            }
 
             if (bgmSource == null || _bgmPlaylist == null || _bgmPlaylist.Length == 0)
             {
@@ -363,6 +399,81 @@ namespace CozyFocus.Core
             ApplyAllVolumes();
 
             _isInitialized = true;
+            SubscribeSceneLoaded();
+
+            string activeSceneName = SceneManager.GetActiveScene().name;
+            _isBgmAllowedInCurrentScene = IsBgmAllowedForScene(activeSceneName);
+            if (!_isBgmAllowedInCurrentScene)
+            {
+                StopBgm();
+            }
+        }
+
+        private void SubscribeSceneLoaded()
+        {
+            if (!Application.isPlaying || _isSceneLoadedSubscribed)
+            {
+                return;
+            }
+
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+            _isSceneLoadedSubscribed = true;
+        }
+
+        private void UnsubscribeSceneLoaded()
+        {
+            if (!_isSceneLoadedSubscribed)
+            {
+                return;
+            }
+
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            _isSceneLoadedSubscribed = false;
+        }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (mode == LoadSceneMode.Additive || this == null)
+            {
+                return;
+            }
+
+            ApplySceneBgmPolicy(scene.name);
+        }
+
+        private void ApplySceneBgmPolicy(string sceneName)
+        {
+            if (IsBgmAllowedForScene(sceneName))
+            {
+                _isBgmAllowedInCurrentScene = true;
+                StartBgm();
+            }
+            else
+            {
+                _isBgmAllowedInCurrentScene = false;
+                StopBgm();
+            }
+        }
+
+        private bool IsBgmAllowedForScene(string sceneName)
+        {
+            if (string.IsNullOrWhiteSpace(sceneName) || bgmDisabledScenes == null || bgmDisabledScenes.Length == 0)
+            {
+                return true;
+            }
+
+            string normalizedSceneName = sceneName.Trim();
+            for (int i = 0; i < bgmDisabledScenes.Length; i++)
+            {
+                string disabledScene = bgmDisabledScenes[i];
+                if (!string.IsNullOrWhiteSpace(disabledScene) &&
+                    string.Equals(normalizedSceneName, disabledScene.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private void EnsureAudioSources()
@@ -484,7 +595,7 @@ namespace CozyFocus.Core
         {
             ApplyMuteState();
 
-            if (!isMuted && _hasStartedBgm && !IsApplicationSuspended())
+            if (!isMuted && _isBgmAllowedInCurrentScene && _hasStartedBgm && !IsApplicationSuspended())
             {
                 ResumeOrStartBgmIfNeeded();
             }
@@ -579,7 +690,7 @@ namespace CozyFocus.Core
             _wasSuspended = false;
             _resumeCheckCooldown = ResumeCheckCooldownSeconds;
 
-            if (_isInitialized && _hasStartedBgm)
+            if (_isInitialized && _isBgmAllowedInCurrentScene && _hasStartedBgm)
             {
                 ResumeBgmMidTrackIfPaused();
             }
@@ -587,7 +698,7 @@ namespace CozyFocus.Core
 
         private void ResumeBgmMidTrackIfPaused()
         {
-            if (bgmSource == null || bgmSource.isPlaying || bgmSource.clip == null)
+            if (!_isBgmAllowedInCurrentScene || bgmSource == null || bgmSource.isPlaying || bgmSource.clip == null)
             {
                 return;
             }
@@ -609,7 +720,7 @@ namespace CozyFocus.Core
 
         private void ResumeOrStartBgmIfNeeded()
         {
-            if (bgmSource == null || bgmSource.isPlaying || _bgmPlaylist == null || _bgmPlaylist.Length == 0)
+            if (!_isBgmAllowedInCurrentScene || bgmSource == null || bgmSource.isPlaying || _bgmPlaylist == null || _bgmPlaylist.Length == 0)
             {
                 return;
             }
@@ -621,6 +732,18 @@ namespace CozyFocus.Core
             }
 
             PlayNextBgmTrack();
+        }
+
+        private void ResetBgmDucking()
+        {
+            if (_duckCoroutine != null)
+            {
+                StopCoroutine(_duckCoroutine);
+                _duckCoroutine = null;
+            }
+
+            _bgmDuckMultiplier = 1f;
+            ApplyBgmVolume();
         }
 
         private void StartBgmDucking(float clipLength)
