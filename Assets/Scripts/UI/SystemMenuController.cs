@@ -78,6 +78,12 @@ namespace CozyFocus.UI
             var root = _uiDocument != null ? _uiDocument.rootVisualElement : null;
             if (root == null) return;
 
+            root.style.position = Position.Absolute;
+            root.style.left = 0;
+            root.style.top = 0;
+            root.style.right = 0;
+            root.style.bottom = 0;
+
             _exitMenuBackdrop = root.Q<VisualElement>("ExitMenuBackdrop");
             _exitMenuTitleLabel = root.Q<Label>("ExitMenuTitleLabel");
             _exitMenuSubtitleLabel = root.Q<Label>("ExitMenuSubtitleLabel");

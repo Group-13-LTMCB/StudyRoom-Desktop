@@ -32,6 +32,7 @@ public class SessionSetupController : MonoBehaviour
     private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
     private IVisualElementScheduledItem _errorHideSchedule;
     private AudioManager _subscribedAudioManager;
+    private CozyFocus.Gameplay.ClickToMoveController _seatSource;
 
     public string CurrentSessionTag =>
         (_sessionTagInput != null && !string.IsNullOrWhiteSpace(_sessionTagInput.value))
@@ -119,10 +120,17 @@ public class SessionSetupController : MonoBehaviour
             FocusSessionManager.Instance.OnSessionError += HandleSessionError;
             FocusSessionManager.Instance.OnRewardClaimed += HandleRewardClaimed;
         }
+
+        _seatSource = FindFirstObjectByType<CozyFocus.Gameplay.ClickToMoveController>();
+        if (_seatSource != null)
+            _seatSource.OnSeatClicked += HandleSeatClicked;
     }
 
     private void OnDestroy()
     {
+        if (_seatSource != null)
+            _seatSource.OnSeatClicked -= HandleSeatClicked;
+
         _clickSoundBinder.Unbind();
         UnsubscribeAudioManager();
         _durationSlider?.UnregisterValueChangedCallback(OnSliderValueChanged);
@@ -251,6 +259,14 @@ public class SessionSetupController : MonoBehaviour
             AudioManager.Instance?.PlayClickSfx();
             ShowError("Không tìm thấy FocusSessionManager trên [Services].");
         }
+    }
+
+    private void HandleSeatClicked()
+    {
+        FocusSessionManager manager = FocusSessionManager.Instance;
+        if (IsOpen || (manager != null && (manager.IsSessionActive || manager.IsBusy)))
+            return;
+        Show();
     }
 
     private void HandleCloseClicked()

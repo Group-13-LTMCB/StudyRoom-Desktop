@@ -204,8 +204,6 @@ namespace CozyFocus.UI
         /// <summary>
         /// Nối với trạng thái phiên học Pomodoro đang chạy từ <see cref="FocusSessionManager"/>
         /// (hoặc <see cref="FocusStudyController"/> cục bộ nếu có).
-        /// Lưu ý: Nếu dự án mới chỉ có stub <c>FocusSessionFallback</c> thì <c>IsSessionActive</c>
-        /// sẽ giữ an toàn ở giá trị <c>false</c> cho đến khi nhóm ghép Manager chính thức.
         /// </summary>
         public bool IsFocusSessionActive
         {

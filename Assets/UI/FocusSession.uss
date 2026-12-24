@@ -28,6 +28,7 @@
     border-radius: 16px;
     font-size: 15px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: #FFFDF5;
 }
 
@@ -64,6 +65,7 @@
     border-radius: 16px;
     font-size: 15px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: #FFFDF5;
 }
 
@@ -433,7 +435,16 @@
     margin-bottom: 12px;
 }
 
+.cozy-slider .unity-base-slider__drag-container {
+    height: 28px;
+}
+
 .cozy-slider .unity-base-slider__tracker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    margin-top: -5px;
     height: 10px;
     background-color: #E6D7C3;
     border-radius: 5px;
@@ -445,9 +456,11 @@
 }
 
 .cozy-slider .unity-base-slider__dragger {
+    position: absolute;
+    top: 50%;
     width: 24px;
     height: 28px;
-    margin-top: -9px;
+    margin-top: -14px;
     background-color: #FFFDE7;
     border-width: 3px;
     border-top-color: #4E342E;
@@ -486,6 +499,7 @@
     padding: 5px 12px;
     font-size: 13px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
 }
 
 .preset-chip:hover {
@@ -547,6 +561,8 @@
     border-radius: 11px;
     padding: 4px 10px;
     font-size: 13px;
+    -unity-text-align: middle-left;
+    justify-content: center;
 }
 
 .tag-input:focus > .unity-text-field__input {
@@ -577,6 +593,7 @@
     padding: 3px 9px;
     margin: 2px 3px;
     font-size: 11px;
+    -unity-text-align: middle-center;
 }
 
 .quick-tag-chip:hover {
@@ -757,6 +774,7 @@
     color: #C62828;
     font-size: 12px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     padding: 5px 10px;
     margin-right: 8px;
 }

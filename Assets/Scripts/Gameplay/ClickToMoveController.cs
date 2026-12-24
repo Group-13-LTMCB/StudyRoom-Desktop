@@ -69,6 +69,9 @@ namespace CozyFocus.Gameplay
 
         public bool IsSeated => _isSeated;
 
+        /// <summary>Phát khi người chơi click vào ghế/bàn học (sau khi đã ngồi xuống).</summary>
+        public event System.Action OnSeatClicked;
+
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
@@ -115,8 +118,7 @@ namespace CozyFocus.Gameplay
                 || (emptyChairVisual != null && (hit.transform == emptyChairVisual.transform || hit.transform.IsChildOf(emptyChairVisual.transform)));
             if (clickedSeatArea)
             {
-                if (!_isSeated)
-                    WalkBackAndSit();
+                WalkBackAndSitThen(() => OnSeatClicked?.Invoke());
                 return;
             }
 
