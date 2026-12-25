@@ -205,11 +205,29 @@ namespace CozyFocus.UI
         private bool ShouldActivate()
         {
             if (_context == null) return false;
-            return _standaloneTestMode
-                || (_context.IsInLibraryScene && _context.IsFocusSessionActive);
+            return _standaloneTestMode || _context.IsInLibraryScene;
         }
 
         // ── Store ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Gọi khi sinh viên chuyển sang Tầng/Phòng học nhóm khác ngay trong LibraryRoom:
+        /// Xóa lịch sử chat phòng cũ trên RAM và kết nối lại sang kênh phòng mới.
+        /// </summary>
+        public void ReconnectToCurrentRoomChannel()
+        {
+            if (!isActiveAndEnabled) return;
+
+            _store?.Clear();
+            _messageElements.Clear();
+            _messageList?.Clear();
+            while (_incomingQueue.TryDequeue(out _)) { }
+            _unreadCount = 0;
+            if (_unreadBadge != null)
+                _unreadBadge.AddToClassList(ClassUnreadHidden);
+
+            _ = ConnectTransportAsync();
+        }
 
         private void InitStore()
         {
@@ -239,7 +257,8 @@ namespace CozyFocus.UI
 
             try
             {
-                if (!_useMockTransport)
+                bool useMock = _useMockTransport;
+                if (!useMock)
                 {
                     float waited = 0f;
                     while (SupabaseManager.Instance != null
@@ -255,12 +274,12 @@ namespace CozyFocus.UI
                         || !SupabaseManager.Instance.IsInitialized
                         || SupabaseManager.Instance.Client == null)
                     {
-                        Debug.LogWarning("[LibraryChatController] SupabaseManager chưa sẵn sàng — bỏ qua kết nối Broadcast.");
-                        return;
+                        Debug.Log("[LibraryChatController] Chưa có phiên Supabase live — dùng MockChatTransport để test offline.");
+                        useMock = true;
                     }
                 }
 
-                IChatTransport transport = _useMockTransport
+                IChatTransport transport = useMock
                     ? new MockChatTransport(simulateSelfEcho: true)
                     : new SupabaseBroadcastChatTransport(
                         () => SupabaseManager.Instance?.Client);
@@ -745,6 +764,9 @@ namespace CozyFocus.UI
                 studentName:         studentName,
                 content:             text,
                 createdAtUtcSeconds: DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+            // Hiển thị ngay tin nhắn của chính mình (EphemeralChatStore tự chống trùng theo MessageId khi server echo về)
+            _incomingQueue.Enqueue(message);
 
             _ = SendAsync(message);
         }

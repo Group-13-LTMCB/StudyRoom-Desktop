@@ -131,6 +131,7 @@ namespace CozyFocus.UI
         private float                  _nextStudyLookupTime;
         private float                  _nextActivationPollTime;
         private bool                   _lastSyncedShouldActivate;
+        private string                 _lastSyncedChannelName = string.Empty;
 
         // ── Unity Lifecycle ──────────────────────────────────────────────────
 
@@ -153,6 +154,7 @@ namespace CozyFocus.UI
             {
                 _nextActivationPollTime = Time.unscaledTime + 0.25f;
                 SyncChatControllerActivation();
+                SyncChatRoomChannelChange();
             }
         }
 
@@ -235,6 +237,12 @@ namespace CozyFocus.UI
         {
             get
             {
+                if (LibraryPresenceManager.Instance != null
+                    && !string.IsNullOrWhiteSpace(LibraryPresenceManager.Instance.CurrentChannelName))
+                {
+                    return LibraryPresenceManager.Instance.CurrentChannelName;
+                }
+
                 if (!string.IsNullOrWhiteSpace(_runtimeRoomCode))
                 {
                     string code = _runtimeRoomCode.Trim();
@@ -460,12 +468,32 @@ namespace CozyFocus.UI
             if (_chatController == null || _chatController.IsStandaloneTestMode)
                 return;
 
-            bool shouldActivate = IsInLibraryScene && IsFocusSessionActive;
+            bool shouldActivate = IsInLibraryScene;
             if (shouldActivate == _lastSyncedShouldActivate)
                 return;
 
             _lastSyncedShouldActivate = shouldActivate;
+            _lastSyncedChannelName    = RoomChannelName;
             _chatController.enabled   = shouldActivate;
+        }
+
+        private void SyncChatRoomChannelChange()
+        {
+            if (_chatController == null || !_chatController.isActiveAndEnabled)
+                return;
+
+            string currentChannel = RoomChannelName;
+            if (string.IsNullOrEmpty(_lastSyncedChannelName))
+            {
+                _lastSyncedChannelName = currentChannel;
+                return;
+            }
+
+            if (!string.Equals(currentChannel, _lastSyncedChannelName, StringComparison.OrdinalIgnoreCase))
+            {
+                _lastSyncedChannelName = currentChannel;
+                _chatController.ReconnectToCurrentRoomChannel();
+            }
         }
     }
 }

@@ -243,6 +243,8 @@ public class LogoutHudController : MonoBehaviour
 
         try
         {
+            await LibraryPresenceManager.LeaveActiveRoomAsync();
+
             if (FocusSessionManager.Instance != null && FocusSessionManager.Instance.IsSessionActive)
             {
                 FocusSessionManager.Instance.CancelLocalSession();

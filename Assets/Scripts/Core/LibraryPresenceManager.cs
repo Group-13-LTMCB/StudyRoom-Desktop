@@ -1,0 +1,500 @@
+#nullable enable
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using CozyFocus.Models;
+using CozyFocus.Network;
+using UnityEngine;
+
+namespace CozyFocus.Core
+{
+    /// <summary>
+    /// Quản lý đồng bộ ghế ngồi trong phòng Thư viện (<c>room:library_1</c>, tối đa 20 CCU)
+    /// qua Supabase Realtime Presence (Task 4.1).
+    ///
+    /// - Chạy trên main thread: gom các sự kiện Presence từ WebSocket thread trong 150ms rồi áp dụng 1 lần.
+    /// - Chỉ Track/Untrack ở đúng 4 thời điểm: Vào phòng, Ngồi ghế, Rời ghế, Thoát phòng.
+    /// - Không gửi timer, không ghi Postgres (0đ).
+    /// </summary>
+    public sealed class LibraryPresenceManager : MonoBehaviour
+    {
+        public static LibraryPresenceManager? Instance { get; private set; }
+
+        [Header("Realtime Channel")]
+        [SerializeField] private string roomChannelName = "room:library_1";
+        [SerializeField] private int maxCapacity = SeatRegistry.DefaultMaxCapacity;
+        [SerializeField] private float seatClaimCooldownSeconds = 1.2f;
+
+        [Header("Offline / Editor Testing")]
+        [Tooltip("Dùng MockSeatPresenceTransport (giả lập 4 bạn học ảo) khi chưa đăng nhập Supabase hoặc bật thủ công.")]
+        [SerializeField] private bool forceMockTransport;
+        [SerializeField] private bool fallbackToMockWhenOffline = true;
+        [SerializeField] private float syncDebounceSeconds = 0.15f;
+
+        public SeatRegistry Registry { get; private set; } = null!;
+        public string CurrentChannelName => roomChannelName;
+        public bool IsJoined => _transport != null && _transport.IsJoined;
+        public bool IsUsingMockTransport { get; private set; }
+        public string LocalUserId { get; private set; } = string.Empty;
+        public string LocalStudentName { get; private set; } = "Sinh viên";
+
+        /// <summary>Phát khi bản đồ ghế hoặc số người online trong phòng thay đổi.</summary>
+        public event Action? OnPresenceUpdated;
+
+        /// <summary>Phát khi cần hiển thị thông báo ngắn (ghế bận, thua tranh chấp, phòng đầy).</summary>
+        public event Action<string>? OnToastMessage;
+
+        /// <summary>Phát khi người chơi bị thua tranh chấp ghế và cần tự đứng dậy.</summary>
+        public event Action? OnLocalSeatForceVacated;
+
+        /// <summary>Phát khi phòng đã đạt 20/20 lúc mới bước vào.</summary>
+        public event Action? OnRoomFull;
+
+        private ISeatPresenceTransport? _transport;
+        private readonly ConcurrentQueue<IReadOnlyList<SeatPresencePayload>> _pendingSnapshots = new();
+        private CancellationTokenSource? _cts;
+
+        private bool _hasPendingSnapshot;
+        private float _nextApplyTime;
+        private bool _checkedInitialCapacity;
+        private bool _retrackRequested;
+        private bool _isLeaving;
+        private int? _localClaimedSeatId;
+        private float _lastSeatClaimUnscaledTime = -99f;
+        private string? _lastRejectionToastOverride;
+        private SeatPresencePayload? _lastTrackedPayload;
+        private IReadOnlyList<SeatPresencePayload>? _latestBufferedSnapshot;
+        private FocusSessionManager? _subscribedSessionManager;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            if (string.IsNullOrWhiteSpace(roomChannelName))
+                roomChannelName = "room:library_1";
+
+            ResolveLocalIdentity();
+            Registry = new SeatRegistry(LocalUserId, maxCapacity);
+            Registry.OnSeatsChanged += HandleRegistryChanged;
+        }
+
+        private void OnEnable()
+        {
+            _isLeaving = false;
+            SubscribeFocusSession();
+            _cts = new CancellationTokenSource();
+            _ = ConnectAndTrackIdleAsync(_cts.Token);
+        }
+
+        private void OnDisable()
+        {
+            _isLeaving = true;
+            UnsubscribeFocusSession();
+            _cts?.Cancel();
+            _cts?.Dispose();
+            _cts = null;
+
+            CleanupTransportSync();
+        }
+
+        private void OnDestroy()
+        {
+            if (Registry != null)
+                Registry.OnSeatsChanged -= HandleRegistryChanged;
+
+            if (Instance == this)
+                Instance = null;
+        }
+
+        private void OnApplicationQuit()
+        {
+            _isLeaving = true;
+            CleanupTransportSync();
+        }
+
+        private void Update()
+        {
+            if (_retrackRequested)
+            {
+                _retrackRequested = false;
+                _ = RetrackLastPayloadAsync();
+            }
+
+            IReadOnlyList<SeatPresencePayload>? latest = null;
+            while (_pendingSnapshots.TryDequeue(out IReadOnlyList<SeatPresencePayload>? snap))
+                latest = snap;
+
+            if (latest != null)
+            {
+                _latestBufferedSnapshot = latest;
+                if (!_hasPendingSnapshot)
+                {
+                    _hasPendingSnapshot = true;
+                    _nextApplyTime = Time.unscaledTime + Mathf.Max(0f, syncDebounceSeconds);
+                }
+            }
+
+            if (_hasPendingSnapshot && Time.unscaledTime >= _nextApplyTime)
+            {
+                _hasPendingSnapshot = false;
+                IReadOnlyList<SeatPresencePayload>? toApply = _latestBufferedSnapshot;
+                _latestBufferedSnapshot = null;
+
+                if (toApply != null)
+                    ApplySnapshotOnMainThread(toApply);
+            }
+        }
+
+        // =====================================================================
+        // Public API (4 lifecycle transitions)
+        // =====================================================================
+
+        /// <summary>Kiểm tra nhanh ghế có trống (và qua cooldown chống spam) hoặc đang là ghế của chính mình không.</summary>
+        public bool CanClaimSeat(int seatId)
+        {
+            _lastRejectionToastOverride = null;
+            if (seatId <= 0) return false;
+            if (Registry.IsSeatMine(seatId)) return true;
+            if (!Registry.IsSeatFree(seatId)) return false;
+
+            if (Time.unscaledTime - _lastSeatClaimUnscaledTime < seatClaimCooldownSeconds)
+            {
+                _lastRejectionToastOverride = "Bạn đổi ghế hơi nhanh, chờ một nhịp nhé!";
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Thông báo người chơi click vào ghế đã có người ngồi (hoặc đang cooldown).</summary>
+        public void NotifySeatOccupied(int seatId)
+        {
+            if (!string.IsNullOrEmpty(_lastRejectionToastOverride))
+            {
+                string msg = _lastRejectionToastOverride!;
+                _lastRejectionToastOverride = null;
+                OnToastMessage?.Invoke(msg);
+                return;
+            }
+
+            if (Registry.TryGetOccupant(seatId, out SeatOccupancy occ) && !occ.IsMine)
+                OnToastMessage?.Invoke($"Ghế #{seatId} đang có {occ.StudentName} ngồi học.");
+            else
+                OnToastMessage?.Invoke("Ghế này đã có người ngồi.");
+        }
+
+        /// <summary>Sự kiện #2: Ngồi vào ghế (gửi Track với seat_id, status="studying", sat_at).</summary>
+        public void ClaimSeat(int seatId)
+        {
+            if (seatId <= 0) return;
+
+            if (!Registry.IsSeatFree(seatId) && !Registry.IsSeatMine(seatId))
+            {
+                NotifySeatOccupied(seatId);
+                OnLocalSeatForceVacated?.Invoke();
+                return;
+            }
+
+            _lastSeatClaimUnscaledTime = Time.unscaledTime;
+            _localClaimedSeatId = seatId;
+            long satAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            SeatPresencePayload payload = SeatPresencePayload.CreateSeated(LocalUserId, LocalStudentName, seatId, satAtMs);
+            _lastTrackedPayload = payload;
+            _ = TrackPayloadAsync(payload);
+        }
+
+        /// <summary>Sự kiện #3: Rời ghế (gửi Track với seat_id=null, status="idle", sat_at=null).</summary>
+        public void VacateSeat()
+        {
+            bool wasSeated = _localClaimedSeatId.HasValue || Registry.MySeatId.HasValue;
+            _localClaimedSeatId = null;
+
+            SeatPresencePayload payload = SeatPresencePayload.CreateIdle(LocalUserId, LocalStudentName);
+            _lastTrackedPayload = payload;
+
+            if (wasSeated && IsJoined)
+                _ = TrackPayloadAsync(payload);
+        }
+
+        /// <summary>Sự kiện #4: Gọi từ LogoutHudController trước khi SignOutAsync để nhả ghế ngay lập tức.</summary>
+        public static async Task LeaveActiveRoomAsync()
+        {
+            if (Instance == null) return;
+            await Instance.LeaveAsync();
+        }
+
+        public async Task LeaveAsync()
+        {
+            _isLeaving = true;
+            _localClaimedSeatId = null;
+            _lastTrackedPayload = null;
+
+            ISeatPresenceTransport? transport = _transport;
+            _transport = null;
+            if (transport != null)
+            {
+                DetachTransportEvents(transport);
+                try
+                {
+                    await transport.LeaveAsync();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[LibraryPresenceManager] LeaveAsync warning: {ex.Message}");
+                }
+                transport.Dispose();
+            }
+
+            Registry?.Clear();
+        }
+
+        // =====================================================================
+        // Connection & Presence Sync
+        // =====================================================================
+
+        private async Task ConnectAndTrackIdleAsync(CancellationToken ct)
+        {
+            ResolveLocalIdentity();
+            Registry.SetLocalUserId(LocalUserId);
+
+            ISeatPresenceTransport transport = CreateTransport();
+            _transport = transport;
+            AttachTransportEvents(transport);
+
+            try
+            {
+                await transport.JoinAsync(roomChannelName, LocalUserId, ct);
+                if (ct.IsCancellationRequested || this == null) return;
+
+                // Sự kiện #1: Vào phòng → Track trạng thái "idle" (chưa ngồi ghế)
+                SeatPresencePayload idlePayload = SeatPresencePayload.CreateIdle(LocalUserId, LocalStudentName);
+                _lastTrackedPayload = idlePayload;
+                await transport.TrackAsync(idlePayload, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // Scene unloaded while connecting
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LibraryPresenceManager] Không thể kết nối Presence: {ex.Message}");
+                if (this != null && fallbackToMockWhenOffline && !IsUsingMockTransport)
+                {
+                    Debug.Log("[LibraryPresenceManager] Chuyển sang MockSeatPresenceTransport để xem offline.");
+                    CleanupTransportSync();
+                    forceMockTransport = true;
+                    await ConnectAndTrackIdleAsync(ct);
+                }
+            }
+        }
+
+        private ISeatPresenceTransport CreateTransport()
+        {
+            bool hasLiveSupabase = !forceMockTransport
+                && SupabaseManager.Instance != null
+                && SupabaseManager.Instance.IsInitialized
+                && SupabaseManager.Instance.Client?.Auth?.CurrentUser != null;
+
+            if (hasLiveSupabase)
+            {
+                IsUsingMockTransport = false;
+                return new SupabaseSeatPresenceTransport(() => SupabaseManager.Instance != null ? SupabaseManager.Instance.Client : null);
+            }
+
+            if (fallbackToMockWhenOffline || forceMockTransport)
+            {
+                IsUsingMockTransport = true;
+                return new MockSeatPresenceTransport(seedSimulatedPeers: true);
+            }
+
+            IsUsingMockTransport = false;
+            return new SupabaseSeatPresenceTransport(() => SupabaseManager.Instance != null ? SupabaseManager.Instance.Client : null);
+        }
+
+        private async Task TrackPayloadAsync(SeatPresencePayload payload)
+        {
+            ISeatPresenceTransport? transport = _transport;
+            if (transport == null || !transport.IsJoined) return;
+
+            try
+            {
+                CancellationToken ct = _cts != null ? _cts.Token : CancellationToken.None;
+                await transport.TrackAsync(payload, ct);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LibraryPresenceManager] TrackAsync error: {ex.Message}");
+            }
+        }
+
+        private async Task RetrackLastPayloadAsync()
+        {
+            if (_lastTrackedPayload == null || _transport == null || !_transport.IsJoined)
+                return;
+
+            await TrackPayloadAsync(_lastTrackedPayload);
+        }
+
+        private void ApplySnapshotOnMainThread(IReadOnlyList<SeatPresencePayload> snapshot)
+        {
+            IReadOnlyList<SeatPresencePayload> effectiveSnapshot = EnsureLocalPresenceIncluded(snapshot);
+            Registry.ApplyPresenceSnapshot(effectiveSnapshot, _localClaimedSeatId, out bool lostConflict);
+
+            if (!_checkedInitialCapacity)
+            {
+                _checkedInitialCapacity = true;
+                if (Registry.IsOverCapacityForLocalUser())
+                {
+                    OnToastMessage?.Invoke($"Thư viện đã đủ {Registry.MaxCapacity} người đang học.");
+                    OnRoomFull?.Invoke();
+                    _ = LeaveAsync();
+                    return;
+                }
+            }
+
+            if (lostConflict)
+            {
+                int? lostSeat = _localClaimedSeatId;
+                _localClaimedSeatId = null;
+
+                string winnerName = lostSeat.HasValue && Registry.TryGetOccupant(lostSeat.Value, out SeatOccupancy occ)
+                    ? occ.StudentName
+                    : "một bạn khác";
+
+                OnToastMessage?.Invoke($"Ghế này vừa có {winnerName} ngồi trước rồi!");
+                OnLocalSeatForceVacated?.Invoke();
+
+                SeatPresencePayload idle = SeatPresencePayload.CreateIdle(LocalUserId, LocalStudentName);
+                _lastTrackedPayload = idle;
+                _ = TrackPayloadAsync(idle);
+            }
+        }
+
+        /// <summary>
+        /// Đảm bảo trong lúc đang ở trong phòng và chuyển trạng thái Track (idle ↔ studying),
+        /// snapshot trung gian từ Phoenix diff không bao giờ làm hụt mất chính local player về 0/20.
+        /// </summary>
+        private IReadOnlyList<SeatPresencePayload> EnsureLocalPresenceIncluded(IReadOnlyList<SeatPresencePayload> snapshot)
+        {
+            if (_isLeaving || !IsJoined || _lastTrackedPayload == null || string.IsNullOrWhiteSpace(LocalUserId))
+                return snapshot;
+
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                SeatPresencePayload? p = snapshot[i];
+                if (p != null && string.Equals(p.UserId, LocalUserId, StringComparison.Ordinal))
+                    return snapshot;
+            }
+
+            var merged = new List<SeatPresencePayload>(snapshot.Count + 1);
+            for (int i = 0; i < snapshot.Count; i++)
+                merged.Add(snapshot[i]);
+            merged.Add(_lastTrackedPayload);
+            return merged;
+        }
+
+        private void HandlePresenceSyncFromWorker(IReadOnlyList<SeatPresencePayload> snapshot)
+        {
+            _pendingSnapshots.Enqueue(snapshot);
+        }
+
+        private void HandleTransportReconnected()
+        {
+            _retrackRequested = true;
+        }
+
+        private void HandleTransportError(string message)
+        {
+            Debug.LogWarning(message);
+        }
+
+        private void HandleRegistryChanged()
+        {
+            OnPresenceUpdated?.Invoke();
+        }
+
+        private void AttachTransportEvents(ISeatPresenceTransport transport)
+        {
+            transport.OnPresenceSync += HandlePresenceSyncFromWorker;
+            transport.OnReconnected += HandleTransportReconnected;
+            transport.OnTransportError += HandleTransportError;
+        }
+
+        private void DetachTransportEvents(ISeatPresenceTransport transport)
+        {
+            transport.OnPresenceSync -= HandlePresenceSyncFromWorker;
+            transport.OnReconnected -= HandleTransportReconnected;
+            transport.OnTransportError -= HandleTransportError;
+        }
+
+        private void CleanupTransportSync()
+        {
+            ISeatPresenceTransport? transport = _transport;
+            _transport = null;
+            if (transport != null)
+            {
+                DetachTransportEvents(transport);
+                transport.Dispose();
+            }
+
+            _checkedInitialCapacity = false;
+            _hasPendingSnapshot = false;
+            _latestBufferedSnapshot = null;
+            _localClaimedSeatId = null;
+            _lastTrackedPayload = null;
+        }
+
+        // =====================================================================
+        // FocusSessionManager & Identity Helpers
+        // =====================================================================
+
+        private void SubscribeFocusSession()
+        {
+            FocusSessionManager? fsm = FocusSessionManager.Instance;
+            if (fsm == null || _subscribedSessionManager == fsm) return;
+
+            UnsubscribeFocusSession();
+            _subscribedSessionManager = fsm;
+            _subscribedSessionManager.OnRewardClaimed += HandleSessionEnded;
+            _subscribedSessionManager.OnSessionCancelled += HandleSessionCancelled;
+        }
+
+        private void UnsubscribeFocusSession()
+        {
+            if (_subscribedSessionManager == null) return;
+            _subscribedSessionManager.OnRewardClaimed -= HandleSessionEnded;
+            _subscribedSessionManager.OnSessionCancelled -= HandleSessionCancelled;
+            _subscribedSessionManager = null;
+        }
+
+        private void HandleSessionEnded(ClaimRewardResult _) => VacateSeat();
+        private void HandleSessionCancelled() => VacateSeat();
+
+        private void ResolveLocalIdentity()
+        {
+            string? authUid = SupabaseManager.Instance != null
+                ? SupabaseManager.Instance.Client?.Auth?.CurrentUser?.Id
+                : null;
+
+            if (!string.IsNullOrWhiteSpace(authUid))
+            {
+                LocalUserId = authUid;
+            }
+            else if (string.IsNullOrWhiteSpace(LocalUserId))
+            {
+                LocalUserId = "local-" + SystemInfo.deviceUniqueIdentifier;
+            }
+
+            string storedName = PlayerPrefs.GetString("VNUFocus_Username", string.Empty);
+            LocalStudentName = string.IsNullOrWhiteSpace(storedName) ? "Sinh viên" : storedName.Trim();
+        }
+    }
+}

@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/LibraryOccupancyHUD.uss" />
+
+    <ui:VisualElement name="LibraryPresenceRoot" class="presence-root" picking-mode="Ignore">
+        <!-- Top-right occupancy pill placed neatly beside the 0 DRL pill -->
+        <ui:VisualElement name="OccupancyPill" class="occupancy-pill">
+            <ui:VisualElement name="LiveDot" class="live-dot" />
+            <ui:Label name="OccupancyLabel" text="0/20 đang học" class="occupancy-label" />
+        </ui:VisualElement>
+
+        <!-- Hover tooltip for occupied seats (name only, no timer per spec) -->
+        <ui:VisualElement name="SeatHoverTooltip" class="seat-tooltip hidden" picking-mode="Ignore">
+            <ui:Label name="SeatTooltipLabel" text="Sinh viên đang học" class="seat-tooltip-label" />
+        </ui:VisualElement>
+
+        <!-- Bottom-center cozy toast banner -->
+        <ui:VisualElement name="PresenceToast" class="presence-toast hidden" picking-mode="Ignore">
+            <ui:Label name="PresenceToastLabel" text="" class="presence-toast-label" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

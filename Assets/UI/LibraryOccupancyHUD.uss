@@ -1,0 +1,100 @@
+.presence-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.hidden {
+    display: none;
+}
+
+/* Cozy Cream pill matching TrainingPointsHUD & Weather pill */
+.occupancy-pill {
+    position: absolute;
+    top: 20px;
+    right: 132px;
+    height: 38px;
+    padding-left: 14px;
+    padding-right: 15px;
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(252, 245, 232, 0.94);
+    border-width: 1.5px;
+    border-color: rgba(214, 195, 166, 0.92);
+    border-radius: 999px;
+}
+
+.occupancy-pill--full {
+    background-color: rgba(255, 239, 224, 0.96);
+    border-color: rgba(224, 134, 62, 0.92);
+}
+
+.live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    margin-right: 8px;
+    background-color: rgb(90, 179, 102);
+}
+
+.occupancy-pill--full .live-dot {
+    background-color: rgb(230, 126, 34);
+}
+
+.occupancy-label {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(74, 51, 35);
+    margin: 0;
+    padding: 0;
+}
+
+.occupancy-pill--full .occupancy-label {
+    color: rgb(156, 73, 18);
+}
+
+/* Seat hover tooltip */
+.seat-tooltip {
+    position: absolute;
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    background-color: rgba(62, 42, 28, 0.92);
+    border-width: 1px;
+    border-color: rgba(242, 222, 192, 0.55);
+    border-radius: 10px;
+}
+
+.seat-tooltip-label {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(252, 245, 232);
+    margin: 0;
+    padding: 0;
+}
+
+/* Bottom toast */
+.presence-toast {
+    position: absolute;
+    bottom: 28px;
+    align-self: center;
+    padding-left: 18px;
+    padding-right: 18px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    background-color: rgba(62, 42, 28, 0.94);
+    border-width: 1.5px;
+    border-color: rgba(235, 206, 165, 0.78);
+    border-radius: 999px;
+}
+
+.presence-toast-label {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(253, 246, 234);
+    margin: 0;
+    padding: 0;
+}

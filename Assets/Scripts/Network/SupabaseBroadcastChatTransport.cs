@@ -42,9 +42,9 @@ namespace CozyFocus.Network
         public bool    IsConnected        { get; private set; }
         public string? CurrentChannelName { get; private set; }
 
-        private RealtimeChannel?                                   _channel;
+        private LibraryRealtimeChannel? _sharedChannel;
         private RealtimeBroadcast<BaseBroadcast<ChatBroadcastPayload>>? _broadcast;
-        private bool                                           _disposed;
+        private bool _disposed;
 
         // ─────────────────────────── Events ──────────────────────────
 
@@ -77,26 +77,24 @@ namespace CozyFocus.Network
 
             ct.ThrowIfCancellationRequested();
 
-            // ── Create & subscribe to Realtime channel ──
-            _channel = client.Realtime.Channel(roomChannelName);
+            // ── Acquire shared Realtime channel (registers both Broadcast & Presence before Subscribe) ──
+            _sharedChannel = await LibraryRealtimeChannel
+                .GetOrCreate(roomChannelName)
+                .AcquireAsync(client, ct: ct);
 
-            // Register typed broadcast handler BEFORE subscribing (broadcastSelf: true để tự nhận tin của mình)
-            _broadcast = _channel.Register<BaseBroadcast<ChatBroadcastPayload>>(
-                broadcastSelf: true,
-                broadcastAck:  false);
+            _broadcast = _sharedChannel.Broadcast
+                ?? throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Broadcast was not registered on shared channel.");
             _broadcast.AddBroadcastEventHandler(HandleBroadcast);
-
-            await _channel.Subscribe();
 
             CurrentChannelName = roomChannelName;
             IsConnected        = true;
 
-            Debug.Log($"[SupabaseBroadcastChatTransport] Joined channel: {roomChannelName}");
+            Debug.Log($"[SupabaseBroadcastChatTransport] Joined shared channel: {roomChannelName}");
         }
 
         public async Task SendMessageAsync(ChatMessage message, CancellationToken ct = default)
         {
-            if (!IsConnected || _channel is null || _broadcast is null)
+            if (!IsConnected || _sharedChannel is null || _broadcast is null)
                 throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Not connected. Call ConnectAsync first.");
 
             if (message is null) throw new ArgumentNullException(nameof(message));
@@ -111,21 +109,21 @@ namespace CozyFocus.Network
 
         public Task DisconnectAsync()
         {
-            if (!IsConnected || _channel is null) return Task.CompletedTask;
+            if (!IsConnected || _sharedChannel is null) return Task.CompletedTask;
 
             try
             {
                 _broadcast?.RemoveBroadcastEventHandler(HandleBroadcast);
-                _channel.Unsubscribe();
+                _sharedChannel.Release();
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[SupabaseBroadcastChatTransport] Error during Unsubscribe: {ex.Message}");
+                Debug.LogWarning($"[SupabaseBroadcastChatTransport] Error during channel release: {ex.Message}");
             }
             finally
             {
                 _broadcast          = null;
-                _channel            = null;
+                _sharedChannel      = null;
                 IsConnected        = false;
                 CurrentChannelName = null;
                 Debug.Log("[SupabaseBroadcastChatTransport] Disconnected.");
@@ -147,7 +145,7 @@ namespace CozyFocus.Network
                 try
                 {
                     _broadcast?.RemoveBroadcastEventHandler(HandleBroadcast);
-                    _channel?.Unsubscribe();
+                    _sharedChannel?.Release();
                 }
                 catch (Exception ex)
                 {
@@ -156,7 +154,7 @@ namespace CozyFocus.Network
             }
 
             _broadcast          = null;
-            _channel            = null;
+            _sharedChannel      = null;
             IsConnected        = false;
             CurrentChannelName = null;
             OnMessageReceived  = null;
@@ -165,25 +163,58 @@ namespace CozyFocus.Network
 
         // ─────────────────────────── Broadcast handler ───────────────
 
-        private void HandleBroadcast(IRealtimeBroadcast sender, BaseBroadcast broadcast)
+        private void HandleBroadcast(IRealtimeBroadcast sender, BaseBroadcast? broadcast)
         {
-            if (broadcast is null || broadcast.Event != BroadcastEvent) return;
-
             try
             {
+                BaseBroadcast<ChatBroadcastPayload>? currentTyped = _broadcast?.Current();
+                BaseBroadcast? effective = broadcast ?? currentTyped;
+                if (effective is null) return;
+
+                string? ev = !string.IsNullOrEmpty(effective.Event) ? effective.Event : currentTyped?.Event;
+                if (!string.IsNullOrEmpty(ev)
+                    && !string.Equals(ev, BroadcastEvent, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(ev, "broadcast", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
                 ChatBroadcastPayload? payload = null;
 
-                if (broadcast is BaseBroadcast<ChatBroadcastPayload> typed && typed.Payload != null)
+                if (effective is BaseBroadcast<ChatBroadcastPayload> typed && typed.Payload != null)
                 {
                     payload = typed.Payload;
                 }
-                else if (broadcast.Payload != null)
+                else if (currentTyped?.Payload != null)
                 {
-                    string json = JsonSerializer.Serialize(broadcast.Payload);
-                    payload = JsonSerializer.Deserialize<ChatBroadcastPayload>(json);
+                    payload = currentTyped.Payload;
+                }
+                else if (effective.Payload != null)
+                {
+                    string json = JsonSerializer.Serialize(effective.Payload);
+                    using JsonDocument doc = JsonDocument.Parse(json);
+                    JsonElement root = doc.RootElement;
+
+                    if (root.ValueKind == JsonValueKind.Object
+                        && root.TryGetProperty("payload", out JsonElement nestedPayload)
+                        && nestedPayload.ValueKind == JsonValueKind.Object)
+                    {
+                        if (root.TryGetProperty("event", out JsonElement nestedEv)
+                            && nestedEv.ValueKind == JsonValueKind.String
+                            && !string.Equals(nestedEv.GetString(), BroadcastEvent, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return;
+                        }
+                        payload = JsonSerializer.Deserialize<ChatBroadcastPayload>(nestedPayload.GetRawText());
+                    }
+                    else
+                    {
+                        payload = JsonSerializer.Deserialize<ChatBroadcastPayload>(json);
+                    }
                 }
 
-                if (payload is null) return;
+                if (payload is null || string.IsNullOrWhiteSpace(payload.Content))
+                    return;
 
                 long nowUtc  = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 var  message = payload.ToChatMessage(fallbackUtcSeconds: nowUtc);
