@@ -23,6 +23,7 @@ namespace CozyFocus.Gameplay
         [SerializeField] private Vector3 seatedPosition = new Vector3(-0.05f, 0f, -2.38f);
         [SerializeField] private Vector3 standUpPosition = new Vector3(-0.80f, 0f, -2.38f);
         [SerializeField] private float seatedFacingYaw = 0f;
+        [SerializeField] private bool startSeated = true;
 
         [Header("Locomotion & Feel")]
         [SerializeField] private float moveSpeed = 2.4f;
@@ -68,9 +69,22 @@ namespace CozyFocus.Gameplay
         private float _nextAudioDocSearchTime;
 
         public bool IsSeated => _isSeated;
+        public int? CurrentSeatId { get; private set; }
 
         /// <summary>Phát khi người chơi click vào ghế/bàn học (sau khi đã ngồi xuống).</summary>
         public event System.Action OnSeatClicked;
+
+        /// <summary>Phát kèm seatId khi người chơi ngồi xuống một SeatHotspot cụ thể (dùng cho Task 4.1 Presence).</summary>
+        public event System.Action<int> OnSeatIdClicked;
+
+        /// <summary>Phát kèm seatId khi người chơi click ghế đã bị người khác chiếm (bị chặn bởi SeatCanClaimGuard).</summary>
+        public event System.Action<int> OnSeatRejected;
+
+        /// <summary>Hàm kiểm tra ghế có được phép ngồi không (gắn bởi LibraryPresencePlayerBridge).</summary>
+        public System.Func<int, bool> SeatCanClaimGuard { get; set; }
+
+        /// <summary>Phát khi người chơi rời khỏi ghế đang ngồi.</summary>
+        public event System.Action OnSeatVacated;
 
         private void Awake()
         {
@@ -90,7 +104,51 @@ namespace CozyFocus.Gameplay
 
         private void Start()
         {
-            ApplySeatedState(true);
+            if (SpawnPoint.HasPendingSpawn)
+            {
+                string pendingId = SpawnPoint.ConsumePendingSpawn();
+                SpawnPoint spawn = SpawnPoint.FindBestMatch(pendingId);
+                if (spawn != null)
+                {
+                    WarpToSpawn(spawn.transform.position, spawn.transform.eulerAngles.y);
+                    return;
+                }
+            }
+
+            ApplySeatedState(startSeated);
+        }
+
+        /// <summary>
+        /// Places the character in standing state at a room SpawnPoint after scene transition.
+        /// </summary>
+        public void WarpToSpawn(Vector3 worldPos, float yaw)
+        {
+            _isSeated = false;
+            _returningToSit = false;
+            _onSeatedCallback = null;
+            _hasActiveDestination = false;
+
+            if (seatedVisual != null) seatedVisual.SetActive(false);
+            if (emptyChairVisual != null) emptyChairVisual.SetActive(true);
+            if (standingVisual != null) standingVisual.SetActive(true);
+
+            Vector3 resolved = worldPos;
+            if (NavMesh.SamplePosition(worldPos, out NavMeshHit hit, navSampleRadius, NavMesh.AllAreas))
+                resolved = hit.position;
+
+            if (_agent != null && _agent.enabled)
+            {
+                _agent.Warp(resolved);
+                _agent.ResetPath();
+            }
+            else
+            {
+                transform.position = resolved;
+            }
+
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            onSeatedStateChanged?.Invoke(false);
+            onStandingStateChanged?.Invoke(true);
         }
 
         private void Update()
@@ -113,7 +171,42 @@ namespace CozyFocus.Gameplay
             if (!Physics.Raycast(ray, out RaycastHit hit, 120f, raycastMask, QueryTriggerInteraction.Ignore))
                 return;
 
-            // Clicking the study desk or chair returns to seat (or ignores click if already seated)
+            // 0. Check CampusMapDoorHotspot (clicking the room door opens the Campus Map modal)
+            CampusMapDoorHotspot doorHotspot = hit.collider != null ? hit.collider.GetComponentInParent<CampusMapDoorHotspot>() : null;
+            if (doorHotspot != null)
+            {
+                doorHotspot.TriggerOpenMap();
+                return;
+            }
+
+            // 1. Check dedicated SeatHotspot (2.5D / Library 20-seat layout)
+            SeatHotspot seatHotspot = hit.collider != null ? hit.collider.GetComponentInParent<SeatHotspot>() : null;
+            if (seatHotspot != null)
+            {
+                if (SeatCanClaimGuard != null && !SeatCanClaimGuard.Invoke(seatHotspot.SeatId))
+                {
+                    OnSeatRejected?.Invoke(seatHotspot.SeatId);
+                    return;
+                }
+
+                if (_isSeated && CurrentSeatId != seatHotspot.SeatId)
+                    StandUp();
+
+                CurrentSeatId = seatHotspot.SeatId;
+                seatedPosition = seatHotspot.SitPosition;
+                standUpPosition = seatHotspot.StandPosition;
+                seatedFacingYaw = seatHotspot.SitFacingYaw;
+
+                int clickedId = seatHotspot.SeatId;
+                WalkBackAndSitThen(() =>
+                {
+                    OnSeatClicked?.Invoke();
+                    OnSeatIdClicked?.Invoke(clickedId);
+                });
+                return;
+            }
+
+            // 2. Legacy single study desk or chair fallback
             bool clickedSeatArea = (deskTarget != null && (hit.transform == deskTarget || hit.transform.IsChildOf(deskTarget)))
                 || (emptyChairVisual != null && (hit.transform == emptyChairVisual.transform || hit.transform.IsChildOf(emptyChairVisual.transform)));
             if (clickedSeatArea)
@@ -160,6 +253,8 @@ namespace CozyFocus.Gameplay
         public void StandUp()
         {
             if (!_isSeated) return;
+            bool hadSeat = CurrentSeatId.HasValue;
+            CurrentSeatId = null;
             ApplySeatedState(false);
 
             Vector3 spawnPos = standUpPosition;
@@ -169,6 +264,9 @@ namespace CozyFocus.Gameplay
             _agent.Warp(spawnPos);
             _agent.ResetPath();
             transform.rotation = Quaternion.Euler(0f, seatedFacingYaw, 0f);
+
+            if (hadSeat)
+                OnSeatVacated?.Invoke();
         }
 
         public void WalkBackAndSit()

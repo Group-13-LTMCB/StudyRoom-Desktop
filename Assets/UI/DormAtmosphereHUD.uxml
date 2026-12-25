@@ -1,0 +1,25 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="DormAtmosphereHUD.uss" />
+    <ui:VisualElement name="dorm-atmo-root" class="dorm-atmo-root" picking-mode="Ignore">
+        <!-- Top-center cozy weather/mood pill (does not overlap FocusSessionHUD top-left & top-right badges) -->
+        <ui:VisualElement name="dorm-top-center-wrap" class="dorm-top-center-wrap" picking-mode="Ignore">
+            <ui:VisualElement name="dorm-status-pill" class="dorm-top-pill" picking-mode="Ignore">
+                <ui:VisualElement name="dorm-mood-icon" class="dorm-pill-icon" picking-mode="Ignore" />
+                <ui:Label name="dorm-status-label" text="Đêm mưa" class="dorm-pill-label" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Bottom-right 3 circular icon buttons matching concept art: Desk Lamp / Rain Cloud / Music Note -->
+        <ui:VisualElement name="dorm-control-bar" class="dorm-control-bar">
+            <ui:Button name="btn-toggle-lamp" tooltip="Bật / Tắt đèn bàn" class="dorm-circle-btn">
+                <ui:VisualElement name="icon-lamp" class="dorm-circle-icon" picking-mode="Ignore" />
+            </ui:Button>
+            <ui:Button name="btn-cycle-mood" tooltip="Đổi thời tiết (Sáng nắng / Hoàng hôn / Đêm mưa)" class="dorm-circle-btn">
+                <ui:VisualElement name="icon-weather" class="dorm-circle-icon" picking-mode="Ignore" />
+            </ui:Button>
+            <ui:Button name="btn-toggle-music" tooltip="Bật / Tắt nhạc Lofi" class="dorm-circle-btn">
+                <ui:VisualElement name="icon-music" class="dorm-circle-icon" picking-mode="Ignore" />
+            </ui:Button>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,105 @@
+using UnityEngine;
+
+namespace CozyFocus.Gameplay
+{
+    /// <summary>
+    /// Applies a smooth procedural seated pose on Humanoid bones in LateUpdate
+    /// whenever ClickToMoveController.IsSeated is true (for character packs that
+    /// only ship Idle/Walk clips without a dedicated Sit animation).
+    /// </summary>
+    [DefaultExecutionOrder(200)]
+    public class SeatedPoseController : MonoBehaviour
+    {
+        [SerializeField] private ClickToMoveController playerController;
+        [SerializeField] private Animator targetAnimator;
+        [SerializeField] private bool alwaysSeated;
+        [SerializeField] private float blendSpeed = 10f;
+
+        [Header("Procedural Sit Angles (Degrees)")]
+        [SerializeField] private float thighForwardAngle = -84f;
+        [SerializeField] private float kneeBendAngle = 82f;
+        [SerializeField] private float upperArmForwardAngle = -48f;
+        [SerializeField] private float upperArmInwardAngle = 12f;
+        [SerializeField] private float forearmLiftAngle = -24f;
+        [SerializeField] private float spineForwardLean = 8f;
+
+        private float _sitWeight;
+        private Transform _spine;
+        private Transform _leftUpperLeg;
+        private Transform _rightUpperLeg;
+        private Transform _leftLowerLeg;
+        private Transform _rightLowerLeg;
+        private Transform _leftUpperArm;
+        private Transform _rightUpperArm;
+        private Transform _leftLowerArm;
+        private Transform _rightLowerArm;
+        private bool _bonesResolved;
+
+        private void Awake()
+        {
+            if (playerController == null)
+                playerController = GetComponent<ClickToMoveController>();
+            if (targetAnimator == null)
+                targetAnimator = GetComponentInChildren<Animator>(true);
+        }
+
+        private void ResolveBones()
+        {
+            if (_bonesResolved) return;
+            if (targetAnimator == null)
+                targetAnimator = GetComponentInChildren<Animator>(true);
+            if (targetAnimator == null || !targetAnimator.isHuman)
+                return;
+
+            _spine = targetAnimator.GetBoneTransform(HumanBodyBones.Spine);
+            _leftUpperLeg = targetAnimator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            _rightUpperLeg = targetAnimator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            _leftLowerLeg = targetAnimator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            _rightLowerLeg = targetAnimator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            _leftUpperArm = targetAnimator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            _rightUpperArm = targetAnimator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            _leftLowerArm = targetAnimator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            _rightLowerArm = targetAnimator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            _bonesResolved = true;
+        }
+
+        private void LateUpdate()
+        {
+            bool seated = alwaysSeated || (playerController != null && playerController.IsSeated);
+            float target = seated ? 1f : 0f;
+            _sitWeight = alwaysSeated ? 1f : Mathf.MoveTowards(_sitWeight, target, Time.deltaTime * blendSpeed);
+            if (_sitWeight <= 0.001f) return;
+
+            ResolveBones();
+            if (!_bonesResolved) return;
+
+            float w = Mathf.SmoothStep(0f, 1f, _sitWeight);
+            Vector3 rightAxis = transform.right;
+            Vector3 upAxis = transform.up;
+
+            // Gentle forward study lean
+            ApplyWorldAxisRotation(_spine, rightAxis, spineForwardLean * w);
+
+            // Legs: bend thighs forward to rest on chair seat, drop calves naturally downward
+            ApplyWorldAxisRotation(_leftUpperLeg, rightAxis, thighForwardAngle * w);
+            ApplyWorldAxisRotation(_rightUpperLeg, rightAxis, thighForwardAngle * w);
+            ApplyWorldAxisRotation(_leftLowerLeg, rightAxis, kneeBendAngle * w);
+            ApplyWorldAxisRotation(_rightLowerLeg, rightAxis, kneeBendAngle * w);
+
+            // Arms: reach slightly forward & inward toward the laptop on the desk
+            ApplyWorldAxisRotation(_leftUpperArm, rightAxis, upperArmForwardAngle * w);
+            ApplyWorldAxisRotation(_leftUpperArm, upAxis, upperArmInwardAngle * w);
+            ApplyWorldAxisRotation(_rightUpperArm, rightAxis, upperArmForwardAngle * w);
+            ApplyWorldAxisRotation(_rightUpperArm, upAxis, -upperArmInwardAngle * w);
+
+            ApplyWorldAxisRotation(_leftLowerArm, rightAxis, forearmLiftAngle * w);
+            ApplyWorldAxisRotation(_rightLowerArm, rightAxis, forearmLiftAngle * w);
+        }
+
+        private static void ApplyWorldAxisRotation(Transform bone, Vector3 worldAxis, float degrees)
+        {
+            if (bone == null || Mathf.Abs(degrees) < 0.01f) return;
+            bone.rotation = Quaternion.AngleAxis(degrees, worldAxis) * bone.rotation;
+        }
+    }
+}
