@@ -82,7 +82,7 @@
 /* --- 0. Menu tài khoản góc trên trái --- */
 .profile-hud-container {
     position: absolute;
-    top: 22px;
+    top: 20px;
     left: 22px;
     align-items: flex-start;
 }
@@ -90,38 +90,40 @@
 .wood-profile-pill {
     flex-direction: row;
     align-items: center;
-    background-color: #3E2723;
-    border-top-color: #6D4C41;
-    border-right-color: #6D4C41;
-    border-bottom-color: #6D4C41;
-    border-left-color: #6D4C41;
-    border-width: 2px;
-    border-bottom-width: 4px;
-    border-radius: 22px;
-    padding: 8px 16px;
+    height: 38px;
+    background-color: rgba(252, 245, 232, 0.94);
+    border-top-color: rgba(94, 68, 48, 0.22);
+    border-right-color: rgba(94, 68, 48, 0.22);
+    border-bottom-color: rgba(94, 68, 48, 0.28);
+    border-left-color: rgba(94, 68, 48, 0.22);
+    border-width: 1.5px;
+    border-radius: 19px;
+    padding: 0 16px 0 14px;
     margin: 0;
 }
 
 .wood-profile-pill:hover {
-    background-color: #4E342E;
-    border-top-color: #8D6E63;
-    border-right-color: #8D6E63;
-    border-bottom-color: #8D6E63;
-    border-left-color: #8D6E63;
+    background-color: rgb(245, 234, 212);
+    border-top-color: rgba(94, 68, 48, 0.36);
+    border-right-color: rgba(94, 68, 48, 0.36);
+    border-bottom-color: rgba(94, 68, 48, 0.42);
+    border-left-color: rgba(94, 68, 48, 0.36);
 }
 
 .hud-online-dot {
     width: 9px;
     height: 9px;
     border-radius: 5px;
-    background-color: #66BB6A;
+    background-color: #5FA864;
     margin-right: 8px;
 }
 
 .hud-username {
-    font-size: 13px;
+    font-size: 14px;
     -unity-font-style: bold;
-    color: #FFFDE7;
+    color: rgb(68, 48, 34);
+    margin: 0;
+    padding: 0;
 }
 
 .profile-dropdown-menu {
@@ -188,15 +190,15 @@
 /* --- 1. Huy hiệu Điểm rèn luyện (Góc trên phải) --- */
 .wood-badge {
     position: absolute;
-    background-color: #3E2723;
-    border-top-color: #6D4C41;
-    border-right-color: #6D4C41;
-    border-bottom-color: #6D4C41;
-    border-left-color: #6D4C41;
-    border-width: 2px;
-    border-bottom-width: 4px;
-    border-radius: 22px;
-    padding: 9px 16px;
+    height: 38px;
+    background-color: rgba(252, 245, 232, 0.94);
+    border-top-color: rgba(94, 68, 48, 0.22);
+    border-right-color: rgba(94, 68, 48, 0.22);
+    border-bottom-color: rgba(94, 68, 48, 0.28);
+    border-left-color: rgba(94, 68, 48, 0.22);
+    border-width: 1.5px;
+    border-radius: 19px;
+    padding: 0 15px 0 12px;
     flex-direction: row;
     align-items: center;
     transition-property: scale;
@@ -204,32 +206,35 @@
 }
 
 .wood-badge--punch {
-    scale: 1.22 1.22;
+    scale: 1.18 1.18;
 }
 
 .top-right {
-    top: 22px;
+    top: 20px;
     right: 22px;
 }
 
 .badge-icon-vec {
-    width: 24px;
-    height: 24px;
-    margin-right: 8px;
+    width: 20px;
+    height: 20px;
+    margin-right: 7px;
 }
 
 .hud-points-value {
-    color: #FFFDE7;
-    font-size: 20px;
+    color: rgb(68, 48, 34);
+    font-size: 16px;
     -unity-font-style: bold;
+    margin: 0;
+    padding: 0;
 }
 
 .hud-points-unit {
-    color: #FFE082;
+    color: rgb(142, 102, 58);
     font-size: 11px;
     -unity-font-style: bold;
-    margin-left: 5px;
-    margin-top: 3px;
+    margin-left: 4px;
+    margin-top: 2px;
+    padding: 0;
 }
 
 /* --- 1.5. Gợi ý tương tác ghế --- */
@@ -282,8 +287,8 @@
 }
 
 .bottom-right {
-    bottom: 22px;
-    right: 22px;
+    bottom: 84px;
+    right: 24px;
 }
 
 .timer-header-row {

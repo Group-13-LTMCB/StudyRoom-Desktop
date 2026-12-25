@@ -33,6 +33,8 @@ public class SessionSetupController : MonoBehaviour
     private IVisualElementScheduledItem _errorHideSchedule;
     private AudioManager _subscribedAudioManager;
     private CozyFocus.Gameplay.ClickToMoveController _seatSource;
+    private bool _lockedPlayerInput;
+    private Func<bool> _previousEscInterceptor;
 
     public string CurrentSessionTag =>
         (_sessionTagInput != null && !string.IsNullOrWhiteSpace(_sessionTagInput.value))
@@ -55,6 +57,8 @@ public class SessionSetupController : MonoBehaviour
 
     private void OnDisable()
     {
+        ReleasePlayerInputLock();
+        RestoreEscapeInterceptor();
         _clickSoundBinder.Unbind();
         UnsubscribeAudioManager();
     }
@@ -407,12 +411,61 @@ public class SessionSetupController : MonoBehaviour
         HideError();
         RefreshSoundIcon();
         _sessionSetupModal?.RemoveFromClassList("hidden");
+        AcquirePlayerInputLock();
+        RegisterEscapeInterceptor();
         AudioManager.Instance?.PlayPopupOpenSfx();
     }
 
     public void Hide()
     {
         _sessionSetupModal?.AddToClassList("hidden");
+        ReleasePlayerInputLock();
+        RestoreEscapeInterceptor();
+    }
+
+    private void AcquirePlayerInputLock()
+    {
+        if (_lockedPlayerInput) return;
+        if (_seatSource == null)
+            _seatSource = FindFirstObjectByType<CozyFocus.Gameplay.ClickToMoveController>();
+        if (_seatSource != null)
+        {
+            _seatSource.SetInputLocked(true);
+            _lockedPlayerInput = true;
+        }
+    }
+
+    private void ReleasePlayerInputLock()
+    {
+        if (!_lockedPlayerInput) return;
+        _lockedPlayerInput = false;
+        if (_seatSource != null)
+            _seatSource.SetInputLocked(false);
+    }
+
+    private void RegisterEscapeInterceptor()
+    {
+        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
+            return;
+        _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
+        SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
+    }
+
+    private void RestoreEscapeInterceptor()
+    {
+        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
+            SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
+        _previousEscInterceptor = null;
+    }
+
+    private bool HandleEscapeKey()
+    {
+        if (IsOpen)
+        {
+            Hide();
+            return true;
+        }
+        return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
     }
 
     private void ShowError(string message)

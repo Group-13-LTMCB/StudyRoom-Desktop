@@ -30,7 +30,7 @@ public class LoginUIController : MonoBehaviour
     }
 
     [Header("Cấu hình chuyển Scene sau khi đăng nhập")]
-    [SerializeField] private string nextSceneName = "CozyCampScene";
+    [SerializeField] private string nextSceneName = "DormRoom";
 
     [Header("Hình nền tĩnh")]
     [SerializeField] private Texture2D staticBackground;
@@ -86,6 +86,7 @@ public class LoginUIController : MonoBehaviour
     // Auth Modal Refs
     private VisualElement _authModalBackdrop;
     private Button _closeModalButton;
+    private VisualElement _brandLeafIcon;
 
     // Exit / Pause Modal Refs (ESC + Two-Step Quit Confirmation)
     private VisualElement _exitMenuBackdrop;
@@ -285,6 +286,9 @@ public class LoginUIController : MonoBehaviour
         // Modal Auth Refs
         _authModalBackdrop = root.Q<VisualElement>("AuthModalBackdrop");
         _closeModalButton = root.Q<Button>("CloseModalButton");
+        _brandLeafIcon = root.Q<VisualElement>("BrandLeafIcon");
+        if (_brandLeafIcon != null)
+            _brandLeafIcon.generateVisualContent += DrawCozyLeafLogo;
 
         // Exit / Pause Modal Refs (ESC + Two-Step Quit Confirmation)
         _exitMenuBackdrop = root.Q<VisualElement>("ExitMenuBackdrop");
@@ -375,7 +379,36 @@ public class LoginUIController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (_brandLeafIcon != null)
+            _brandLeafIcon.generateVisualContent -= DrawCozyLeafLogo;
         SystemMenuController.ExternalEscapeInterceptor = null;
+    }
+
+    private static void DrawCozyLeafLogo(MeshGenerationContext ctx)
+    {
+        Painter2D p = ctx.painter2D;
+        Color leafFill = new Color(0.49f, 0.69f, 0.43f, 1f);
+        Color leafStroke = new Color(0.28f, 0.42f, 0.25f, 1f);
+
+        p.fillColor = leafFill;
+        p.strokeColor = leafStroke;
+        p.lineWidth = 1.9f;
+        p.lineCap = LineCap.Round;
+        p.lineJoin = LineJoin.Round;
+
+        p.BeginPath();
+        p.MoveTo(new Vector2(6.5f, 23.5f));
+        p.BezierCurveTo(new Vector2(4.5f, 13.0f), new Vector2(12.0f, 5.2f), new Vector2(24.8f, 5.0f));
+        p.BezierCurveTo(new Vector2(24.2f, 17.5f), new Vector2(16.8f, 24.5f), new Vector2(6.5f, 23.5f));
+        p.ClosePath();
+        p.Fill();
+        p.Stroke();
+
+        p.lineWidth = 1.7f;
+        p.BeginPath();
+        p.MoveTo(new Vector2(4.2f, 26.2f));
+        p.QuadraticCurveTo(new Vector2(11.8f, 18.2f), new Vector2(20.5f, 9.6f));
+        p.Stroke();
     }
 
     private void SetFeaturesHidden(bool hidden, bool playSound)
@@ -1106,10 +1139,10 @@ public class LoginUIController : MonoBehaviour
                 _authFormSection?.RemoveFromClassList("hidden");
                 _forgotPasswordButton?.RemoveFromClassList("hidden");
                 _rememberMeRow?.RemoveFromClassList("hidden");
-                if (_subtitleLabel != null) _subtitleLabel.text = "Đăng nhập để vào góc học tập";
+                if (_subtitleLabel != null) _subtitleLabel.text = "Chào mừng trở lại";
                 if (_submitButton != null) _submitButton.text = "Đăng nhập";
                 if (_toggleModeHintLabel != null) _toggleModeHintLabel.text = "Chưa có tài khoản?";
-                if (_toggleModeButton != null) _toggleModeButton.text = "Đăng ký ngay";
+                if (_toggleModeButton != null) _toggleModeButton.text = "Đăng ký";
                 break;
 
             case AuthViewState.SignUp:
@@ -1119,10 +1152,10 @@ public class LoginUIController : MonoBehaviour
                 _authFormSection?.RemoveFromClassList("hidden");
                 _forgotPasswordButton?.AddToClassList("hidden");
                 _rememberMeRow?.AddToClassList("hidden");
-                if (_subtitleLabel != null) _subtitleLabel.text = "Tạo tài khoản sinh viên mới";
+                if (_subtitleLabel != null) _subtitleLabel.text = "Tạo tài khoản mới";
                 if (_submitButton != null) _submitButton.text = "Đăng ký";
                 if (_toggleModeHintLabel != null) _toggleModeHintLabel.text = "Đã có tài khoản?";
-                if (_toggleModeButton != null) _toggleModeButton.text = "Đăng nhập ngay";
+                if (_toggleModeButton != null) _toggleModeButton.text = "Đăng nhập";
                 break;
 
             case AuthViewState.VerifySignUpOtp:

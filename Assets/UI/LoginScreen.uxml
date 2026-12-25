@@ -103,28 +103,20 @@
 
         </ui:VisualElement>
 
-        <!-- === LỚP 2: MODAL XÁC THỰC (ĐỒNG BỘ TÔNG GỖ ẤM & XANH COZY) === -->
+        <!-- === LỚP 2: MODAL XÁC THỰC (THẺ KEM BO TRÒN MỀM MẠI) === -->
         <ui:VisualElement name="AuthModalBackdrop" class="modal-backdrop hidden">
+            <ui:VisualElement class="login-card-outer-ring">
             <ui:VisualElement name="LoginPanelFrame" class="cozy-modal-card">
 
-                <!-- Biểu tượng đèn bàn thư viện ấm áp -->
-                <ui:VisualElement picking-mode="Ignore" class="emblem-badge-wrapper">
-                    <ui:VisualElement picking-mode="Ignore" class="desk-lamp-art">
-                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-top-cap" />
-                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-shade">
-                            <ui:VisualElement picking-mode="Ignore" class="desk-lamp-shade-highlight" />
-                        </ui:VisualElement>
-                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-pull-cord" />
-                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-pull-knob" />
-                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-stem" />
-                        <ui:VisualElement picking-mode="Ignore" class="desk-lamp-base" />
-                    </ui:VisualElement>
+                <!-- Logo chiếc lá xanh + VNU Focus -->
+                <ui:VisualElement picking-mode="Ignore" class="brand-logo-row">
+                    <ui:VisualElement name="BrandLeafIcon" picking-mode="Ignore" class="brand-leaf-icon" />
+                    <ui:Label text="VNU Focus" picking-mode="Ignore" class="brand-title" />
                 </ui:VisualElement>
 
-                <!-- Tiêu đề & Mô tả -->
+                <!-- Tiêu đề chào mừng -->
                 <ui:VisualElement picking-mode="Ignore" class="card-header">
-                    <ui:Label text="VNU Focus" picking-mode="Ignore" class="brand-title" />
-                    <ui:Label name="SubtitleLabel" text="Đăng nhập để vào góc học tập" picking-mode="Ignore" class="brand-subtitle" />
+                    <ui:Label name="SubtitleLabel" text="Chào mừng trở lại" picking-mode="Ignore" class="brand-subtitle" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="LoginCard" class="form-body">
@@ -136,7 +128,7 @@
                             <ui:Label text="Email sinh viên" class="input-label" />
                             <ui:VisualElement class="input-wrapper">
                                 <ui:TextField name="EmailInput" class="cozy-text-field" />
-                                <ui:Label name="EmailPlaceholder" text="sinhvien@vnu.edu.vn" picking-mode="Ignore" class="input-placeholder" />
+                                <ui:Label name="EmailPlaceholder" text="nhap_email@vnu.edu.vn" picking-mode="Ignore" class="input-placeholder" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
@@ -237,6 +229,7 @@
                 <ui:Button name="CloseModalButton" text="" class="modal-close-btn">
                     <ui:VisualElement name="CloseModalIcon" picking-mode="Ignore" class="close-btn-icon" />
                 </ui:Button>
+            </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

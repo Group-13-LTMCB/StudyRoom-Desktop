@@ -543,7 +543,7 @@
 }
 
 /* ===============================================================
-   MODAL XÁC THỰC (ĐỒNG BỘ TÔNG GỖ ẤM #3E2723 & XANH COZY #2E7D32)
+   MODAL XÁC THỰC (THẺ KEM BO TRÒN VIỀN KÍNH MỜ — KHỚP CONCEPT)
 =============================================================== */
 .modal-backdrop {
     position: absolute;
@@ -551,38 +551,43 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(28, 18, 14, 0.72);
+    background-color: rgba(34, 24, 18, 0.42);
     justify-content: center;
     align-items: center;
     padding: 20px;
 }
 
-.cozy-modal-card {
-    width: 416px;
+.login-card-outer-ring {
+    width: 422px;
     max-width: 94%;
     max-height: 94%;
-    background-color: #FFFDF5;
-    border-width: 2.5px;
-    border-bottom-width: 6px;
-    border-top-color: #5D4037;
-    border-left-color: #5D4037;
-    border-right-color: #5D4037;
-    border-bottom-color: #3E2723;
-    border-radius: 26px;
-    padding: 30px 32px 26px 32px;
+    padding: 7px;
+    border-radius: 30px;
+    background-color: rgba(255, 250, 240, 0.36);
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.68);
+}
+
+.cozy-modal-card {
+    width: 100%;
+    background-color: rgba(252, 246, 236, 0.96);
+    border-width: 1.5px;
+    border-color: rgba(226, 212, 192, 0.85);
+    border-radius: 24px;
+    padding: 32px 32px 28px 32px;
     align-items: stretch;
 }
 
 .modal-close-btn {
     position: absolute;
-    top: 16px;
-    right: 16px;
-    width: 32px;
-    height: 32px;
-    border-radius: 16px;
-    background-color: #F5EFE2;
-    border-width: 1.5px;
-    border-color: #D7C2A8;
+    top: 14px;
+    right: 14px;
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background-color: rgba(236, 226, 210, 0.72);
+    border-width: 1px;
+    border-color: rgba(188, 170, 148, 0.45);
     padding: 0;
     align-items: center;
     justify-content: center;
@@ -590,117 +595,50 @@
 
 .modal-close-btn:hover {
     background-color: #EBDCC8;
-    border-color: #8D6E63;
+    border-color: #BFA588;
 }
 
 .close-btn-icon {
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
 }
 
-/* Minh họa đèn bàn thư viện ấm áp (tông xanh lá Cozy & gỗ nâu) */
-.emblem-badge-wrapper {
+.brand-logo-row {
+    flex-direction: row;
     align-items: center;
-    margin-top: 0px;
-    margin-bottom: 10px;
+    justify-content: center;
+    margin-bottom: 16px;
 }
 
-.desk-lamp-art {
-    width: 58px;
-    height: 54px;
-    align-items: center;
-    justify-content: flex-end;
-    position: relative;
-}
-
-.desk-lamp-top-cap {
-    width: 18px;
-    height: 3.5px;
-    background-color: #2E7D32;
-    border-width: 1.5px;
-    border-bottom-width: 0;
-    border-color: #3E2723;
-    border-top-left-radius: 3px;
-    border-top-right-radius: 3px;
-}
-
-.desk-lamp-shade {
-    width: 36px;
-    height: 22px;
-    background-color: #4CAF50;
-    border-width: 1.8px;
-    border-color: #3E2723;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-    border-bottom-left-radius: 3px;
-    border-bottom-right-radius: 3px;
-    overflow: hidden;
-    align-items: flex-start;
-}
-
-.desk-lamp-shade-highlight {
-    width: 11px;
-    height: 100%;
-    background-color: rgba(255, 253, 231, 0.36);
-}
-
-.desk-lamp-pull-cord {
-    position: absolute;
-    right: 15px;
-    top: 24px;
-    width: 1.5px;
-    height: 9px;
-    background-color: #3E2723;
-}
-
-.desk-lamp-pull-knob {
-    position: absolute;
-    right: 13.5px;
-    top: 32px;
-    width: 4.5px;
-    height: 4.5px;
-    border-radius: 3px;
-    background-color: #F4C978;
-    border-width: 1px;
-    border-color: #3E2723;
-}
-
-.desk-lamp-stem {
-    width: 5px;
-    height: 14px;
-    background-color: #8D6E63;
-    border-left-width: 1.5px;
-    border-right-width: 1.5px;
-    border-color: #3E2723;
-}
-
-.desk-lamp-base {
-    width: 28px;
-    height: 6px;
-    background-color: #6D4C41;
-    border-width: 1.6px;
-    border-color: #3E2723;
-    border-radius: 4px;
+.brand-leaf-icon {
+    width: 30px;
+    height: 30px;
+    margin-right: 10px;
+    flex-shrink: 0;
 }
 
 .card-header {
     align-items: center;
-    margin-bottom: 20px;
+    margin-bottom: 22px;
 }
 
 .brand-title {
     font-size: 27px;
     -unity-font-style: bold;
-    color: #3E2723;
+    color: rgb(72, 49, 34);
     -unity-text-align: middle-center;
     letter-spacing: -0.4px;
+    margin: 0;
+    padding: 0;
 }
 
 .brand-subtitle {
-    font-size: 14px;
-    color: #6D4C41;
+    font-size: 24px;
+    -unity-font-style: bold;
+    color: rgb(72, 49, 34);
     -unity-text-align: middle-center;
-    margin-top: 4px;
+    margin: 0;
+    padding: 0;
 }
 
 .form-body {
@@ -752,17 +690,17 @@
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
-    background-color: #FFF9EC;
-    border-width: 1.6px;
-    border-color: #D2BFA8;
-    border-radius: 13px;
+    background-color: rgba(255, 253, 248, 0.96);
+    border-width: 1.5px;
+    border-color: rgba(188, 170, 148, 0.65);
+    border-radius: 12px;
     padding-left: 14px;
     padding-right: 14px;
     font-size: 14px;
     -unity-text-align: middle-left;
-    --unity-cursor-color: #3E2723;
-    --unity-selection-color: rgba(76, 175, 80, 0.28);
-    color: #3E2723;
+    --unity-cursor-color: rgb(72, 49, 34);
+    --unity-selection-color: rgba(95, 141, 100, 0.28);
+    color: rgb(68, 48, 34);
     transition-property: border-color, background-color;
     transition-duration: 0.12s;
 }
@@ -778,7 +716,7 @@
 
 .cozy-text-field:focus > .unity-text-field__input {
     border-width: 2px;
-    border-color: #2E7D32;
+    border-color: rgb(95, 141, 100);
     background-color: #FFFFFF;
 }
 
@@ -826,47 +764,42 @@
     rotate: -32deg;
 }
 
-/* Ghi nhớ đăng nhập Box đồng bộ tông Cozy */
+/* Ghi nhớ đăng nhập tối giản thanh lịch */
 .remember-me-row {
     flex-direction: row;
     align-items: center;
-    margin-top: 2px;
+    margin-top: -2px;
     margin-bottom: 18px;
 }
 
 .remember-me-box {
     flex-direction: row;
     align-items: center;
-    background-color: #F3F8F2;
-    border-width: 1.6px;
-    border-color: #66BB6A;
-    border-radius: 11px;
-    padding: 8px 14px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 2px 0;
     margin: 0;
-    transition-property: background-color, border-color;
-    transition-duration: 0.12s;
 }
 
 .remember-me-box:hover {
-    background-color: #E8F5E9;
-    border-color: #2E7D32;
+    background-color: rgba(0, 0, 0, 0);
 }
 
 .remember-checkbox {
-    width: 19px;
-    height: 19px;
+    width: 18px;
+    height: 18px;
     border-radius: 5px;
     border-width: 1.6px;
-    border-color: #2E7D32;
-    background-color: #FFFFFF;
+    border-color: rgba(138, 108, 84, 0.55);
+    background-color: rgba(255, 253, 248, 0.96);
     margin-right: 9px;
     align-items: center;
     justify-content: center;
 }
 
 .remember-checkbox--checked {
-    background-color: #2E7D32;
-    border-color: #1B5E20;
+    background-color: rgb(97, 141, 100);
+    border-color: rgb(74, 112, 77);
 }
 
 .remember-checkmark-glyph {
@@ -898,45 +831,44 @@
 }
 
 .remember-toggle-label {
-    font-size: 13.5px;
-    -unity-font-style: bold;
-    color: #3E2723;
+    font-size: 13px;
+    color: rgb(96, 72, 54);
     margin: 0;
 }
 
-/* Nút CTA chính đồng bộ xanh lá Cozy với màn hình ngoài */
+/* Nút CTA xanh sage ấm khớp ảnh concept */
 .cta-cozy-button {
-    height: 48px;
+    height: 46px;
     margin-top: 2px;
-    background-color: #2E7D32;
+    background-color: rgb(97, 141, 100);
     border-width: 0;
-    border-bottom-width: 4px;
-    border-color: #1B5E20;
-    border-radius: 14px;
+    border-bottom-width: 3px;
+    border-color: rgb(74, 112, 77);
+    border-radius: 13px;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 15.5px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
-    color: #FFFDF5;
+    color: #FFFDF8;
     transition-property: background-color, translate;
     transition-duration: 0.12s;
 }
 
 .cta-cozy-button:hover {
-    background-color: #388E3C;
+    background-color: rgb(83, 126, 86);
     translate: 0 -1px;
 }
 
 .cta-cozy-button:active {
-    background-color: #1B5E20;
-    border-bottom-width: 2px;
-    translate: 0 2px;
+    background-color: rgb(71, 108, 74);
+    border-bottom-width: 1px;
+    translate: 0 1px;
 }
 
 .cta-cozy-button:disabled {
-    background-color: #A5D6A7;
-    border-color: #81C784;
+    background-color: rgb(146, 178, 148);
+    border-color: rgb(124, 154, 126);
     translate: 0 0;
 }
 
@@ -945,12 +877,12 @@
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    margin-top: 16px;
+    margin-top: 18px;
 }
 
 .footer-switch-hint {
     font-size: 13.5px;
-    color: #6D4C41;
+    color: rgb(104, 80, 62);
     margin-right: 4px;
 }
 
@@ -962,11 +894,11 @@
     min-height: 22px;
     font-size: 13.5px;
     -unity-font-style: bold;
-    color: #2E7D32;
+    color: rgb(82, 124, 85);
 }
 
 .footer-switch-link:hover {
-    color: #1B5E20;
+    color: rgb(56, 94, 59);
 }
 
 .link-inline-button {
@@ -977,14 +909,14 @@
     margin: 0;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: 12.5px;
     -unity-font-style: bold;
     -unity-text-align: middle-right;
-    color: #2E7D32;
+    color: rgb(95, 138, 98);
 }
 
 .link-inline-button:hover {
-    color: #1B5E20;
+    color: rgb(65, 106, 68);
 }
 
 .helper-hint-text {

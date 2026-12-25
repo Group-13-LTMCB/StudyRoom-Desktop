@@ -58,7 +58,7 @@
         </ui:VisualElement>
 
         <!-- 3. Popup Cài đặt phiên học -->
-        <ui:VisualElement name="SessionSetupModal" class="modal-overlay modal-overlay--top hidden">
+        <ui:VisualElement name="SessionSetupModal" class="modal-overlay hidden">
             <ui:VisualElement class="cream-modal-card setup-modal-card">
                 <ui:Label text="Thiết lập phiên học" class="modal-title" />
                 <ui:VisualElement class="duration-display-row">

@@ -1,0 +1,73 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="CampusMapHUD.uss" />
+
+    <ui:VisualElement name="CampusMapBackdrop" class="campus-backdrop hidden">
+        <ui:VisualElement class="campus-modal-anchor">
+
+            <!-- Main Wooden-Rimmed Cream Board -->
+            <ui:VisualElement name="CampusBoardOuter" class="campus-board-outer">
+                <ui:VisualElement class="campus-board-inner">
+
+                    <!-- 3 Location Cards Row -->
+                    <ui:VisualElement class="campus-cards-row">
+
+                        <!-- Card 1: Phòng KTX -->
+                        <ui:VisualElement name="CardDorm" class="campus-card">
+                            <ui:VisualElement name="ThumbDorm" class="campus-card-thumb" />
+                            <ui:Label text="Phòng KTX" class="campus-card-title" />
+                            <ui:VisualElement name="BadgeDorm" class="campus-status-badge campus-status-badge--here">
+                                <ui:VisualElement name="IconDormPin" class="campus-badge-icon" picking-mode="Ignore" />
+                                <ui:Label name="LabelDormStatus" text="Đang ở đây" class="campus-badge-text campus-badge-text--here" />
+                            </ui:VisualElement>
+                            <ui:Button name="BtnGoDorm" text="Đi đến" class="campus-go-btn hidden" />
+                        </ui:VisualElement>
+
+                        <!-- Card 2: Thư viện VNU -->
+                        <ui:VisualElement name="CardLibrary" class="campus-card">
+                            <ui:VisualElement name="ThumbLibrary" class="campus-card-thumb" />
+                            <ui:Label text="Thư viện VNU" class="campus-card-title" />
+                            <ui:VisualElement name="BadgeLibrary" class="campus-status-badge campus-status-badge--live">
+                                <ui:VisualElement name="IconLibraryBook" class="campus-badge-icon" picking-mode="Ignore" />
+                                <ui:Label name="LabelLibraryStatus" text="Phòng học chung" class="campus-badge-text campus-badge-text--live" />
+                            </ui:VisualElement>
+                            <ui:Button name="BtnGoLibrary" text="Đi đến" class="campus-go-btn" />
+                        </ui:VisualElement>
+
+                        <!-- Card 3: Khu cắm trại -->
+                        <ui:VisualElement name="CardCamp" class="campus-card">
+                            <ui:VisualElement name="ThumbCamp" class="campus-card-thumb" />
+                            <ui:Label text="Khu cắm trại" class="campus-card-title" />
+                            <ui:VisualElement name="BadgeCamp" class="campus-status-badge campus-status-badge--locked">
+                                <ui:VisualElement name="IconCampLock" class="campus-badge-icon" picking-mode="Ignore" />
+                                <ui:Label name="LabelCampStatus" text="Sắp mở" class="campus-badge-text campus-badge-text--locked" />
+                            </ui:VisualElement>
+                            <ui:Button name="BtnGoCamp" text="Đi đến" class="campus-go-btn hidden" />
+                        </ui:VisualElement>
+
+                    </ui:VisualElement>
+
+                    <!-- Inline Gate Warning Banner (PRD §3.2) -->
+                    <ui:VisualElement name="CampusNoticeBanner" class="campus-notice-banner hidden">
+                        <ui:Label name="CampusNoticeLabel" text="Hãy bắt đầu một phiên học trước khi vào Thư viện!" class="campus-notice-text" />
+                    </ui:VisualElement>
+
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Top Floating Wood Header Banner -->
+            <ui:VisualElement class="campus-header-wrap" picking-mode="Ignore">
+                <ui:VisualElement class="campus-header-pill" picking-mode="Ignore">
+                    <ui:VisualElement name="HeaderLeafLeft" class="campus-header-leaf" picking-mode="Ignore" />
+                    <ui:Label text="Bản đồ Khuôn viên VNU" class="campus-header-title" picking-mode="Ignore" />
+                    <ui:VisualElement name="HeaderLeafRight" class="campus-header-leaf" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Top-Right Circular Close Button -->
+            <ui:Button name="BtnCloseCampusMap" text="" class="campus-close-btn">
+                <ui:VisualElement name="IconCloseCampusMap" class="campus-close-icon" picking-mode="Ignore" />
+            </ui:Button>
+
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
