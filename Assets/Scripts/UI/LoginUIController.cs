@@ -18,25 +18,11 @@ public class LoginUIController : MonoBehaviour
         ResetPasswordOtp
     }
 
-    private struct AppFeatureSlide
-    {
-        public string TabName;
-        public string Title;
-        public string BadgeTag;
-        public string Description;
-        public string PreviewHighlight;
-        public CozyIconType IconType;
-        public Color AccentColor;
-    }
-
     [Header("Cấu hình chuyển Scene sau khi đăng nhập")]
     [SerializeField] private string nextSceneName = "DormRoom";
 
     [Header("Hình nền tĩnh")]
     [SerializeField] private Texture2D staticBackground;
-
-    [Header("Thời gian tự chuyển Tab tính năng (giây)")]
-    [SerializeField] private float featureAutoSlideSeconds = 5.0f;
 
     private UIDocument _uiDocument;
     private VisualElement _loginRoot;
@@ -54,34 +40,6 @@ public class LoginUIController : MonoBehaviour
     private Button _enterFocustownButton;
     private Label _loginLinkHintLabel;
     private Button _alreadyAccountButton;
-
-    // App Features Showcase & Collapsible Controls
-    private VisualElement _featureShowcaseContainer;
-    private VisualElement _expandFeaturesBar;
-    private VisualElement _featureCardRow;
-    private VisualElement _featureTabBar;
-    private Button _hideFeaturesButton;
-    private Button _showFeaturesButton;
-    private bool _isFeaturesHidden;
-
-    private Button _prevFeatureButton;
-    private Button _nextFeatureButton;
-    private readonly Button[] _featureTabs = new Button[5];
-
-    private VisualElement _featureAccentBar;
-    private VisualElement _featureIconBadge;
-    private VisualElement _featureIcon;
-    private Label _featureStepLabel;
-    private Label _featureTitleLabel;
-    private VisualElement _featureTagPill;
-    private Label _featureTagText;
-    private Label _featureDescLabel;
-    private VisualElement _featurePreviewDot;
-    private Label _featurePreviewText;
-
-    private int _currentFeatureIndex;
-    private float _featureTimer;
-    private bool _isHoveringFeatures;
 
     // Auth Modal Refs
     private VisualElement _authModalBackdrop;
@@ -157,60 +115,6 @@ public class LoginUIController : MonoBehaviour
     private bool _isEmailAlreadyRegistered;
     private IVisualElementScheduledItem _emailCheckDebounce;
 
-    private readonly AppFeatureSlide[] _appFeatures =
-    {
-        new AppFeatureSlide
-        {
-            TabName = "Pomodoro",
-            Title = "Đồng hồ Pomodoro",
-            BadgeTag = "1 – 90 PHÚT",
-            Description = "Tùy chỉnh thời gian tập trung linh hoạt kèm vòng tiến trình trực quan.",
-            PreviewHighlight = "Study  25:00  •  Gắn thẻ mục tiêu cho từng phiên",
-            IconType = CozyIconType.Flame,
-            AccentColor = new Color(0.298f, 0.686f, 0.314f, 1f) // #4CAF50
-        },
-        new AppFeatureSlide
-        {
-            TabName = "Điểm Rèn Luyện",
-            Title = "Tích lũy Điểm Rèn Luyện",
-            BadgeTag = "+ĐRL",
-            Description = "Hoàn thành trọn vẹn phiên học để nhận ngay Điểm rèn luyện.",
-            PreviewHighlight = "Hoàn thành 25 phút  →  +25 Điểm rèn luyện",
-            IconType = CozyIconType.Medal,
-            AccentColor = new Color(0.259f, 0.647f, 0.961f, 1f) // #42A5F5
-        },
-        new AppFeatureSlide
-        {
-            TabName = "Thư viện 3D",
-            Title = "Thư viện 3D ĐHQG-HCM",
-            BadgeTag = "CHỌN GHẾ",
-            Description = "Tự do di chuyển và chọn bàn học yêu thích trong không gian 3D.",
-            PreviewHighlight = "Nhấn vào ghế trống bất kỳ để bắt đầu phiên học",
-            IconType = CozyIconType.Chair,
-            AccentColor = new Color(0.400f, 0.733f, 0.416f, 1f) // #66BB6A
-        },
-        new AppFeatureSlide
-        {
-            TabName = "Không gian",
-            Title = "Không gian tối giản",
-            BadgeTag = "YÊN TĨNH",
-            Description = "Giao diện gọn nhẹ, loại bỏ xao nhãng để giữ trọn sự tập trung.",
-            PreviewHighlight = "Chế độ tập trung sâu • Âm thanh nền thư giãn",
-            IconType = CozyIconType.Sparkle,
-            AccentColor = new Color(0.118f, 0.533f, 0.898f, 1f) // #1E88E5
-        },
-        new AppFeatureSlide
-        {
-            TabName = "Chat nhóm",
-            Title = "Chat nhóm thư viện",
-            BadgeTag = "TỰ ẨN 10P",
-            Description = "Nhắn gửi động lực cùng bạn bè với khung chat tự ẩn gọn gàng.",
-            PreviewHighlight = "Cùng nhau hoàn thành mục tiêu hôm nay nhé!",
-            IconType = CozyIconType.SoundOn,
-            AccentColor = new Color(0.306f, 0.204f, 0.180f, 1f) // #4E342E
-        }
-    };
-
     private void Awake()
     {
         _uiDocument = GetComponent<UIDocument>();
@@ -234,11 +138,7 @@ public class LoginUIController : MonoBehaviour
 
         // Gắn icon vector đồng bộ tông gỗ trầm #3E2723
         Color woodBrownIcon = new Color(0.243f, 0.153f, 0.137f, 1f); // #3E2723
-        CozyIconBinder.Bind(root.Q<VisualElement>("PrevFeatureIcon"), CozyIconType.ChevronLeft, woodBrownIcon);
-        CozyIconBinder.Bind(root.Q<VisualElement>("NextFeatureIcon"), CozyIconType.ChevronRight, woodBrownIcon);
         CozyIconBinder.Bind(root.Q<VisualElement>("CloseModalIcon"), CozyIconType.Close, woodBrownIcon);
-        CozyIconBinder.Bind(root.Q<VisualElement>("HideFeaturesIcon"), CozyIconType.ChevronRight, woodBrownIcon);
-        CozyIconBinder.Bind(root.Q<VisualElement>("ShowFeaturesIcon"), CozyIconType.ChevronRight, woodBrownIcon);
 
         // Top-Left Account Status Bar
         _accountStatusDot = root.Q<VisualElement>("AccountStatusDot");
@@ -249,39 +149,6 @@ public class LoginUIController : MonoBehaviour
         _enterFocustownButton = root.Q<Button>("EnterFocustownButton");
         _loginLinkHintLabel = root.Q<Label>("LoginLinkHintLabel");
         _alreadyAccountButton = root.Q<Button>("AlreadyAccountButton");
-
-        // App Features Tabs, Card & Collapsible Controls
-        _featureShowcaseContainer = root.Q<VisualElement>("FeatureShowcaseContainer");
-        _expandFeaturesBar = root.Q<VisualElement>("ExpandFeaturesBar");
-        _featureCardRow = root.Q<VisualElement>("FeatureCardRow");
-        _featureTabBar = root.Q<VisualElement>("FeatureTabBar");
-        _hideFeaturesButton = root.Q<Button>("HideFeaturesButton");
-        _showFeaturesButton = root.Q<Button>("ShowFeaturesButton");
-
-        _prevFeatureButton = root.Q<Button>("PrevFeatureButton");
-        _nextFeatureButton = root.Q<Button>("NextFeatureButton");
-
-        for (int i = 0; i < 5; i++)
-        {
-            _featureTabs[i] = root.Q<Button>($"FeatureTab{i}");
-            if (_featureTabs[i] != null)
-            {
-                int idx = i;
-                _featureTabs[i].text = _appFeatures[i].TabName;
-                _featureTabs[i].clicked += () => SelectFeatureTab(idx, playSound: true);
-            }
-        }
-
-        _featureAccentBar = root.Q<VisualElement>("FeatureAccentBar");
-        _featureIconBadge = root.Q<VisualElement>("FeatureIconBadge");
-        _featureIcon = root.Q<VisualElement>("FeatureIcon");
-        _featureStepLabel = root.Q<Label>("FeatureStepLabel");
-        _featureTitleLabel = root.Q<Label>("FeatureTitleLabel");
-        _featureTagPill = root.Q<VisualElement>("FeatureTagPill");
-        _featureTagText = root.Q<Label>("FeatureTagText");
-        _featureDescLabel = root.Q<Label>("FeatureDescLabel");
-        _featurePreviewDot = root.Q<VisualElement>("FeaturePreviewDot");
-        _featurePreviewText = root.Q<Label>("FeaturePreviewText");
 
         // Modal Auth Refs
         _authModalBackdrop = root.Q<VisualElement>("AuthModalBackdrop");
@@ -362,8 +229,6 @@ public class LoginUIController : MonoBehaviour
         UpdateAllPlaceholders();
 
         BindEvents();
-        SelectFeatureTab(0, playSound: false);
-        SetFeaturesHidden(false, playSound: false);
         RefreshAccountStatusBar();
 
         SystemMenuController.ExternalEscapeInterceptor = () =>
@@ -409,28 +274,6 @@ public class LoginUIController : MonoBehaviour
         p.MoveTo(new Vector2(4.2f, 26.2f));
         p.QuadraticCurveTo(new Vector2(11.8f, 18.2f), new Vector2(20.5f, 9.6f));
         p.Stroke();
-    }
-
-    private void SetFeaturesHidden(bool hidden, bool playSound)
-    {
-        if (playSound)
-            CozyUiAudio.PlayClick();
-
-        _isFeaturesHidden = hidden;
-
-        if (hidden)
-        {
-            _featureCardRow?.AddToClassList("hidden");
-            _featureTabBar?.AddToClassList("hidden");
-            _expandFeaturesBar?.RemoveFromClassList("hidden");
-        }
-        else
-        {
-            _featureCardRow?.RemoveFromClassList("hidden");
-            _featureTabBar?.RemoveFromClassList("hidden");
-            _expandFeaturesBar?.AddToClassList("hidden");
-            _featureTimer = 0f;
-        }
     }
 
     private void UpdateRememberMeVisual()
@@ -682,17 +525,6 @@ public class LoginUIController : MonoBehaviour
 
     private void Update()
     {
-        bool isAuthClosed = _authModalBackdrop == null || _authModalBackdrop.ClassListContains("hidden");
-        bool isExitClosed = _exitMenuBackdrop == null || _exitMenuBackdrop.ClassListContains("hidden");
-        if (isAuthClosed && isExitClosed && !_isHoveringFeatures && !_isFeaturesHidden)
-        {
-            _featureTimer += Time.unscaledDeltaTime;
-            if (_featureTimer >= featureAutoSlideSeconds)
-            {
-                SelectFeatureTab((_currentFeatureIndex + 1) % _appFeatures.Length, playSound: false);
-            }
-        }
-
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
 
@@ -746,24 +578,6 @@ public class LoginUIController : MonoBehaviour
 
     private void BindEvents()
     {
-        if (_hideFeaturesButton != null)
-            _hideFeaturesButton.clicked += () => SetFeaturesHidden(true, playSound: true);
-
-        if (_showFeaturesButton != null)
-            _showFeaturesButton.clicked += () => SetFeaturesHidden(false, playSound: true);
-
-        if (_prevFeatureButton != null)
-            _prevFeatureButton.clicked += () => SelectFeatureTab(_currentFeatureIndex - 1, playSound: true);
-
-        if (_nextFeatureButton != null)
-            _nextFeatureButton.clicked += () => SelectFeatureTab(_currentFeatureIndex + 1, playSound: true);
-
-        if (_featureShowcaseContainer != null)
-        {
-            _featureShowcaseContainer.RegisterCallback<PointerEnterEvent>(_ => _isHoveringFeatures = true);
-            _featureShowcaseContainer.RegisterCallback<PointerLeaveEvent>(_ => _isHoveringFeatures = false);
-        }
-
         if (_enterFocustownButton != null)
             _enterFocustownButton.clicked += HandleEnterStudyRoomClick;
 
@@ -918,57 +732,6 @@ public class LoginUIController : MonoBehaviour
         if (_resendResetOtpButton != null) _resendResetOtpButton.clicked += HandleResendResetOtp;
         if (_backFromResetButton != null) _backFromResetButton.clicked += () =>
             SwitchViewState(AuthViewState.ForgotPasswordEmail, clearMessage: true);
-    }
-
-    private void SelectFeatureTab(int index, bool playSound)
-    {
-        if (playSound)
-            CozyUiAudio.PlayClick();
-
-        int count = _appFeatures.Length;
-        _currentFeatureIndex = ((index % count) + count) % count;
-        _featureTimer = 0f;
-
-        var active = _appFeatures[_currentFeatureIndex];
-
-        for (int i = 0; i < _featureTabs.Length; i++)
-        {
-            if (_featureTabs[i] == null) continue;
-            if (i == _currentFeatureIndex)
-                _featureTabs[i].AddToClassList("feature-tab-chip--active");
-            else
-                _featureTabs[i].RemoveFromClassList("feature-tab-chip--active");
-        }
-
-        if (_featureAccentBar != null)
-            _featureAccentBar.style.backgroundColor = active.AccentColor;
-
-        if (_featureIconBadge != null)
-            _featureIconBadge.style.backgroundColor = active.AccentColor;
-
-        if (_featureIcon != null)
-        {
-            Color creamGlyph = new Color(1f, 0.992f, 0.906f, 1f);
-            CozyIconBinder.Bind(_featureIcon, active.IconType, creamGlyph, creamGlyph);
-        }
-
-        if (_featureStepLabel != null)
-            _featureStepLabel.text = $"0{_currentFeatureIndex + 1} / 0{count}";
-
-        if (_featureTitleLabel != null)
-            _featureTitleLabel.text = active.Title;
-
-        if (_featureTagText != null)
-            _featureTagText.text = active.BadgeTag;
-
-        if (_featureDescLabel != null)
-            _featureDescLabel.text = active.Description;
-
-        if (_featurePreviewDot != null)
-            _featurePreviewDot.style.backgroundColor = active.AccentColor;
-
-        if (_featurePreviewText != null)
-            _featurePreviewText.text = active.PreviewHighlight;
     }
 
     private void OpenAuthModal(AuthViewState initialState)
