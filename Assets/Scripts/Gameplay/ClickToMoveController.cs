@@ -65,8 +65,6 @@ namespace CozyFocus.Gameplay
         private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(8);
         private UIDocument _cachedChatDocument;
         private float _nextChatDocSearchTime;
-        private UIDocument _cachedAudioDocument;
-        private float _nextAudioDocSearchTime;
 
         public bool IsSeated => _isSeated;
         public int? CurrentSeatId { get; private set; }
@@ -450,7 +448,7 @@ namespace CozyFocus.Gameplay
 
         private bool IsPointerOverUI(Vector2 screenPos)
         {
-            if (IsPointerOverChatPanel(screenPos) || IsPointerOverAudioToggle(screenPos))
+            if (IsPointerOverChatPanel(screenPos))
                 return true;
 
             if (EventSystem.current == null) return false;
@@ -491,32 +489,6 @@ namespace CozyFocus.Gameplay
                 return true;
 
             return false;
-        }
-
-        private bool IsPointerOverAudioToggle(Vector2 screenPos)
-        {
-            if (!TryResolveDocumentByElement(
-                    ref _cachedAudioDocument,
-                    ref _nextAudioDocSearchTime,
-                    "audio-toggle-btn",
-                    out UIDocument audioDoc,
-                    out VisualElement root))
-                return false;
-
-            if (!TryBeginPanelPointerCheck(audioDoc, root, screenPos, out Vector2 panelPos, out VisualElement picked))
-                return false;
-
-            VisualElement screenRoot = root.Q<VisualElement>("audio-screen-root");
-            if (screenRoot != null
-                && (screenRoot.resolvedStyle.display == DisplayStyle.None
-                    || screenRoot.resolvedStyle.visibility != Visibility.Visible))
-                return false;
-
-            VisualElement audioToggleBtn = root.Q<VisualElement>("audio-toggle-btn");
-            if (IsPointerOverInteractiveElement(audioToggleBtn, panelPos, picked))
-                return true;
-
-            return IsPickedElementWithinVisibleButton(picked, panelPos);
         }
 
         private static bool TryResolveDocumentByElement(

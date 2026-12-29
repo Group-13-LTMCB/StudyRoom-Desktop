@@ -8,9 +8,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/LoginScene.unity
     guid: a9ea3750e56d0ac42ae581877101851e
-  - enabled: 0
-    path: Assets/Scenes/CozyCampScene.unity
-    guid: ef630e675d4e85e4d971ebc80a2fffb3
   - enabled: 1
     path: Assets/Scenes/DormRoom.unity
     guid: c71da31ac266020468aa003bbb37c3a6

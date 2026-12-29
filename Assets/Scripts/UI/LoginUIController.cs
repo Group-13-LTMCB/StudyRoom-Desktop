@@ -1454,7 +1454,7 @@ public class LoginUIController : MonoBehaviour
         PlayerPrefs.SetString("VNUFocus_DisplayName", displayName);
         PlayerPrefs.Save();
 
-        string targetScene = string.IsNullOrWhiteSpace(nextSceneName) ? "CozyCampScene" : nextSceneName.Trim();
+        string targetScene = string.IsNullOrWhiteSpace(nextSceneName) ? "DormRoom" : nextSceneName.Trim();
         if (!Application.CanStreamedLevelBeLoaded(targetScene))
         {
             ShowMessage($"Đăng nhập hợp lệ ({safeEmail}), nhưng chưa có scene '{targetScene}' trong Build Settings.", isSuccess: true);
