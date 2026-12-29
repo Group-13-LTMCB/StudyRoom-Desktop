@@ -1027,7 +1027,7 @@ namespace CozyFocus.Editor
                 focusHud.AddComponent<FocusTimerController>();
                 focusHud.AddComponent<RewardPopupController>();
                 focusHud.AddComponent<TrainingPointsHudController>();
-                focusHud.AddComponent<CampAccountHudController>();
+                focusHud.AddComponent<LogoutHudController>();
             }
 
             // 3. CampusMapHUD (sortingOrder 120, opened by clicking LibraryDoor_Exit)

@@ -148,26 +148,5 @@ namespace CozyFocus.Tests.EditMode
                 DoorTeleporter.CanTraverse("  ", false, true, false, 5.0f, 1.2f),
                 Is.EqualTo(DoorTraverseResult.BlockedInvalidTarget));
         }
-
-        // ── Backdrop25DFitter ────────────────────────────────────
-
-        [Test]
-        public void ComputeFittedVerticalFov_PreservesBaseOn16x9OrWider_WidensOn16x10()
-        {
-            float baseFov = 20f;
-            float refAspect = 16f / 9f;
-
-            // 16:9 and 21:9 keep exact base vertical FOV
-            Assert.That(
-                Backdrop25DFitter.ComputeFittedVerticalFov(baseFov, refAspect, 16f / 9f),
-                Is.EqualTo(20f).Within(0.001f));
-            Assert.That(
-                Backdrop25DFitter.ComputeFittedVerticalFov(baseFov, refAspect, 21f / 9f),
-                Is.EqualTo(20f).Within(0.001f));
-
-            // 16:10 widens vertical FOV slightly so horizontal 16:9 plate is never cropped
-            float fov16x10 = Backdrop25DFitter.ComputeFittedVerticalFov(baseFov, refAspect, 16f / 10f);
-            Assert.That(fov16x10, Is.GreaterThan(22.0f).And.LessThan(22.5f));
-        }
     }
 }

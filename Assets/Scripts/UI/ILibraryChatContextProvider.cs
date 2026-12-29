@@ -127,8 +127,6 @@ namespace CozyFocus.UI
 
         private LibraryChatController? _chatController;
         private FocusSessionManager?   _subscribedSessionManager;
-        private FocusStudyController?  _cachedStudyController;
-        private float                  _nextStudyLookupTime;
         private float                  _nextActivationPollTime;
         private bool                   _lastSyncedShouldActivate;
         private string                 _lastSyncedChannelName = string.Empty;
@@ -204,8 +202,7 @@ namespace CozyFocus.UI
         }
 
         /// <summary>
-        /// Nối với trạng thái phiên học Pomodoro đang chạy từ <see cref="FocusSessionManager"/>
-        /// (hoặc <see cref="FocusStudyController"/> cục bộ nếu có).
+        /// Nối với trạng thái phiên học Pomodoro đang chạy từ <see cref="FocusSessionManager"/>.
         /// </summary>
         public bool IsFocusSessionActive
         {
@@ -213,14 +210,7 @@ namespace CozyFocus.UI
             {
                 try
                 {
-                    if (FocusSessionManager.Instance != null && FocusSessionManager.Instance.IsSessionActive)
-                        return true;
-
-                    FocusStudyController? study = GetCachedStudyController();
-                    if (study != null && study.CurrentPhase == FocusStudyController.StudyPhase.Running)
-                        return true;
-
-                    return false;
+                    return FocusSessionManager.Instance != null && FocusSessionManager.Instance.IsSessionActive;
                 }
                 catch
                 {
@@ -412,19 +402,6 @@ namespace CozyFocus.UI
 
             value = string.Empty;
             return false;
-        }
-
-        private FocusStudyController? GetCachedStudyController()
-        {
-            if (_cachedStudyController != null)
-                return _cachedStudyController;
-
-            if (Time.unscaledTime < _nextStudyLookupTime)
-                return null;
-
-            _nextStudyLookupTime   = Time.unscaledTime + 2f;
-            _cachedStudyController = FindFirstObjectByType<FocusStudyController>();
-            return _cachedStudyController;
         }
 
         private void EnsureSessionManagerSubscription()

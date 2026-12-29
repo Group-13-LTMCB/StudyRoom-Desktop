@@ -1233,7 +1233,7 @@ namespace CozyFocus.Editor
                 focusHud.AddComponent<FocusTimerController>();
                 focusHud.AddComponent<RewardPopupController>();
                 focusHud.AddComponent<TrainingPointsHudController>();
-                focusHud.AddComponent<CampAccountHudController>();
+                focusHud.AddComponent<LogoutHudController>();
             }
 
             // 7.5. Integrate VNU Campus Map Modal (opened by clicking DormDoor_Right)
