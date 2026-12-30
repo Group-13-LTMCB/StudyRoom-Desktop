@@ -31,10 +31,10 @@ namespace CozyFocus.UI
         private Button? _musicButton;
         private bool _isMusicMuted;
 
-        private static readonly Color IconBrown = new Color(0.32f, 0.22f, 0.14f, 1f);
-        private static readonly Color IconMutedBrown = new Color(0.50f, 0.40f, 0.32f, 0.75f);
-        private static readonly Color IconSlashRed = new Color(0.76f, 0.28f, 0.24f, 1f);
-        private static readonly Color IconWarmSun = new Color(0.84f, 0.56f, 0.18f, 1f);
+        private static readonly Color IconBrown = new Color(1.0f, 0.976f, 0.945f, 0.96f);
+        private static readonly Color IconMutedBrown = new Color(1.0f, 0.97f, 0.93f, 0.48f);
+        private static readonly Color IconSlashRed = new Color(1.0f, 0.56f, 0.52f, 1f);
+        private static readonly Color IconWarmSun = new Color(1.0f, 0.87f, 0.48f, 1f);
 
         private void OnEnable()
         {

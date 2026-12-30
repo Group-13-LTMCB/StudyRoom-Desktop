@@ -12,10 +12,12 @@
     right: 0;
     top: 0;
     bottom: 0;
-    background-color: rgba(32, 22, 16, 0.48);
+    backdrop-filter: blur(8px);
+    background-color: rgba(32, 22, 16, 0.38);
     align-items: center;
     justify-content: center;
     padding: 24px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedRegular.ttf");
 }
 
 .campus-modal-anchor {

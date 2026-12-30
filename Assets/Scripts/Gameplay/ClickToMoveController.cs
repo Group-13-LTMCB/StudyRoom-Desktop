@@ -63,8 +63,8 @@ namespace CozyFocus.Gameplay
         private static readonly int HashIsMoving = Animator.StringToHash("IsMoving");
         private static readonly int HashSpeed = Animator.StringToHash("Speed");
         private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(8);
-        private UIDocument _cachedChatDocument;
-        private float _nextChatDocSearchTime;
+        private UIDocument[] _cachedUiDocuments = System.Array.Empty<UIDocument>();
+        private float _nextUiDocsRefreshTime;
 
         public bool IsSeated => _isSeated;
         public int? CurrentSeatId { get; private set; }
@@ -448,7 +448,7 @@ namespace CozyFocus.Gameplay
 
         private bool IsPointerOverUI(Vector2 screenPos)
         {
-            if (IsPointerOverChatPanel(screenPos))
+            if (IsPointerOverAnyUiToolkitDocument(screenPos))
                 return true;
 
             if (EventSystem.current == null) return false;
@@ -458,80 +458,57 @@ namespace CozyFocus.Gameplay
             return _uiRaycastResults.Count > 0;
         }
 
-        private bool IsPointerOverChatPanel(Vector2 screenPos)
+        private bool IsPointerOverAnyUiToolkitDocument(Vector2 screenPos)
         {
-            if (!TryResolveDocumentByElement(
-                    ref _cachedChatDocument,
-                    ref _nextChatDocSearchTime,
-                    "chat-panel",
-                    out UIDocument chatDoc,
-                    out VisualElement root))
-                return false;
+            if (Time.unscaledTime >= _nextUiDocsRefreshTime || _cachedUiDocuments == null || _cachedUiDocuments.Length == 0)
+            {
+                _nextUiDocsRefreshTime = Time.unscaledTime + 0.5f;
+                _cachedUiDocuments = FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude);
+            }
 
-            if (!TryBeginPanelPointerCheck(chatDoc, root, screenPos, out Vector2 panelPos, out VisualElement picked))
-                return false;
+            if (_cachedUiDocuments == null) return false;
 
-            VisualElement chatPanel = root.Q<VisualElement>("chat-panel");
-            if (chatPanel == null
-                || chatPanel.resolvedStyle.display == DisplayStyle.None
-                || chatPanel.resolvedStyle.visibility != Visibility.Visible)
-                return false;
+            for (int i = 0; i < _cachedUiDocuments.Length; i++)
+            {
+                UIDocument doc = _cachedUiDocuments[i];
+                VisualElement root = doc != null ? doc.rootVisualElement : null;
+                if (root == null) continue;
 
-            VisualElement toggleBtn = root.Q<VisualElement>("chat-toggle-btn");
-            VisualElement chatBody = root.Q<VisualElement>("chat-body");
+                if (!TryBeginPanelPointerCheck(doc, root, screenPos, out _, out VisualElement picked))
+                    continue;
 
-            // Khi đóng: chỉ chặn click trên #chat-toggle-btn.
-            // Khi mở: chặn click trên cả #chat-toggle-btn và #chat-body.
-            if (IsPointerOverInteractiveElement(toggleBtn, panelPos, picked))
-                return true;
-
-            if (IsPointerOverInteractiveElement(chatBody, panelPos, picked))
-                return true;
+                if (picked != null && picked != root && IsBlockingUiElement(picked, root))
+                    return true;
+            }
 
             return false;
         }
 
-        private static bool TryResolveDocumentByElement(
-            ref UIDocument cachedDoc,
-            ref float nextSearchTime,
-            string elementName,
-            out UIDocument document,
-            out VisualElement root)
+        private static bool IsBlockingUiElement(VisualElement picked, VisualElement documentRoot)
         {
-            if (cachedDoc != null)
+            VisualElement current = picked;
+            while (current != null && current != documentRoot)
             {
-                VisualElement cachedRoot = cachedDoc.rootVisualElement;
-                if (cachedRoot != null && cachedRoot.Q<VisualElement>(elementName) != null)
+                if (current.resolvedStyle.display == DisplayStyle.None
+                    || current.resolvedStyle.visibility != Visibility.Visible)
+                    return false;
+
+                if (current is Button || current is TextField || current is SliderInt || current is Slider || current is Scroller)
+                    return true;
+
+                string n = current.name;
+                if (!string.IsNullOrEmpty(n) && (
+                    n == "chat-header" || n == "chat-body" || n == "TimerWidget" || n == "dorm-control-bar"
+                    || n == "TabRosterBackdrop" || n == "TabRosterCard"
+                    || n == "SessionSetupModal" || n == "CancelSessionModal" || n == "CompletionModal" || n == "ErrorBanner"
+                    || n == "CampusMapBackdrop" || n == "ExitMenuBackdrop"))
                 {
-                    document = cachedDoc;
-                    root = cachedRoot;
                     return true;
                 }
+
+                current = current.parent;
             }
 
-            if (Time.unscaledTime >= nextSearchTime)
-            {
-                nextSearchTime = Time.unscaledTime + 0.5f;
-                UIDocument[] docs = FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude);
-
-                for (int i = 0; i < docs.Length; i++)
-                {
-                    UIDocument doc = docs[i];
-                    if (doc == null || !doc.enabled || doc.rootVisualElement == null)
-                        continue;
-
-                    if (doc.rootVisualElement.Q<VisualElement>(elementName) != null)
-                    {
-                        cachedDoc = doc;
-                        document = doc;
-                        root = doc.rootVisualElement;
-                        return true;
-                    }
-                }
-            }
-
-            document = null;
-            root = null;
             return false;
         }
 

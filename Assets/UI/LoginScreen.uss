@@ -6,11 +6,12 @@
     width: 100%;
     height: 100%;
     position: relative;
-    background-color: #F3EFE6;
+    background-color: #F4C49F;
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    padding: 24px 32px;
+    padding: 0 32px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedRegular.ttf");
 }
 
 .bg-viewport {
@@ -25,95 +26,91 @@
 }
 
 .bg-scrim {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(255, 248, 235, 0.08);
+    display: none;
 }
 
 .lamp-green-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 5px;
-    background-color: #4CAF50;
-    margin-right: 8px;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background-color: #739B79;
+    margin-right: 11px;
     flex-shrink: 0;
 }
 
 /* ===============================================================
-   THANH GIAO DIỆN TÀI KHOẢN GỌN NHẸ (GÓC TRÊN TRÁI)
+   THANH GIAO DIỆN TÀI KHOẢN GỌN NHẸ (GÓC TRÊN TRÁI — KHỚP MẪU)
 =============================================================== */
 .account-status-bar {
     position: absolute;
-    top: 18px;
-    left: 22px;
+    top: 32px;
+    left: 34px;
+    height: 46px;
     flex-direction: row;
     align-items: center;
-    background-color: rgba(255, 253, 245, 0.96);
+    backdrop-filter: blur(12px);
+    background-color: rgba(255, 245, 236, 0.22);
     border-width: 1.5px;
-    border-bottom-width: 3px;
-    border-color: #5D4037;
-    border-bottom-color: #3E2723;
-    border-radius: 20px;
-    padding: 7px 14px;
+    border-color: rgba(255, 250, 242, 0.44);
+    border-radius: 23px;
+    padding: 0 22px;
 }
 
 .account-status-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 5px;
-    margin-right: 9px;
+    width: 11px;
+    height: 11px;
+    border-radius: 6px;
+    margin-right: 11px;
     flex-shrink: 0;
 }
 
 .account-status-dot--empty {
-    background-color: #BDB2A4;
-    border-width: 1.5px;
-    border-color: #8D7E71;
+    background-color: rgba(255, 246, 236, 0.80);
+    border-width: 0;
 }
 
 .account-status-dot--saved {
-    background-color: #4CAF50;
-    border-width: 1.5px;
-    border-color: #1B5E20;
+    background-color: #82D196;
+    border-width: 0;
 }
 
 .account-status-title {
-    font-size: 13px;
-    -unity-font-style: bold;
-    color: #3E2723;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 16px;
+    color: #FFF9F2;
+    text-shadow: 0 1px 2px rgba(58, 34, 18, 0.22);
 }
 
 .account-bar-logout-btn {
-    height: 27px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    height: 28px;
     border-radius: 14px;
-    background-color: #EFE2CE;
+    background-color: rgba(255, 250, 242, 0.24);
     border-width: 1px;
-    border-color: #D7C2A8;
+    border-color: rgba(255, 250, 242, 0.44);
     padding: 0 12px;
     margin: 0 0 0 12px;
-    font-size: 12px;
-    -unity-font-style: bold;
+    font-size: 12.5px;
     -unity-text-align: middle-center;
-    color: #4E342E;
+    color: #FFF9F2;
     transition-property: background-color, color, border-color;
     transition-duration: 0.12s;
 }
 
 .account-bar-logout-btn:hover {
-    background-color: #FFEBEE;
-    border-color: #EF9A9A;
-    color: #B71C1C;
+    background-color: rgba(220, 96, 86, 0.72);
+    border-color: rgba(255, 210, 204, 0.75);
+    color: #FFFFFF;
 }
 
 /* ===============================================================
-   LAYOUT V3 - BỐ CỤC 1 CỘT Ở GIỮA
+   LAYOUT TỐI GIẢN CĂN GIỮA (KHỚP 1:1 TỶ LỆ 1600x900 MẪU HOÀNG HÔN)
 =============================================================== */
 .showcase-main-column {
     width: 100%;
-    max-width: 720px;
+    max-width: 860px;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -123,9 +120,9 @@
     flex-grow: 0;
     flex-basis: auto;
     width: 100%;
-    max-width: 720px;
+    max-width: 860px;
     margin-right: 0;
-    margin-bottom: 42px;
+    margin-bottom: 12px;
     align-items: center;
     justify-content: center;
 }
@@ -136,31 +133,35 @@
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     padding: 0;
-    margin-bottom: 24px;
+    margin-bottom: 32px;
 }
 
 .hero-kicker-pill {
+    height: 48px;
     flex-direction: row;
     align-items: center;
-    background-color: #3E2723;
+    justify-content: center;
+    background-color: #433228;
     border-width: 0;
-    border-radius: 22px;
-    padding: 8px 20px;
-    margin-bottom: 18px;
+    border-radius: 24px;
+    padding: 0 24px;
+    margin-bottom: 26px;
 }
 
 .hero-kicker-text {
-    font-size: 16px;
-    -unity-font-style: bold;
-    color: #FFF8E1;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 20px;
+    color: #FAF6F0;
 }
 
 .hero-title {
-    font-size: 54px;
-    -unity-font-style: bold;
-    color: #3E2723;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 64px;
+    color: #2E1E14;
     -unity-text-align: middle-center;
-    letter-spacing: -0.6px;
+    letter-spacing: -0.4px;
     white-space: normal;
 }
 
@@ -171,80 +172,89 @@
     justify-content: center;
 }
 
-.hero-cta-primary {
-    height: 56px;
-    min-width: 248px;
-    border-radius: 28px;
-    background-color: #5A8F6B;
-    border-top-width: 1.5px;
-    border-left-width: 1.5px;
-    border-right-width: 1.5px;
-    border-bottom-width: 5px;
-    border-top-color: #82B391;
-    border-left-color: #467456;
-    border-right-color: #467456;
-    border-bottom-color: #385E45;
-    padding: 0 32px;
-    margin-right: 0;
-    margin-bottom: 10px;
+.hero-cta-shadow {
+    border-radius: 40px;
+    padding: 0 2px 5px 2px;
+    background-color: rgba(74, 52, 36, 0.13);
+    margin-bottom: 16px;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
-    -unity-font-style: bold;
+}
+
+.hero-cta-primary {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    width: 282px;
+    height: 74px;
+    border-radius: 37px;
+    background-color: #6D987C;
+    border-top-width: 0;
+    border-left-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 6px;
+    border-bottom-color: #4E755C;
+    padding: 0 32px;
+    margin: 0;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
     -unity-text-align: middle-center;
-    color: #FFFDF5;
+    color: #FAF8F5;
     transition-property: background-color, translate;
     transition-duration: 0.12s;
 }
 
 .hero-cta-primary:hover {
-    background-color: #4E825F;
+    background-color: #618C70;
     translate: 0 -2px;
 }
 
 .hero-cta-primary:active {
-    background-color: #3F6B4E;
+    background-color: #517A60;
     border-bottom-width: 2px;
     translate: 0 2px;
 }
 
 .hero-cta-primary:disabled {
     background-color: #8EB299;
-    border-color: #6B9177;
+    border-bottom-color: #6B9177;
     translate: 0 0;
 }
 
 .login-link-row {
     flex-direction: row;
     align-items: center;
-    margin-top: 6px;
+    justify-content: center;
+    margin-top: 2px;
 }
 
 .login-link-hint {
-    font-size: 14px;
-    color: #3E2723;
+    font-size: 16.5px;
+    color: #3D2B1F;
+    margin: 0;
+    padding: 0;
 }
 
 .hero-cta-secondary-btn {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
     height: 30px;
     min-width: 0;
-    padding: 0 8px;
+    padding: 0 5px;
     margin: 0 0 0 2px;
     background-color: rgba(0, 0, 0, 0);
-    border-width: 1px;
-    border-color: rgba(0, 0, 0, 0);
-    border-radius: 10px;
+    border-width: 0;
+    border-radius: 8px;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
-    -unity-font-style: bold;
+    font-size: 16.5px;
     -unity-text-align: middle-center;
-    color: #2E7D32;
+    color: #235B32;
 }
 
 .hero-cta-secondary-btn:hover {
-    background-color: #FFF8E1;
-    color: #1B5E20;
+    background-color: rgba(255, 248, 225, 0.55);
+    color: #174423;
 }
 
 .hero-cta-secondary-btn:active {
@@ -260,43 +270,44 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(34, 24, 18, 0.42);
+    backdrop-filter: blur(8px);
+    background-color: rgba(38, 26, 18, 0.30);
     justify-content: center;
     align-items: center;
     padding: 20px;
 }
 
 .login-card-outer-ring {
-    width: 422px;
+    width: 482px;
     max-width: 94%;
     max-height: 94%;
-    padding: 7px;
-    border-radius: 30px;
-    background-color: rgba(255, 250, 240, 0.36);
+    padding: 8px;
+    border-radius: 34px;
+    backdrop-filter: blur(12px);
+    background-color: rgba(255, 250, 242, 0.30);
     border-width: 1.5px;
-    border-color: rgba(255, 255, 255, 0.68);
+    border-color: rgba(255, 255, 255, 0.65);
 }
 
 .cozy-modal-card {
     width: 100%;
-    background-color: rgba(252, 246, 236, 0.96);
+    background-color: rgba(252, 247, 239, 0.96);
     border-width: 1.5px;
-    border-color: rgba(226, 212, 192, 0.85);
-    border-radius: 24px;
-    padding: 32px 32px 28px 32px;
+    border-color: rgba(232, 220, 202, 0.78);
+    border-radius: 26px;
+    padding: 36px 38px 32px 38px;
     align-items: stretch;
 }
 
 .modal-close-btn {
     position: absolute;
-    top: 14px;
-    right: 14px;
-    width: 30px;
-    height: 30px;
-    border-radius: 15px;
-    background-color: rgba(236, 226, 210, 0.72);
-    border-width: 1px;
-    border-color: rgba(188, 170, 148, 0.45);
+    top: 16px;
+    right: 16px;
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    background-color: rgba(236, 226, 210, 0.78);
+    border-width: 0;
     padding: 0;
     align-items: center;
     justify-content: center;
@@ -316,25 +327,26 @@
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
 }
 
 .brand-leaf-icon {
-    width: 30px;
-    height: 30px;
-    margin-right: 10px;
+    width: 34px;
+    height: 34px;
+    margin-right: 11px;
     flex-shrink: 0;
 }
 
 .card-header {
     align-items: center;
-    margin-bottom: 22px;
+    margin-bottom: 24px;
 }
 
 .brand-title {
-    font-size: 27px;
-    -unity-font-style: bold;
-    color: rgb(72, 49, 34);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 30px;
+    color: rgb(62, 42, 28);
     -unity-text-align: middle-center;
     letter-spacing: -0.4px;
     margin: 0;
@@ -342,9 +354,10 @@
 }
 
 .brand-subtitle {
-    font-size: 24px;
-    -unity-font-style: bold;
-    color: rgb(72, 49, 34);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 28px;
+    color: rgb(56, 36, 24);
     -unity-text-align: middle-center;
     margin: 0;
     padding: 0;
@@ -355,21 +368,22 @@
 }
 
 .form-group {
-    margin-bottom: 16px;
+    margin-bottom: 18px;
 }
 
 .label-row {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: 7px;
 }
 
 .input-label {
-    font-size: 13.5px;
-    -unity-font-style: bold;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 15px;
     color: #3E2723;
-    margin-bottom: 6px;
+    margin-bottom: 7px;
 }
 
 .label-row > .input-label {
@@ -384,9 +398,9 @@
 
 .input-placeholder {
     position: absolute;
-    left: 14px;
-    font-size: 14px;
-    color: #9C8A7B;
+    left: 16px;
+    font-size: 15px;
+    color: #A49486;
     -unity-text-align: middle-left;
 }
 
@@ -395,21 +409,21 @@
 }
 
 .cozy-text-field > .unity-text-field__input {
-    height: 44px;
+    height: 50px;
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
-    background-color: rgba(255, 253, 248, 0.96);
+    background-color: rgba(255, 253, 249, 0.96);
     border-width: 1.5px;
-    border-color: rgba(188, 170, 148, 0.65);
-    border-radius: 12px;
-    padding-left: 14px;
-    padding-right: 14px;
-    font-size: 14px;
+    border-color: rgba(196, 178, 156, 0.62);
+    border-radius: 14px;
+    padding-left: 16px;
+    padding-right: 16px;
+    font-size: 15.5px;
     -unity-text-align: middle-left;
     --unity-cursor-color: rgb(72, 49, 34);
-    --unity-selection-color: rgba(95, 141, 100, 0.28);
-    color: rgb(68, 48, 34);
+    --unity-selection-color: rgba(109, 152, 124, 0.28);
+    color: rgb(62, 42, 28);
     transition-property: border-color, background-color;
     transition-duration: 0.12s;
 }
@@ -495,20 +509,20 @@
 }
 
 .remember-checkbox {
-    width: 18px;
-    height: 18px;
-    border-radius: 5px;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
     border-width: 1.6px;
-    border-color: rgba(138, 108, 84, 0.55);
-    background-color: rgba(255, 253, 248, 0.96);
-    margin-right: 9px;
+    border-color: rgba(138, 108, 84, 0.50);
+    background-color: rgba(255, 253, 249, 0.96);
+    margin-right: 10px;
     align-items: center;
     justify-content: center;
 }
 
 .remember-checkbox--checked {
-    background-color: rgb(97, 141, 100);
-    border-color: rgb(74, 112, 77);
+    background-color: #6D987C;
+    border-color: #547C62;
 }
 
 .remember-checkmark-glyph {
@@ -540,24 +554,25 @@
 }
 
 .remember-toggle-label {
-    font-size: 13px;
-    color: rgb(96, 72, 54);
+    font-size: 14.5px;
+    color: rgb(88, 64, 46);
     margin: 0;
 }
 
-/* Nút CTA xanh sage ấm khớp ảnh concept */
+/* Nút CTA xanh sage ấm nổi 3D sạch sẽ */
 .cta-cozy-button {
-    height: 46px;
-    margin-top: 2px;
-    background-color: rgb(97, 141, 100);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    height: 54px;
+    margin-top: 6px;
+    background-color: #6D987C;
     border-width: 0;
-    border-bottom-width: 3px;
-    border-color: rgb(74, 112, 77);
-    border-radius: 13px;
+    border-bottom-width: 5px;
+    border-bottom-color: #4E755C;
+    border-radius: 16px;
     align-items: center;
     justify-content: center;
-    font-size: 15.5px;
-    -unity-font-style: bold;
+    font-size: 17.5px;
     -unity-text-align: middle-center;
     color: #FFFDF8;
     transition-property: background-color, translate;
@@ -565,19 +580,19 @@
 }
 
 .cta-cozy-button:hover {
-    background-color: rgb(83, 126, 86);
+    background-color: #618C70;
     translate: 0 -1px;
 }
 
 .cta-cozy-button:active {
-    background-color: rgb(71, 108, 74);
-    border-bottom-width: 1px;
-    translate: 0 1px;
+    background-color: #517A60;
+    border-bottom-width: 2px;
+    translate: 0 2px;
 }
 
 .cta-cozy-button:disabled {
-    background-color: rgb(146, 178, 148);
-    border-color: rgb(124, 154, 126);
+    background-color: #8EB299;
+    border-bottom-color: #6B9177;
     translate: 0 0;
 }
 
@@ -586,31 +601,34 @@
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    margin-top: 18px;
+    margin-top: 20px;
 }
 
 .footer-switch-hint {
-    font-size: 13.5px;
-    color: rgb(104, 80, 62);
+    font-size: 15px;
+    color: rgb(96, 72, 54);
     margin-right: 4px;
 }
 
 .footer-switch-link {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     padding: 2px 4px;
     margin: 0;
-    min-height: 22px;
-    font-size: 13.5px;
-    -unity-font-style: bold;
-    color: rgb(82, 124, 85);
+    min-height: 24px;
+    font-size: 15px;
+    color: #4B7A5A;
 }
 
 .footer-switch-link:hover {
-    color: rgb(56, 94, 59);
+    color: #365C42;
 }
 
 .link-inline-button {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     padding: 2px 4px;
@@ -618,22 +636,21 @@
     margin: 0;
     align-items: center;
     justify-content: center;
-    font-size: 12.5px;
-    -unity-font-style: bold;
+    font-size: 14px;
     -unity-text-align: middle-right;
-    color: rgb(95, 138, 98);
+    color: #4B7A5A;
 }
 
 .link-inline-button:hover {
-    color: rgb(65, 106, 68);
+    color: #365C42;
 }
 
 .helper-hint-text {
-    font-size: 13.5px;
+    font-size: 14.5px;
     color: #5D4037;
     white-space: normal;
     -unity-text-align: middle-center;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
 }
 
 .otp-text-field > .unity-text-field__input {
@@ -696,25 +713,8 @@
 /* ===============================================================
    RESPONSIVE CHO CÁC TỈ LỆ MÀN HÌNH KHÁC NHAU
 =============================================================== */
-.landing-root--short {
-    padding-top: 54px;
-    padding-bottom: 20px;
-}
-
-.landing-root--short .hero-title {
-    font-size: 34px;
-}
-
-.landing-root--short .hero-kicker-pill {
-    margin-bottom: 8px;
-}
-
-.landing-root--short .hero-left-column {
-    margin-bottom: 12px;
-}
-
 .landing-root--compact {
-    padding: 20px 24px;
+    padding: 0 24px;
 }
 
 .landing-root--compact .cozy-modal-card {

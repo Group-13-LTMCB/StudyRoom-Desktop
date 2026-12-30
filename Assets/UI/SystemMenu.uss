@@ -8,10 +8,12 @@
     top: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(24, 18, 14, 0.72);
+    backdrop-filter: blur(10px);
+    background-color: rgba(26, 18, 13, 0.54);
     align-items: center;
     justify-content: center;
     padding: 20px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedRegular.ttf");
 }
 
 .sys-modal-card {

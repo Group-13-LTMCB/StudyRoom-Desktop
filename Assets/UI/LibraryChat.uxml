@@ -73,9 +73,9 @@
             </ui:VisualElement>
             <!-- /chat-body -->
 
-            <!-- ── Header: Toggle button + unread badge (pinned at bottom-left) ── -->
+            <!-- ── Header: Frosted Blur Glass Dock [ Chat | [TAB] Phòng học ] ── -->
             <ui:VisualElement name="chat-header"
-                              picking-mode="Ignore"
+                              picking-mode="Position"
                               class="chat-header">
                 <ui:Button name="chat-toggle-btn"
                            text=""
@@ -90,6 +90,18 @@
                     <ui:VisualElement name="chat-chevron"
                                       picking-mode="Ignore"
                                       class="chat-chevron" />
+                </ui:Button>
+
+                <ui:VisualElement picking-mode="Ignore" class="chat-dock-divider" />
+
+                <ui:Button name="chat-roster-btn"
+                           text=""
+                           tooltip="Giữ phím TAB hoặc bấm để xem danh sách phòng học"
+                           class="chat-roster-btn">
+                    <ui:VisualElement picking-mode="Ignore" class="chat-tab-keycap">
+                        <ui:Label text="TAB" picking-mode="Ignore" class="chat-tab-keycap-text" />
+                    </ui:VisualElement>
+                    <ui:Label text="Phòng học" picking-mode="Ignore" class="chat-roster-label" />
                 </ui:Button>
 
                 <!-- Badge: hidden via hidden modifier class -->

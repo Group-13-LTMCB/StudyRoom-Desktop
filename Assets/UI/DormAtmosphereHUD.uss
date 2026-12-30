@@ -4,13 +4,14 @@
     right: 0;
     top: 0;
     bottom: 0;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedRegular.ttf");
 }
 
 .dorm-top-center-wrap {
     position: absolute;
     left: 0;
     right: 0;
-    top: 20px;
+    top: 22px;
     flex-direction: row;
     justify-content: center;
     align-items: center;
@@ -19,25 +20,27 @@
 .dorm-top-pill {
     flex-direction: row;
     align-items: center;
-    height: 38px;
-    padding-left: 15px;
-    padding-right: 17px;
-    background-color: rgba(252, 245, 232, 0.94);
-    border-radius: 19px;
+    height: 44px;
+    padding-left: 18px;
+    padding-right: 20px;
+    backdrop-filter: blur(14px);
+    background-color: rgba(52, 36, 26, 0.38);
+    border-radius: 22px;
     border-width: 1.5px;
-    border-color: rgba(94, 68, 48, 0.20);
+    border-color: rgba(255, 250, 242, 0.38);
 }
 
 .dorm-pill-icon {
     width: 18px;
     height: 18px;
-    margin-right: 8px;
+    margin-right: 9px;
 }
 
 .dorm-pill-label {
-    color: rgb(68, 48, 34);
-    font-size: 14px;
-    -unity-font-style: bold;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    color: #FFF9F2;
+    font-size: 15px;
     margin: 0;
     padding: 0;
 }
@@ -51,21 +54,24 @@
 }
 
 .dorm-circle-btn {
-    width: 48px;
-    height: 48px;
-    margin-left: 10px;
+    width: 50px;
+    height: 50px;
+    margin-left: 11px;
     padding: 0;
-    border-radius: 24px;
+    border-radius: 25px;
+    backdrop-filter: blur(14px);
+    background-color: rgba(52, 36, 26, 0.38);
     border-width: 1.5px;
-    border-color: rgba(94, 68, 48, 0.22);
-    background-color: rgba(253, 247, 236, 0.96);
+    border-color: rgba(255, 250, 242, 0.38);
     align-items: center;
     justify-content: center;
+    transition-property: background-color, border-color, scale;
     transition-duration: 0.14s;
 }
 
 .dorm-circle-btn:hover {
-    background-color: rgb(245, 234, 212);
+    background-color: rgba(68, 48, 34, 0.54);
+    border-color: rgba(255, 252, 246, 0.62);
     scale: 1.07;
 }
 
@@ -74,16 +80,17 @@
 }
 
 .dorm-circle-btn--active {
-    background-color: rgb(255, 249, 238);
-    border-color: rgba(138, 98, 62, 0.45);
+    background-color: rgba(58, 40, 28, 0.44);
+    border-color: rgba(255, 250, 242, 0.46);
 }
 
 .dorm-circle-btn--off {
-    background-color: rgba(232, 224, 210, 0.80);
-    opacity: 0.78;
+    background-color: rgba(34, 24, 18, 0.28);
+    border-color: rgba(255, 248, 238, 0.20);
+    opacity: 0.76;
 }
 
 .dorm-circle-icon {
-    width: 26px;
-    height: 26px;
+    width: 25px;
+    height: 25px;
 }

@@ -2,6 +2,7 @@ using System;
 using CozyFocus.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace CozyFocus.UI
@@ -31,7 +32,8 @@ namespace CozyFocus.UI
         private VisualElement _exitMainSection;
         private Label _exitMenuNoticeLabel;
         private Button _exitResumeButton;
-        private Button _exitSettingsButton;
+        private Button _exitLogoutToLoginButton;
+        private Label _exitLogoutToLoginLabel;
         private Button _exitQuitButton;
 
         private VisualElement _exitQuitConfirmSection;
@@ -91,7 +93,8 @@ namespace CozyFocus.UI
             _exitMainSection = root.Q<VisualElement>("ExitMainSection");
             _exitMenuNoticeLabel = root.Q<Label>("ExitMenuNoticeLabel");
             _exitResumeButton = root.Q<Button>("ExitResumeButton");
-            _exitSettingsButton = root.Q<Button>("ExitSettingsButton");
+            _exitLogoutToLoginButton = root.Q<Button>("ExitLogoutToLoginButton");
+            _exitLogoutToLoginLabel = root.Q<Label>("ExitLogoutToLoginLabel");
             _exitQuitButton = root.Q<Button>("ExitQuitButton");
 
             _exitQuitConfirmSection = root.Q<VisualElement>("ExitQuitConfirmSection");
@@ -151,8 +154,8 @@ namespace CozyFocus.UI
             if (_exitResumeButton != null)
                 _exitResumeButton.clicked += HandleResumeClicked;
 
-            if (_exitSettingsButton != null)
-                _exitSettingsButton.clicked += HandleSettingsClick;
+            if (_exitLogoutToLoginButton != null)
+                _exitLogoutToLoginButton.clicked += HandleLogoutToLoginClick;
 
             if (_exitQuitButton != null)
                 _exitQuitButton.clicked += HandleQuitClick;
@@ -175,8 +178,8 @@ namespace CozyFocus.UI
             if (_exitResumeButton != null)
                 _exitResumeButton.clicked -= HandleResumeClicked;
 
-            if (_exitSettingsButton != null)
-                _exitSettingsButton.clicked -= HandleSettingsClick;
+            if (_exitLogoutToLoginButton != null)
+                _exitLogoutToLoginButton.clicked -= HandleLogoutToLoginClick;
 
             if (_exitQuitButton != null)
                 _exitQuitButton.clicked -= HandleQuitClick;
@@ -240,14 +243,70 @@ namespace CozyFocus.UI
             _exitMenuNoticeLabel?.AddToClassList("sys-hidden");
             _exitQuitConfirmSection?.AddToClassList("sys-hidden");
             _exitMainSection?.RemoveFromClassList("sys-hidden");
+
+            bool onLoginScene = string.Equals(SceneManager.GetActiveScene().name, "LoginScene", StringComparison.OrdinalIgnoreCase);
+            bool showLogoutToLogin = !onLoginScene || AuthService.HasActiveOrSavedSession();
+            if (_exitLogoutToLoginButton != null)
+            {
+                _exitLogoutToLoginButton.SetEnabled(true);
+                if (_exitLogoutToLoginLabel != null)
+                    _exitLogoutToLoginLabel.text = "Đăng xuất tài khoản";
+                _exitLogoutToLoginButton.EnableInClassList("sys-hidden", !showLogoutToLogin);
+            }
         }
 
-        private void HandleSettingsClick()
+        private async void HandleLogoutToLoginClick()
         {
-            if (_exitMenuNoticeLabel != null)
+            if (_isBusy) return;
+            _isBusy = true;
+
+            if (_exitLogoutToLoginButton != null)
+                _exitLogoutToLoginButton.SetEnabled(false);
+            if (_exitLogoutToLoginLabel != null)
+                _exitLogoutToLoginLabel.text = "Đang đăng xuất...";
+
+            try
             {
-                _exitMenuNoticeLabel.text = "Cài đặt (Toàn màn hình, FPS, Độ phân giải, Âm thanh) sẽ được bổ sung sau.";
-                _exitMenuNoticeLabel.RemoveFromClassList("sys-hidden");
+                await LibraryPresenceManager.LeaveActiveRoomAsync();
+
+                if (FocusSessionManager.Instance != null && FocusSessionManager.Instance.IsSessionActive)
+                    FocusSessionManager.Instance.CancelLocalSession();
+
+                if (FocusSessionService.GetRegisteredClient() != null)
+                {
+                    var authService = new AuthService();
+                    await authService.SignOutAsync();
+                }
+                else
+                {
+                    AuthService.ClearSavedSessionStatic();
+                }
+
+                PlayerPrefs.DeleteKey("VNUFocus_Email");
+                PlayerPrefs.DeleteKey("VNUFocus_DisplayName");
+                PlayerPrefs.Save();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SystemMenuController] Cảnh báo khi đăng xuất: {ex.Message}");
+            }
+            finally
+            {
+                _isBusy = false;
+                _exitMenuBackdrop?.AddToClassList("sys-hidden");
+                if (!string.Equals(SceneManager.GetActiveScene().name, "LoginScene", StringComparison.OrdinalIgnoreCase))
+                {
+                    SceneManager.LoadScene("LoginScene");
+                }
+                else
+                {
+                    var loginUi = FindFirstObjectByType<LoginUIController>();
+                    if (loginUi != null)
+                    {
+                        loginUi.enabled = false;
+                        loginUi.enabled = true;
+                    }
+                }
             }
         }
 
@@ -292,6 +351,8 @@ namespace CozyFocus.UI
 
             try
             {
+                await LibraryPresenceManager.LeaveActiveRoomAsync();
+
                 if (FocusSessionService.GetRegisteredClient() != null)
                 {
                     var authService = new AuthService();
@@ -309,18 +370,27 @@ namespace CozyFocus.UI
             }
         }
 
-        private void HandleKeepSessionAndQuit()
+        private async void HandleKeepSessionAndQuit()
         {
             if (_isBusy) return;
+            _isBusy = true;
 
-            if (FocusSessionService.GetRegisteredClient() != null)
+            try
             {
-                var authService = new AuthService();
-                string email = AuthService.GetActiveOrSavedEmail();
-                authService.SaveCurrentSession(true, email);
-            }
+                await LibraryPresenceManager.LeaveActiveRoomAsync();
 
-            QuitApplication();
+                if (FocusSessionService.GetRegisteredClient() != null)
+                {
+                    var authService = new AuthService();
+                    string email = AuthService.GetActiveOrSavedEmail();
+                    authService.SaveCurrentSession(true, email);
+                }
+            }
+            finally
+            {
+                _isBusy = false;
+                QuitApplication();
+            }
         }
 
         private void QuitApplication()

@@ -3,32 +3,18 @@
 
     <ui:VisualElement name="RootContainer" class="root-container" picking-mode="Ignore">
 
-        <!-- 0. Góc trên bên trái: Nút Tài khoản & Menu Âm thanh / Đăng xuất -->
+        <!-- 0 & 1. Góc trên bên trái: Thanh Kính Mờ Tĩnh gộp Tên tài khoản + Điểm rèn luyện -->
         <ui:VisualElement name="ProfileHudContainer" class="profile-hud-container" picking-mode="Ignore">
-            <ui:Button name="ProfileHudPill" class="wood-profile-pill">
+            <ui:VisualElement name="UnifiedStatusPill" class="glass-unified-status-pill" picking-mode="Ignore">
                 <ui:VisualElement picking-mode="Ignore" class="hud-online-dot" />
                 <ui:Label name="ProfileUsernameLabel" text="Sinh viên" picking-mode="Ignore" class="hud-username" />
-            </ui:Button>
-
-            <ui:VisualElement name="ProfileDropdownMenu" class="profile-dropdown-menu hidden">
-                <ui:Button name="MenuSoundToggleButton" class="dropdown-menu-item">
-                    <ui:VisualElement name="MenuSoundIcon" picking-mode="Ignore" class="dropdown-item-icon" />
-                    <ui:Label name="MenuSoundLabel" text="Âm thanh: Đang bật" picking-mode="Ignore" class="dropdown-item-label" />
-                </ui:Button>
-                <ui:VisualElement class="dropdown-divider" />
-                <ui:Label name="LogoutWarningLabel" text="Thoát sẽ hủy phiên học hiện tại" class="dropdown-warning-text hidden" />
-                <ui:Button name="LogoutButton" class="dropdown-menu-item dropdown-menu-item--danger">
-                    <ui:VisualElement name="MenuLogoutIcon" picking-mode="Ignore" class="dropdown-item-icon" />
-                    <ui:Label name="LogoutLabel" text="Đăng xuất" picking-mode="Ignore" class="dropdown-item-label dropdown-item-label--danger" />
-                </ui:Button>
+                <ui:VisualElement picking-mode="Ignore" class="hud-glass-divider" />
+                <ui:VisualElement name="TrainingPointsHUD" class="hud-points-segment" picking-mode="Ignore">
+                    <ui:VisualElement name="MedalIcon" picking-mode="Ignore" class="badge-icon-vec" />
+                    <ui:Label name="TrainingPointsLabel" text="0" picking-mode="Ignore" class="hud-points-value" />
+                    <ui:Label text="ĐRL" picking-mode="Ignore" class="hud-points-unit" />
+                </ui:VisualElement>
             </ui:VisualElement>
-        </ui:VisualElement>
-
-        <!-- 1. Góc trên bên phải: Huy hiệu Điểm rèn luyện -->
-        <ui:VisualElement name="TrainingPointsHUD" class="wood-badge top-right">
-            <ui:VisualElement name="MedalIcon" picking-mode="Ignore" class="badge-icon-vec" />
-            <ui:Label name="TrainingPointsLabel" text="0" class="hud-points-value" />
-            <ui:Label text="ĐRL" class="hud-points-unit" />
         </ui:VisualElement>
 
         <!-- 1.5. Gợi ý tương tác ghế ở đáy màn hình -->

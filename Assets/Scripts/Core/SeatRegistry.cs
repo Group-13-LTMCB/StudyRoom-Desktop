@@ -6,6 +6,35 @@ using CozyFocus.Models;
 namespace CozyFocus.Core
 {
     /// <summary>
+    /// Thông tin tóm tắt của một sinh viên đang hiện diện trong phòng Thư viện (hiển thị trên bảng [TAB]).
+    /// </summary>
+    public readonly struct RoomMemberEntry : IEquatable<RoomMemberEntry>
+    {
+        public string UserId { get; }
+        public string StudentName { get; }
+        public int? SeatId { get; }
+        public bool IsLocal { get; }
+        public bool IsSeated => SeatId.HasValue && SeatId.Value > 0;
+
+        public RoomMemberEntry(string userId, string studentName, int? seatId, bool isLocal)
+        {
+            UserId = userId ?? string.Empty;
+            StudentName = string.IsNullOrWhiteSpace(studentName) ? "Sinh viên" : studentName.Trim();
+            SeatId = seatId.HasValue && seatId.Value > 0 ? seatId : null;
+            IsLocal = isLocal;
+        }
+
+        public bool Equals(RoomMemberEntry other) =>
+            string.Equals(UserId, other.UserId, StringComparison.Ordinal)
+            && string.Equals(StudentName, other.StudentName, StringComparison.Ordinal)
+            && SeatId == other.SeatId
+            && IsLocal == other.IsLocal;
+
+        public override bool Equals(object? obj) => obj is RoomMemberEntry other && Equals(other);
+        public override int GetHashCode() => HashCode.Combine(UserId, StudentName, SeatId, IsLocal);
+    }
+
+    /// <summary>
     /// Nguồn sự thật duy nhất (C# thuần, không phụ thuộc UnityEngine) quy đổi danh sách
     /// Presence từ server thành bản đồ ghế ngồi hiện tại trong Thư viện (tối đa 20 CCU).
     ///
@@ -21,11 +50,16 @@ namespace CozyFocus.Core
         public string LocalUserId { get; private set; }
 
         private readonly Dictionary<int, SeatOccupancy> _seats = new();
+        private readonly List<RoomMemberEntry> _members = new();
+        private readonly List<RoomMemberEntry> _scratchMembers = new();
         private readonly Dictionary<int, SeatOccupancy> _scratchSeats = new();
         private readonly HashSet<string> _scratchUsers = new(StringComparer.Ordinal);
         private readonly Dictionary<string, SeatPresencePayload> _scratchByUser = new(StringComparer.Ordinal);
 
         public IReadOnlyDictionary<int, SeatOccupancy> Seats => _seats;
+
+        /// <summary>Danh sách toàn bộ sinh viên đang ở trong phòng (cả đang ngồi học lẫn đang tìm ghế), đã sắp xếp.</summary>
+        public IReadOnlyList<RoomMemberEntry> Members => _members;
 
         /// <summary>Tổng số sinh viên duy nhất đang hiện diện trong phòng thư viện (cả đứng lẫn ngồi).</summary>
         public int TotalOnlineUsers { get; private set; }
@@ -162,10 +196,33 @@ namespace CozyFocus.Core
                 lostSeatConflict = true;
             }
 
+            // Bước 3: Dựng danh sách thành viên phòng (ai thắng ghế nào thì gắn ghế đó, còn lại là đang tìm chỗ ngồi)
+            _scratchMembers.Clear();
+            foreach (KeyValuePair<string, SeatPresencePayload> kv in _scratchByUser)
+            {
+                string uid = kv.Key;
+                SeatPresencePayload p = kv.Value;
+                bool isLocal = !string.IsNullOrEmpty(LocalUserId)
+                               && string.Equals(uid, LocalUserId, StringComparison.Ordinal);
+
+                int? wonSeatId = null;
+                if (p.SeatId.HasValue && p.SeatId.Value > 0
+                    && _scratchSeats.TryGetValue(p.SeatId.Value, out SeatOccupancy seatWinner)
+                    && string.Equals(seatWinner.UserId, uid, StringComparison.Ordinal))
+                {
+                    wonSeatId = p.SeatId.Value;
+                }
+
+                _scratchMembers.Add(new RoomMemberEntry(uid, p.StudentName, wonSeatId, isLocal));
+            }
+
+            _scratchMembers.Sort(CompareRoomMembers);
+
             bool changed = newTotalOnline != TotalOnlineUsers
                            || newOtherUsers != OtherUsersCount
                            || newMySeatId != MySeatId
-                           || !AreSeatMapsEqual(_seats, _scratchSeats);
+                           || !AreSeatMapsEqual(_seats, _scratchSeats)
+                           || !AreMemberListsEqual(_members, _scratchMembers);
 
             if (!changed)
                 return false;
@@ -178,14 +235,19 @@ namespace CozyFocus.Core
             foreach (KeyValuePair<int, SeatOccupancy> kv in _scratchSeats)
                 _seats[kv.Key] = kv.Value;
 
+            _members.Clear();
+            for (int i = 0; i < _scratchMembers.Count; i++)
+                _members.Add(_scratchMembers[i]);
+
             OnSeatsChanged?.Invoke();
             return true;
         }
 
         public void Clear()
         {
-            bool hadData = _seats.Count > 0 || TotalOnlineUsers > 0 || MySeatId.HasValue;
+            bool hadData = _seats.Count > 0 || _members.Count > 0 || TotalOnlineUsers > 0 || MySeatId.HasValue;
             _seats.Clear();
+            _members.Clear();
             TotalOnlineUsers = 0;
             OtherUsersCount = 0;
             MySeatId = null;
@@ -216,6 +278,35 @@ namespace CozyFocus.Core
             foreach (KeyValuePair<int, SeatOccupancy> kv in a)
             {
                 if (!b.TryGetValue(kv.Key, out SeatOccupancy other) || !kv.Value.Equals(other))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static int CompareRoomMembers(RoomMemberEntry a, RoomMemberEntry b)
+        {
+            if (a.IsLocal != b.IsLocal)
+                return a.IsLocal ? -1 : 1;
+
+            if (a.IsSeated != b.IsSeated)
+                return a.IsSeated ? -1 : 1;
+
+            if (a.IsSeated && b.IsSeated && a.SeatId != b.SeatId)
+                return Nullable.Compare(a.SeatId, b.SeatId);
+
+            int nameCmp = string.Compare(a.StudentName, b.StudentName, StringComparison.OrdinalIgnoreCase);
+            return nameCmp != 0 ? nameCmp : string.CompareOrdinal(a.UserId, b.UserId);
+        }
+
+        private static bool AreMemberListsEqual(List<RoomMemberEntry> a, List<RoomMemberEntry> b)
+        {
+            if (a.Count != b.Count)
+                return false;
+
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!a[i].Equals(b[i]))
                     return false;
             }
 

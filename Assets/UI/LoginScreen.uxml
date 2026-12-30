@@ -28,7 +28,9 @@
                 </ui:VisualElement>
 
                 <ui:VisualElement class="hero-cta-row">
-                    <ui:Button name="EnterFocustownButton" text="Vào góc học tập" class="hero-cta-primary" />
+                    <ui:VisualElement picking-mode="Ignore" class="hero-cta-shadow">
+                        <ui:Button name="EnterFocustownButton" text="Vào góc học tập" class="hero-cta-primary" />
+                    </ui:VisualElement>
                     <ui:VisualElement class="login-link-row">
                         <ui:Label name="LoginLinkHintLabel" text="Đã có tài khoản?" class="login-link-hint" />
                         <ui:Button name="AlreadyAccountButton" text="Đăng nhập" class="hero-cta-secondary-btn" />

@@ -60,6 +60,7 @@ namespace CozyFocus.UI
         private const string NameChatPanel       = "chat-panel";
         private const string NameChatBody        = "chat-body";
         private const string NameChatToggleBtn   = "chat-toggle-btn";
+        private const string NameChatRosterBtn   = "chat-roster-btn";
         private const string NameChatIcon        = "chat-icon";
         private const string NameChatChevron     = "chat-chevron";
         private const string NameUnreadBadge     = "chat-unread-badge";
@@ -96,6 +97,7 @@ namespace CozyFocus.UI
         private VisualElement? _chatPanel;
         private VisualElement? _chatBody;
         private Button?        _toggleBtn;
+        private Button?        _rosterBtn;
         private VisualElement? _chatIcon;
         private VisualElement? _chatChevron;
         private Label?         _unreadBadge;
@@ -473,6 +475,7 @@ namespace CozyFocus.UI
             _chatPanel   = root.Q<VisualElement>(NameChatPanel);
             _chatBody    = root.Q<VisualElement>(NameChatBody);
             _toggleBtn   = root.Q<Button>(NameChatToggleBtn);
+            _rosterBtn   = root.Q<Button>(NameChatRosterBtn);
             _chatIcon    = root.Q<VisualElement>(NameChatIcon);
             _chatChevron = root.Q<VisualElement>(NameChatChevron);
             _unreadBadge = root.Q<Label>(NameUnreadBadge);
@@ -519,6 +522,12 @@ namespace CozyFocus.UI
             _toggleBtn.clicked -= OnToggleClicked;
             _toggleBtn.clicked += OnToggleClicked;
 
+            if (_rosterBtn != null)
+            {
+                _rosterBtn.clicked -= OnRosterClicked;
+                _rosterBtn.clicked += OnRosterClicked;
+            }
+
             // Gửi bằng nút
             _sendBtn.clicked -= OnSendClicked;
             _sendBtn.clicked += OnSendClicked;
@@ -535,6 +544,7 @@ namespace CozyFocus.UI
             _clickSoundBinder.Unbind();
             CancelBodyAnimationSchedules();
             if (_toggleBtn != null)   _toggleBtn.clicked                 -= OnToggleClicked;
+            if (_rosterBtn != null)   _rosterBtn.clicked                 -= OnRosterClicked;
             if (_chatIcon != null)    _chatIcon.generateVisualContent    -= OnGenerateChatIcon;
             if (_chatChevron != null) _chatChevron.generateVisualContent -= OnGenerateChatChevron;
             if (_sendBtn != null)     _sendBtn.clicked                   -= OnSendClicked;
@@ -556,6 +566,11 @@ namespace CozyFocus.UI
         private void OnToggleClicked()
         {
             SetPanelCollapsed(_isPanelExpanded);  // flip
+        }
+
+        private static void OnRosterClicked()
+        {
+            LibraryOccupancyHudController.Instance?.TogglePinnedRoster();
         }
 
         private void InitializeClosedBodyState()

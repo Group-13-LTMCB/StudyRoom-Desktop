@@ -14,17 +14,18 @@
     top: 0;
     right: 0;
     bottom: 0;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedRegular.ttf");
 }
 
 /* ══════════════════════════════════════════════════════════════
    PANEL — anchored bottom-left, transparent wrapper holding
-   floating capsule toggle button and chat body card
+   floating frosted glass dock and chat body card
    ══════════════════════════════════════════════════════════════ */
 .chat-panel {
     position: absolute;
-    left: 20px;
-    bottom: 20px;
-    width: 480px;
+    left: 22px;
+    bottom: 24px;
+    width: 440px;
     flex-direction: column;
     align-items: flex-start;
     background-color: rgba(0, 0, 0, 0);
@@ -34,61 +35,62 @@
 }
 
 /* ══════════════════════════════════════════════════════════════
-   HEADER — compact pill button + top-right unread badge dot
+   HEADER — Unified Frosted Blur Glass Dock [ Chat | [TAB] Phòng học ]
    ══════════════════════════════════════════════════════════════ */
 .chat-header {
     position: relative;
     flex-direction: row;
     align-items: center;
     align-self: flex-start;
+    height: 46px;
+    padding: 0 6px;
     margin: 0;
-    padding: 0;
+    border-radius: 23px;
+    backdrop-filter: blur(14px);
+    background-color: rgba(52, 36, 26, 0.38);
+    border-width: 1.5px;
+    border-color: rgba(255, 250, 242, 0.38);
 }
 
-/* ── Toggle button (capsule pill: radius = half of height) ── */
 .chat-toggle-btn {
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    align-self: flex-start;
-    height: 48px;
-    padding: 0 20px;
+    height: 36px;
+    padding: 0 13px;
     margin: 0;
-    background-color: #513B2F;
-    color: #FFFFFF;
-    border-width: 1px;
-    border-color: rgba(255, 245, 235, 0.16);
-    border-radius: 24px;
-    font-size: 20px;
-    -unity-font-style: bold;
+    background-color: rgba(0, 0, 0, 0);
+    color: #FFF9F2;
+    border-width: 0;
+    border-radius: 18px;
+    font-size: 15px;
     -unity-text-align: middle-center;
 }
 
 .chat-toggle-btn:focus {
-    background-color: #513B2F;
-    border-color: rgba(255, 245, 235, 0.32);
+    background-color: rgba(0, 0, 0, 0);
 }
 
 .chat-toggle-btn:hover {
-    background-color: #604739;
-    border-color: rgba(255, 245, 235, 0.28);
+    background-color: rgba(255, 250, 242, 0.14);
 }
 
 .chat-toggle-btn:active {
-    background-color: #422F25;
+    background-color: rgba(255, 250, 242, 0.22);
 }
 
 .chat-icon {
-    width: 22px;
-    height: 22px;
-    margin-right: 10px;
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
     flex-shrink: 0;
 }
 
 .chat-toggle-label {
-    color: #FFFFFF;
-    font-size: 20px;
-    -unity-font-style: bold;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    color: #FFF9F2;
+    font-size: 15px;
     -unity-text-align: middle-center;
     margin: 0;
     padding: 0;
@@ -96,23 +98,76 @@
 }
 
 .chat-chevron {
-    width: 14px;
-    height: 14px;
-    margin-left: 10px;
-    flex-shrink: 0;
+    display: none;
 }
 
-/* ── Unread badge dot (green dot on top-right of capsule button) ── */
+.chat-dock-divider {
+    width: 1px;
+    height: 20px;
+    background-color: rgba(255, 248, 238, 0.24);
+    margin: 0 4px;
+}
+
+.chat-roster-btn {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    padding: 0 12px 0 9px;
+    margin: 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 18px;
+}
+
+.chat-roster-btn:hover {
+    background-color: rgba(255, 250, 242, 0.14);
+}
+
+.chat-roster-btn:active {
+    background-color: rgba(255, 250, 242, 0.22);
+}
+
+.chat-tab-keycap {
+    height: 22px;
+    padding: 0 8px;
+    margin-right: 8px;
+    border-radius: 6px;
+    background-color: rgba(255, 250, 242, 0.14);
+    border-width: 1px;
+    border-color: rgba(255, 250, 242, 0.36);
+    align-items: center;
+    justify-content: center;
+}
+
+.chat-tab-keycap-text {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 11px;
+    color: #FFF9F2;
+    letter-spacing: 0.5px;
+    margin: 0;
+    padding: 0;
+}
+
+.chat-roster-label {
+    font-size: 14.5px;
+    color: rgba(255, 248, 238, 0.90);
+    margin: 0;
+    padding: 0;
+}
+
+/* ── Unread badge dot ── */
 .chat-unread-badge {
     position: absolute;
-    top: 0;
-    right: 0;
-    width: 14px;
-    height: 14px;
-    border-radius: 7px;
-    background-color: #63B971;
-    border-color: #FFFFFF;
-    border-width: 2px;
+    top: -2px;
+    left: 78px;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background-color: #7FD192;
+    border-color: rgba(255, 250, 242, 0.90);
+    border-width: 1.5px;
     color: rgba(0, 0, 0, 0);
     font-size: 1px;
     margin: 0;
@@ -130,14 +185,15 @@
    ══════════════════════════════════════════════════════════════ */
 .chat-body {
     width: 100%;
-    height: 380px;
+    height: 340px;
     flex-direction: column;
     align-items: stretch;
     margin: 0;
     margin-bottom: 10px;
-    background-color: #453E38;
-    border-color: rgba(255, 245, 235, 0.14);
-    border-width: 1px;
+    backdrop-filter: blur(16px);
+    background-color: rgba(46, 32, 23, 0.56);
+    border-color: rgba(255, 250, 242, 0.36);
+    border-width: 1.5px;
     border-radius: 22px;
     overflow: hidden;
     transform-origin: left bottom;
@@ -225,12 +281,12 @@
 /* ── Message text ── */
 .chat-message-label {
     white-space: normal;
-    color: #FAF3E8;
-    font-size: 20px;
+    color: #FFF8F0;
+    font-size: 15px;
     flex-grow: 1;
     flex-shrink: 1;
     margin: 0;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     padding: 0;
     -unity-text-align: upper-left;
 }
@@ -242,10 +298,10 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    padding: 12px 14px;
-    background-color: #3A322C;
+    padding: 10px 12px;
+    background-color: rgba(32, 22, 16, 0.42);
     border-top-width: 1px;
-    border-top-color: rgba(255, 245, 235, 0.08);
+    border-top-color: rgba(255, 248, 238, 0.16);
     border-left-width: 0;
     border-right-width: 0;
     border-bottom-width: 0;
@@ -258,8 +314,8 @@
     flex-grow: 1;
     flex-shrink: 1;
     min-width: 0;
-    height: 46px;
-    font-size: 18px;
+    height: 40px;
+    font-size: 14.5px;
     border-radius: 12px;
     margin: 0;
     padding: 0;
@@ -269,19 +325,19 @@
 #chat-input-field .unity-base-text-field__input {
     flex-direction: row;
     align-items: center;
-    background-color: #2E2620;
+    background-color: rgba(24, 16, 11, 0.48);
     color: #FFF8F0;
-    border-color: rgba(168, 143, 120, 0.25);
+    border-color: rgba(255, 248, 238, 0.24);
     border-width: 1px;
     border-radius: 12px;
-    padding: 0 14px;
+    padding: 0 13px;
     margin: 0;
-    height: 46px;
-    min-height: 46px;
-    font-size: 18px;
+    height: 40px;
+    min-height: 40px;
+    font-size: 14.5px;
     -unity-text-align: middle-left;
     --unity-cursor-color: #FFF8F0;
-    --unity-selection-color: rgba(99, 185, 113, 0.35);
+    --unity-selection-color: rgba(127, 209, 146, 0.35);
 }
 
 #chat-input-field .unity-text-field__input > .unity-text-element,
@@ -311,30 +367,34 @@
 
 /* ── Send button ── */
 .chat-send-btn {
-    height: 46px;
-    min-width: 88px;
-    padding: 0 18px;
-    background-color: #63B971;
-    color: #000000;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    height: 40px;
+    min-width: 74px;
+    padding: 0 16px;
+    background-color: #6D987C;
+    color: #FFFDF8;
     border-width: 0;
+    border-bottom-width: 3px;
+    border-bottom-color: #4E755C;
     border-radius: 12px;
-    font-size: 19px;
-    -unity-font-style: bold;
+    font-size: 15px;
     -unity-text-align: middle-center;
     flex-shrink: 0;
     margin: 0;
-    margin-left: 12px;
+    margin-left: 10px;
 }
 
 .chat-send-btn:focus {
-    background-color: #63B971;
+    background-color: #6D987C;
     border-width: 0;
+    border-bottom-width: 3px;
 }
 
 .chat-send-btn:hover {
-    background-color: #72C780;
+    background-color: #618C70;
 }
 
 .chat-send-btn:active {
-    background-color: #54A662;
+    background-color: #517A60;
 }

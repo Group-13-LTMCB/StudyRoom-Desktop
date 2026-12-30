@@ -36,13 +36,13 @@
                         </ui:VisualElement>
                     </ui:Button>
 
-                    <ui:Button name="ExitSettingsButton" class="sys-menu-btn sys-settings-btn">
+                    <ui:Button name="ExitLogoutToLoginButton" class="sys-menu-btn sys-settings-btn">
                         <ui:VisualElement picking-mode="Ignore" class="sys-btn-left">
-                            <ui:Label text="⚙" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--dark" />
-                            <ui:Label text="Cài đặt" picking-mode="Ignore" class="sys-settings-btn-text" />
+                            <ui:Label text="⇄" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--dark" />
+                            <ui:Label name="ExitLogoutToLoginLabel" text="Đăng xuất tài khoản" picking-mode="Ignore" class="sys-settings-btn-text" />
                         </ui:VisualElement>
                         <ui:VisualElement picking-mode="Ignore" class="sys-soon-badge">
-                            <ui:Label text="Sắp ra mắt" picking-mode="Ignore" class="sys-soon-badge-text" />
+                            <ui:Label text="Màn hình chính" picking-mode="Ignore" class="sys-soon-badge-text" />
                         </ui:VisualElement>
                     </ui:Button>
 

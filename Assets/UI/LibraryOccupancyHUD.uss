@@ -4,97 +4,279 @@
     top: 0;
     right: 0;
     bottom: 0;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedRegular.ttf");
 }
 
 .hidden {
     display: none;
 }
 
-/* Cozy Cream pill matching TrainingPointsHUD & Weather pill */
-.occupancy-pill {
+/* ══════════════════════════════════════════════════════════════
+   [TAB] FROSTED BLUR GLASS ROOM ROSTER
+   ══════════════════════════════════════════════════════════════ */
+.roster-backdrop {
     position: absolute;
-    top: 20px;
-    right: 132px;
-    height: 38px;
-    padding-left: 14px;
-    padding-right: 15px;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(24, 16, 11, 0.14);
+    padding: 24px;
+}
+
+.roster-glass-card {
+    width: 540px;
+    max-width: 92%;
+    max-height: 76%;
+    padding: 24px 26px 18px 26px;
+    border-radius: 24px;
+    backdrop-filter: blur(18px);
+    background-color: rgba(52, 36, 26, 0.52);
+    border-width: 1.5px;
+    border-color: rgba(255, 250, 242, 0.38);
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.roster-header-row {
     flex-direction: row;
     align-items: center;
-    background-color: rgba(252, 245, 232, 0.94);
-    border-width: 1.5px;
-    border-color: rgba(214, 195, 166, 0.92);
-    border-radius: 999px;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.roster-title {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 22px;
+    color: #FFF9F2;
+    margin: 0;
+    padding: 0;
+}
+
+.roster-count-pill {
+    flex-direction: row;
+    align-items: center;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 17px;
+    background-color: rgba(110, 158, 124, 0.32);
+    border-width: 1px;
+    border-color: rgba(190, 232, 200, 0.42);
 }
 
 .occupancy-pill--full {
-    background-color: rgba(255, 239, 224, 0.96);
-    border-color: rgba(224, 134, 62, 0.92);
+    background-color: rgba(224, 134, 62, 0.36);
+    border-color: rgba(255, 208, 166, 0.52);
 }
 
 .live-dot {
     width: 9px;
     height: 9px;
-    border-radius: 999px;
+    border-radius: 5px;
     margin-right: 8px;
-    background-color: rgb(90, 179, 102);
+    background-color: #7FD192;
 }
 
 .occupancy-pill--full .live-dot {
-    background-color: rgb(230, 126, 34);
+    background-color: #F4A261;
 }
 
-.occupancy-label {
-    font-size: 13px;
-    -unity-font-style: bold;
-    color: rgb(74, 51, 35);
+.roster-count-label {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 13.5px;
+    color: #F4FFF6;
     margin: 0;
     padding: 0;
 }
 
-.occupancy-pill--full .occupancy-label {
-    color: rgb(156, 73, 18);
+.roster-divider {
+    height: 1px;
+    background-color: rgba(255, 248, 238, 0.16);
+    margin-bottom: 14px;
 }
 
-/* Seat hover tooltip */
+.roster-scroll {
+    flex-grow: 0;
+    flex-shrink: 1;
+    max-height: 340px;
+}
+
+.roster-scroll #unity-content-viewport {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.roster-scroll .unity-scroller--vertical {
+    width: 6px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.roster-scroll .unity-scroller__low-button,
+.roster-scroll .unity-scroller__high-button {
+    display: none;
+}
+
+.roster-scroll #unity-dragger {
+    background-color: rgba(255, 248, 238, 0.32);
+    border-radius: 3px;
+    border-width: 0;
+    width: 6px;
+}
+
+/* Individual Player Row */
+.roster-member-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 50px;
+    padding: 0 16px;
+    margin-bottom: 9px;
+    border-radius: 15px;
+    background-color: rgba(255, 250, 244, 0.10);
+    border-width: 1px;
+    border-color: rgba(255, 250, 244, 0.16);
+}
+
+.roster-member-row--local {
+    background-color: rgba(255, 250, 244, 0.18);
+    border-color: rgba(255, 250, 244, 0.34);
+}
+
+.roster-member-left {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 1;
+}
+
+.roster-status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    margin-right: 11px;
+    flex-shrink: 0;
+}
+
+.roster-status-dot--studying {
+    background-color: #7FD192;
+}
+
+.roster-status-dot--idle {
+    background-color: rgba(255, 248, 238, 0.45);
+}
+
+.roster-member-name {
+    font-size: 15.5px;
+    color: #F8EFE6;
+    margin: 0;
+    padding: 0;
+}
+
+.roster-member-name--local {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    color: #FFFFFF;
+}
+
+.roster-member-right {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: 12px;
+}
+
+.roster-seat-chip {
+    height: 26px;
+    padding: 0 11px;
+    margin-right: 10px;
+    border-radius: 13px;
+    background-color: rgba(126, 204, 152, 0.34);
+    border-width: 1px;
+    border-color: rgba(188, 242, 204, 0.48);
+    align-items: center;
+    justify-content: center;
+}
+
+.roster-seat-chip-label {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 12.5px;
+    color: #EFFFF2;
+    margin: 0;
+    padding: 0;
+}
+
+.roster-state-studying {
+    font-size: 14px;
+    color: #FFF6EC;
+    margin: 0;
+    padding: 0;
+}
+
+.roster-state-idle {
+    font-size: 14px;
+    -unity-font-style: italic;
+    color: rgba(255, 246, 236, 0.68);
+    margin: 0;
+    padding: 0;
+}
+
+.roster-empty-label {
+    font-size: 14.5px;
+    color: rgba(255, 246, 236, 0.72);
+    -unity-text-align: middle-center;
+    padding: 18px 0;
+}
+
+.roster-footer-hint {
+    font-size: 12.5px;
+    color: rgba(255, 246, 236, 0.66);
+    -unity-text-align: middle-center;
+    margin-top: 8px;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SEAT HOVER TOOLTIP & BOTTOM TOAST (BLUR GLASS)
+   ══════════════════════════════════════════════════════════════ */
 .seat-tooltip {
     position: absolute;
-    padding-left: 12px;
-    padding-right: 12px;
-    padding-top: 6px;
-    padding-bottom: 6px;
-    background-color: rgba(62, 42, 28, 0.92);
+    padding: 7px 14px;
+    backdrop-filter: blur(12px);
+    background-color: rgba(46, 32, 23, 0.56);
     border-width: 1px;
-    border-color: rgba(242, 222, 192, 0.55);
-    border-radius: 10px;
+    border-color: rgba(255, 248, 238, 0.38);
+    border-radius: 12px;
 }
 
 .seat-tooltip-label {
-    font-size: 12px;
-    -unity-font-style: bold;
-    color: rgb(252, 245, 232);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 12.5px;
+    color: #FFF9F2;
     margin: 0;
     padding: 0;
 }
 
-/* Bottom toast */
 .presence-toast {
     position: absolute;
-    bottom: 28px;
+    bottom: 84px;
     align-self: center;
-    padding-left: 18px;
-    padding-right: 18px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    background-color: rgba(62, 42, 28, 0.94);
+    padding: 10px 20px;
+    backdrop-filter: blur(14px);
+    background-color: rgba(46, 32, 23, 0.62);
     border-width: 1.5px;
-    border-color: rgba(235, 206, 165, 0.78);
+    border-color: rgba(255, 248, 238, 0.40);
     border-radius: 999px;
 }
 
 .presence-toast-label {
-    font-size: 13px;
-    -unity-font-style: bold;
-    color: rgb(253, 246, 234);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 13.5px;
+    color: #FFF9F2;
     margin: 0;
     padding: 0;
 }
