@@ -924,8 +924,6 @@ namespace CozyFocus.Editor
 
         private static ClickToMoveController CreatePlayer(Transform parent, Vector3 startPos, Transform deskTarget, Vector3 seatPos, Vector3 standPos)
         {
-            const string fallbackChibiPath = "Assets/Art/Characters/VideoChibi/CozyVideoChibi.prefab";
-
             GameObject player = new GameObject("Player");
             player.tag = "Player";
             player.transform.SetParent(parent, false);
@@ -982,26 +980,12 @@ namespace CozyFocus.Editor
             }
             else
             {
-                GameObject chibi = AssetDatabase.LoadAssetAtPath<GameObject>(fallbackChibiPath);
-                if (chibi != null)
-                {
-                    visual = (GameObject)PrefabUtility.InstantiatePrefab(chibi, player.transform);
-                    visual.name = "StandingVisual";
-                    visual.transform.localPosition = Vector3.zero;
-                    visual.transform.localRotation = Quaternion.identity;
-                    visual.transform.localScale = Vector3.one * 1.45f;
-                    foreach (Transform t in visual.GetComponentsInChildren<Transform>(true))
-                        if (t.name == "PixelSunglasses") t.gameObject.SetActive(false);
-                }
-                else
-                {
-                    visual = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                    visual.name = "StandingVisual";
-                    visual.transform.SetParent(player.transform, false);
-                    visual.transform.localPosition = new Vector3(0f, 0.6f, 0f);
-                    visual.transform.localScale = new Vector3(0.45f, 0.6f, 0.45f);
-                    Object.DestroyImmediate(visual.GetComponent<Collider>());
-                }
+                visual = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                visual.name = "StandingVisual";
+                visual.transform.SetParent(player.transform, false);
+                visual.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+                visual.transform.localScale = new Vector3(0.45f, 0.6f, 0.45f);
+                Object.DestroyImmediate(visual.GetComponent<Collider>());
             }
 
             ClickToMoveController ctm = player.AddComponent<ClickToMoveController>();
