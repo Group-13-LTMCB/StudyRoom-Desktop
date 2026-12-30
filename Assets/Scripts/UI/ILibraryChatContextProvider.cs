@@ -308,10 +308,6 @@ namespace CozyFocus.UI
                         string prefName = PlayerPrefs.GetString("VNUFocus_DisplayName", string.Empty);
                         if (!string.IsNullOrWhiteSpace(prefName))
                             return prefName.Trim();
-
-                        string prefUsername = PlayerPrefs.GetString("VNUFocus_Username", string.Empty);
-                        if (!string.IsNullOrWhiteSpace(prefUsername))
-                            return prefUsername.Trim();
                     }
                 }
                 catch { /* fallback bên dưới */ }
