@@ -94,8 +94,29 @@
     border-color: rgba(255, 250, 242, 0.38);
     border-width: 1.5px;
     border-radius: 22px;
-    padding: 0 18px 0 16px;
+    padding: 0 18px 0 8px;
     margin: 0;
+}
+
+.hud-username-btn {
+    flex-direction: row;
+    align-items: center;
+    height: 32px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 16px;
+    padding: 0 10px 0 8px;
+    margin: 0;
+    transition-property: background-color;
+    transition-duration: 0.12s;
+}
+
+.hud-username-btn:hover {
+    background-color: rgba(255, 248, 236, 0.18);
+}
+
+.hud-username-btn:active {
+    background-color: rgba(255, 248, 236, 0.28);
 }
 
 .hud-online-dot {
@@ -103,7 +124,7 @@
     height: 10px;
     border-radius: 5px;
     background-color: #7FD192;
-    margin-right: 10px;
+    margin-right: 9px;
 }
 
 .hud-username {
@@ -115,11 +136,24 @@
     padding: 0;
 }
 
+.hud-username-edit-icon {
+    width: 13px;
+    height: 13px;
+    margin-left: 7px;
+    opacity: 0.72;
+    transition-property: opacity;
+    transition-duration: 0.12s;
+}
+
+.hud-username-btn:hover > .hud-username-edit-icon {
+    opacity: 1;
+}
+
 .hud-glass-divider {
     width: 1px;
     height: 18px;
     background-color: rgba(255, 248, 238, 0.24);
-    margin: 0 14px;
+    margin: 0 14px 0 6px;
 }
 
 .hud-points-segment {
@@ -725,4 +759,149 @@
 .error-close-icon {
     width: 10px;
     height: 10px;
+}
+
+/* --- 4.5. Popup Đổi tên hiển thị (Frosted Blur Glass Ring) --- */
+.rename-glass-outer-ring {
+    width: 424px;
+    max-width: 94%;
+    padding: 7px;
+    border-radius: 32px;
+    backdrop-filter: blur(14px);
+    background-color: rgba(255, 250, 242, 0.28);
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.62);
+}
+
+.rename-modal-card {
+    width: 100%;
+    padding: 26px 26px 22px 26px;
+    align-items: stretch;
+}
+
+.rename-modal-close-btn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background-color: rgba(236, 226, 210, 0.78);
+    border-width: 0;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.rename-modal-close-btn:hover {
+    background-color: #EBDCC8;
+}
+
+.rename-close-icon {
+    width: 11px;
+    height: 11px;
+}
+
+.rename-modal-subtitle {
+    margin: 6px 0 16px 0;
+}
+
+.rename-input-group {
+    width: 100%;
+    margin-bottom: 14px;
+}
+
+.rename-input-label {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 13.5px;
+    color: #3E2723;
+    margin-bottom: 6px;
+}
+
+.rename-input-wrapper {
+    position: relative;
+    justify-content: center;
+}
+
+.rename-input-placeholder {
+    position: absolute;
+    left: 15px;
+    font-size: 14.5px;
+    color: #A49486;
+    -unity-text-align: middle-left;
+}
+
+.rename-text-field {
+    margin: 0;
+}
+
+.rename-text-field > .unity-text-field__input {
+    height: 46px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    background-color: rgba(255, 253, 249, 0.96);
+    border-width: 1.5px;
+    border-color: rgba(196, 178, 156, 0.68);
+    border-radius: 14px;
+    padding-left: 15px;
+    padding-right: 15px;
+    font-size: 15px;
+    -unity-text-align: middle-left;
+    --unity-cursor-color: rgb(72, 49, 34);
+    --unity-selection-color: rgba(109, 152, 124, 0.28);
+    color: rgb(62, 42, 28);
+    transition-property: border-color, background-color;
+    transition-duration: 0.12s;
+}
+
+.rename-text-field > .unity-text-field__input > .unity-text-element {
+    flex-grow: 1;
+    -unity-text-align: middle-left;
+}
+
+.rename-text-field:focus > .unity-text-field__input {
+    border-width: 2px;
+    border-color: rgb(95, 141, 100);
+    background-color: #FFFFFF;
+}
+
+.rename-status-label {
+    font-size: 12.5px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    padding: 8px 12px;
+    border-radius: 11px;
+    border-width: 1.5px;
+    border-color: #EF9A9A;
+    background-color: #FFEBEE;
+    color: #B71C1C;
+    margin-bottom: 14px;
+}
+
+.rename-cancel-button {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    height: 50px;
+    background-color: rgba(235, 224, 210, 0.85);
+    border-width: 0;
+    border-bottom-width: 5px;
+    border-bottom-color: rgba(196, 178, 158, 0.92);
+    border-radius: 16px;
+    font-size: 15.5px;
+    -unity-text-align: middle-center;
+    color: #4E342E;
+    transition-property: background-color, translate;
+    transition-duration: 0.12s;
+}
+
+.rename-cancel-button:hover {
+    background-color: rgba(226, 212, 194, 0.95);
+    translate: 0 -1px;
+}
+
+.rename-cancel-button:active {
+    border-bottom-width: 2px;
+    translate: 0 2px;
 }

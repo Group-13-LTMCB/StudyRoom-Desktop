@@ -201,6 +201,43 @@ namespace CozyFocus.Tests.EditMode
             Assert.AreEqual(expected, AuthService.IsCompactJwt(token));
         }
 
+        // ── StudentDisplayNameService validation & fallback ────────────────────
+
+        [Test]
+        public void StudentDisplayNameService_ValidatesLengthWhitespaceAndRejectsDefaultPlaceholders()
+        {
+            Assert.IsTrue(StudentDisplayNameService.TryValidateDisplayName("  Minh   Khoa  ", out string normalized, out string err));
+            Assert.AreEqual("Minh Khoa", normalized);
+            Assert.AreEqual(string.Empty, err);
+
+            Assert.IsTrue(StudentDisplayNameService.TryValidateDisplayName("@Noer", out string strippedAt, out _));
+            Assert.AreEqual("Noer", strippedAt);
+
+            Assert.IsFalse(StudentDisplayNameService.TryValidateDisplayName("An", out _, out _), "Under 3 chars must fail.");
+            Assert.IsFalse(StudentDisplayNameService.TryValidateDisplayName("1234567890123456789", out _, out _), "Over 18 chars must fail.");
+            Assert.IsFalse(StudentDisplayNameService.TryValidateDisplayName("Sinh viên VNU", out _, out _), "Default DB placeholder must fail.");
+            Assert.IsFalse(StudentDisplayNameService.TryValidateDisplayName("<script>", out _, out _), "Angle brackets must fail.");
+        }
+
+        [Test]
+        public void StudentDisplayNameService_IgnoresDefaultPlaceholderInPrefs_AndFallsBackToEmailPrefix()
+        {
+            StudentDisplayNameService.ClearCache();
+            PlayerPrefs.SetInt("VNUFocus_RememberMe", 1);
+            PlayerPrefs.SetString("VNUFocus_RefreshToken", "rt_dummy");
+            PlayerPrefs.SetString(AuthService.PrefKeySavedEmail, "25520722@gm.uit.edu.vn");
+            PlayerPrefs.SetString(AuthService.PrefKeyDisplayName, "Sinh viên VNU");
+
+            Assert.AreEqual("25520722", StudentDisplayNameService.ResolveCurrentDisplayName("Khách"));
+
+            string notified = null;
+            StudentDisplayNameService.OnDisplayNameChanged += name => notified = name;
+            StudentDisplayNameService.SetLocalCachedDisplayName("Minh Khoa");
+
+            Assert.AreEqual("Minh Khoa", notified);
+            Assert.AreEqual("Minh Khoa", StudentDisplayNameService.ResolveCurrentDisplayName("Khách"));
+        }
+
         // ── Helpers ────────────────────────────────────────────────────────────
 
         private static PostgrestException CreatePostgrestException(int statusCode, string message)

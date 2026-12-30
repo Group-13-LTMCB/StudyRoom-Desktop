@@ -20,7 +20,8 @@ public enum CozyIconType
     Logout,
     Leaf,
     ReturnArrow,
-    Power
+    Power,
+    EditPencil
 }
 
 /// <summary>
@@ -138,6 +139,9 @@ public static class CozyIconBinder
                 break;
             case CozyIconType.Power:
                 DrawPower(p, P, size, state.Primary);
+                break;
+            case CozyIconType.EditPencil:
+                DrawEditPencil(p, P, size, state.Primary);
                 break;
         }
     }
@@ -433,6 +437,28 @@ public static class CozyIconBinder
         p.BeginPath();
         p.MoveTo(P(0.50f, 0.16f));
         p.LineTo(P(0.50f, 0.50f));
+        p.Stroke();
+    }
+
+    private static void DrawEditPencil(Painter2D p, Func<float, float, Vector2> P, float size, Color color)
+    {
+        p.strokeColor = color;
+        p.lineWidth = Mathf.Max(1.4f, size * 0.105f);
+
+        // Thân bút nghiêng 45 độ + đầu ngòi bút góc dưới trái
+        p.BeginPath();
+        p.MoveTo(P(0.18f, 0.82f));
+        p.LineTo(P(0.24f, 0.60f));
+        p.LineTo(P(0.68f, 0.16f));
+        p.LineTo(P(0.84f, 0.32f));
+        p.LineTo(P(0.40f, 0.76f));
+        p.ClosePath();
+        p.Stroke();
+
+        // Vạch cổ bút gần đầu tẩy
+        p.BeginPath();
+        p.MoveTo(P(0.58f, 0.26f));
+        p.LineTo(P(0.74f, 0.42f));
         p.Stroke();
     }
 }

@@ -120,10 +120,6 @@ namespace CozyFocus.UI
 
         // ── Cached Runtime State ─────────────────────────────────────────────
         private string? _cachedOfflineUserId;
-        private string? _cachedProfileUserId;
-        private string? _cachedProfileStudentName;
-        private bool    _profileFetchAttempted;
-        private bool    _isFetchingProfile;
 
         private LibraryChatController? _chatController;
         private FocusSessionManager?   _subscribedSessionManager;
@@ -139,14 +135,14 @@ namespace CozyFocus.UI
             _lastSyncedShouldActivate = _chatController != null && _chatController.enabled;
 
             EnsureSessionManagerSubscription();
-            TryEnsureProfileFetchForCurrentUser();
+            StudentDisplayNameService.EnsureServerSyncStarted();
             SyncChatControllerActivation();
         }
 
         private void Update()
         {
             EnsureSessionManagerSubscription();
-            TryEnsureProfileFetchForCurrentUser();
+            StudentDisplayNameService.EnsureServerSyncStarted();
 
             if (Time.unscaledTime >= _nextActivationPollTime)
             {
@@ -270,139 +266,21 @@ namespace CozyFocus.UI
         }
 
         /// <summary>
-        /// Lấy tên sinh viên từ bảng <c>profiles</c> (<see cref="ProfileModel.StudentName"/>)
-        /// của người dùng đang đăng nhập trên <see cref="SupabaseManager"/>;
-        /// fallback tuần tự sang user_metadata, email prefix, PlayerPrefs (khi đang login), hoặc <c>"Khách"</c>.
+        /// Lấy Tên hiển thị đồng bộ qua <see cref="StudentDisplayNameService"/>
+        /// (ưu tiên tên riêng trong <c>profiles.student_name</c>, tự động bỏ qua mặc định <c>"Sinh viên VNU"</c>
+        /// để fallback sang tiền tố email hoặc <c>"Khách"</c>).
         /// </summary>
         public string CurrentStudentName
         {
             get
             {
-                try
-                {
-                    var user = TryEnsureProfileFetchForCurrentUser();
-
-                    if (user != null)
-                    {
-                        if (!string.IsNullOrWhiteSpace(_cachedProfileStudentName))
-                            return _cachedProfileStudentName!;
-
-                        if (user.UserMetadata != null)
-                        {
-                            if (TryReadMetadataString(user.UserMetadata, "student_name", out string metaStudent))
-                                return metaStudent;
-                            if (TryReadMetadataString(user.UserMetadata, "display_name", out string metaDisplay))
-                                return metaDisplay;
-                            if (TryReadMetadataString(user.UserMetadata, "full_name", out string metaFull))
-                                return metaFull;
-                        }
-
-                        if (!string.IsNullOrWhiteSpace(user.Email))
-                        {
-                            int atIdx = user.Email!.IndexOf('@');
-                            string prefix = atIdx > 0 ? user.Email.Substring(0, atIdx) : user.Email;
-                            if (!string.IsNullOrWhiteSpace(prefix))
-                                return prefix;
-                        }
-
-                        string prefName = PlayerPrefs.GetString("VNUFocus_DisplayName", string.Empty);
-                        if (!string.IsNullOrWhiteSpace(prefName))
-                            return prefName.Trim();
-
-                        string prefUsername = PlayerPrefs.GetString("VNUFocus_Username", string.Empty);
-                        if (!string.IsNullOrWhiteSpace(prefUsername))
-                            return prefUsername.Trim();
-                    }
-                }
-                catch { /* fallback bên dưới */ }
-
-                return string.IsNullOrWhiteSpace(_fallbackStudentName) ? "Khách" : _fallbackStudentName;
+                StudentDisplayNameService.EnsureServerSyncStarted();
+                string fallback = string.IsNullOrWhiteSpace(_fallbackStudentName) ? "Khách" : _fallbackStudentName;
+                return StudentDisplayNameService.ResolveCurrentDisplayName(fallback);
             }
         }
 
         // ── Helpers ──────────────────────────────────────────────────────────
-
-        private Supabase.Gotrue.User? TryEnsureProfileFetchForCurrentUser()
-        {
-            var manager = SupabaseManager.Instance;
-            var client  = manager?.Client;
-            var user    = client?.Auth?.CurrentUser ?? client?.Auth?.CurrentSession?.User;
-
-            if (user == null || string.IsNullOrWhiteSpace(user.Id))
-            {
-                _cachedProfileUserId      = null;
-                _cachedProfileStudentName = null;
-                _profileFetchAttempted    = false;
-                return null;
-            }
-
-            if (!string.Equals(_cachedProfileUserId, user.Id, StringComparison.Ordinal))
-            {
-                _cachedProfileUserId      = user.Id;
-                _cachedProfileStudentName = null;
-                _profileFetchAttempted    = false;
-            }
-
-            if (!_profileFetchAttempted && !_isFetchingProfile
-                && manager != null && manager.IsInitialized && client != null)
-            {
-                _ = FetchProfileStudentNameAsync(client, user.Id);
-            }
-
-            return user;
-        }
-
-        private async Task FetchProfileStudentNameAsync(Supabase.Client client, string userId)
-        {
-            _isFetchingProfile    = true;
-            _cachedProfileUserId  = userId;
-
-            try
-            {
-                var response = await client
-                    .From<ProfileModel>()
-                    .Where(p => p.Id == userId)
-                    .Get();
-
-                ProfileModel? profile = response?.Models != null && response.Models.Count > 0
-                    ? response.Models[0]
-                    : null;
-
-                if (profile != null && !string.IsNullOrWhiteSpace(profile.StudentName)
-                    && string.Equals(_cachedProfileUserId, userId, StringComparison.Ordinal))
-                {
-                    _cachedProfileStudentName = profile.StudentName.Trim();
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[RuntimeLibraryChatContextProvider] Không thể đọc bảng profiles: {ex.Message}");
-            }
-            finally
-            {
-                _profileFetchAttempted = true;
-                _isFetchingProfile     = false;
-            }
-        }
-
-        private static bool TryReadMetadataString(
-            System.Collections.Generic.IDictionary<string, object> metadata,
-            string key,
-            out string value)
-        {
-            if (metadata.TryGetValue(key, out object? raw) && raw != null)
-            {
-                string? str = raw.ToString()?.Trim();
-                if (!string.IsNullOrWhiteSpace(str))
-                {
-                    value = str!;
-                    return true;
-                }
-            }
-
-            value = string.Empty;
-            return false;
-        }
 
         private void EnsureSessionManagerSubscription()
         {

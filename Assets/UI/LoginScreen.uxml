@@ -61,6 +61,14 @@
 
                     <!-- FORM ĐĂNG NHẬP / ĐĂNG KÝ -->
                     <ui:VisualElement name="AuthFormSection">
+                        <ui:VisualElement name="DisplayNameGroup" class="form-group hidden">
+                            <ui:Label text="Tên hiển thị" class="input-label" />
+                            <ui:VisualElement class="input-wrapper">
+                                <ui:TextField name="DisplayNameInput" max-length="18" class="cozy-text-field" />
+                                <ui:Label name="DisplayNamePlaceholder" text="VD: Minh Khoa, Noer (3–18 ký tự)" picking-mode="Ignore" class="input-placeholder" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
                         <ui:VisualElement class="form-group">
                             <ui:Label text="Email sinh viên" class="input-label" />
                             <ui:VisualElement class="input-wrapper">

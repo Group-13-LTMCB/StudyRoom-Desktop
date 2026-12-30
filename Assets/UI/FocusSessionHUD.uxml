@@ -3,11 +3,14 @@
 
     <ui:VisualElement name="RootContainer" class="root-container" picking-mode="Ignore">
 
-        <!-- 0 & 1. Góc trên bên trái: Thanh Kính Mờ Tĩnh gộp Tên tài khoản + Điểm rèn luyện -->
+        <!-- 0 & 1. Góc trên bên trái: Thanh Kính Mờ gộp Tên tài khoản (bấm để đổi tên) + Điểm rèn luyện -->
         <ui:VisualElement name="ProfileHudContainer" class="profile-hud-container" picking-mode="Ignore">
             <ui:VisualElement name="UnifiedStatusPill" class="glass-unified-status-pill" picking-mode="Ignore">
-                <ui:VisualElement picking-mode="Ignore" class="hud-online-dot" />
-                <ui:Label name="ProfileUsernameLabel" text="Sinh viên" picking-mode="Ignore" class="hud-username" />
+                <ui:Button name="UsernameEditButton" text="" tooltip="Đổi tên hiển thị" class="hud-username-btn">
+                    <ui:VisualElement picking-mode="Ignore" class="hud-online-dot" />
+                    <ui:Label name="ProfileUsernameLabel" text="Sinh viên" picking-mode="Ignore" class="hud-username" />
+                    <ui:VisualElement name="UsernameEditIcon" picking-mode="Ignore" class="hud-username-edit-icon" />
+                </ui:Button>
                 <ui:VisualElement picking-mode="Ignore" class="hud-glass-divider" />
                 <ui:VisualElement name="TrainingPointsHUD" class="hud-points-segment" picking-mode="Ignore">
                     <ui:VisualElement name="MedalIcon" picking-mode="Ignore" class="badge-icon-vec" />
@@ -116,6 +119,34 @@
                 <ui:Label name="EarnedPointsLabel" text="+25 Điểm rèn luyện" class="completion-reward-text" />
                 <ui:Label name="TotalPointsAfterLabel" text="Tổng tích lũy: 25 ĐRL" class="completion-total-text" />
                 <ui:Button name="ContinueButton" text="Tiếp tục" class="cta-blue-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 4.5. Popup Đổi tên hiển thị (Frosted Blur Glass) -->
+        <ui:VisualElement name="RenameProfileModal" class="modal-overlay hidden">
+            <ui:VisualElement class="rename-glass-outer-ring">
+                <ui:VisualElement class="cream-modal-card rename-modal-card">
+                    <ui:Button name="CloseRenameModalButton" text="" tooltip="Đóng" class="rename-modal-close-btn">
+                        <ui:VisualElement name="CloseRenameModalIcon" picking-mode="Ignore" class="rename-close-icon" />
+                    </ui:Button>
+                    <ui:Label text="Đổi tên hiển thị" class="modal-title" />
+                    <ui:Label text="Tên mới sẽ đồng bộ ở góc màn hình, bảng [TAB] và phòng chat Thư viện." class="modal-subtitle-text rename-modal-subtitle" />
+
+                    <ui:VisualElement class="rename-input-group">
+                        <ui:Label text="Tên hiển thị (3–18 ký tự)" class="rename-input-label" />
+                        <ui:VisualElement class="rename-input-wrapper">
+                            <ui:TextField name="RenameDisplayNameInput" max-length="18" class="rename-text-field" />
+                            <ui:Label name="RenameInputPlaceholder" text="VD: Minh Khoa, Noer..." picking-mode="Ignore" class="rename-input-placeholder" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:Label name="RenameStatusLabel" text="" class="rename-status-label hidden" />
+
+                    <ui:VisualElement class="confirm-actions-row">
+                        <ui:Button name="CancelRenameButton" text="Hủy" class="rename-cancel-button confirm-btn-half" />
+                        <ui:Button name="ConfirmRenameButton" text="Lưu tên" class="cta-blue-button confirm-btn-half confirm-btn-right" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

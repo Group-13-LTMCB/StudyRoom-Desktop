@@ -81,7 +81,11 @@ namespace CozyFocus.Core
         }
 
         // 2. Đăng ký (Kiểm tra email trước trên Supabase để tránh gửi OTP cho email đã đăng ký)
-        public async Task<bool> SignUpAsync(string email, string password, bool checkDuplicateBeforeSignUp = true)
+        public async Task<bool> SignUpAsync(
+            string email,
+            string password,
+            bool checkDuplicateBeforeSignUp = true,
+            string displayName = null)
         {
             if (checkDuplicateBeforeSignUp)
             {
@@ -92,7 +96,22 @@ namespace CozyFocus.Core
                 }
             }
 
-            var session = await _client.Auth.SignUp(email, password);
+            SignUpOptions signUpOptions = null;
+            string normalizedDisplayName = StudentDisplayNameService.NormalizeWhitespace(displayName);
+            if (!StudentDisplayNameService.IsDefaultPlaceholderName(normalizedDisplayName))
+            {
+                signUpOptions = new SignUpOptions
+                {
+                    Data = new Dictionary<string, object>
+                    {
+                        { "student_name", normalizedDisplayName }
+                    }
+                };
+            }
+
+            var session = signUpOptions != null
+                ? await _client.Auth.SignUp(email, password, signUpOptions)
+                : await _client.Auth.SignUp(email, password);
 
             // Lớp bảo vệ thứ 2: Khi Supabase bật Email Enumeration Protection,
             // SignUp với email đã tồn tại sẽ trả về User có Identities rỗng.
@@ -301,6 +320,7 @@ namespace CozyFocus.Core
 
         public static void ClearSavedSessionStatic()
         {
+            StudentDisplayNameService.ClearCache();
             PlayerPrefs.DeleteKey(PrefRememberMe);
             PlayerPrefs.DeleteKey(PrefAccessToken);
             PlayerPrefs.DeleteKey(PrefRefreshToken);

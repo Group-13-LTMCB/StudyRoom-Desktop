@@ -42,6 +42,7 @@ namespace CozyFocus.Tests.EditMode
             }
             _createdObjects.Clear();
             ResetRealtimeChannelStaticRegistry();
+            AuthService.ClearSavedSessionStatic();
         }
 
         // =====================================================================
@@ -334,6 +335,37 @@ namespace CozyFocus.Tests.EditMode
 
             cleanupMethod.Invoke(manager, null);
             Assert.AreEqual(0, queue.Count);
+        }
+
+        [Test]
+        public void LibraryPresenceManager_DisplayNameChange_RetracksSeatedPresencePreservingSeatIdAndSatAt()
+        {
+            LibraryPresenceManager manager = CreateManagerWithStubTransport(out StubSeatPresenceTransport stub);
+            InvokePrivateMethod(manager, "OnEnable");
+            // Restore stub transport since OnEnable starts async mock connection
+            FieldInfo transportField = typeof(LibraryPresenceManager).GetField("_transport", BindingFlags.Instance | BindingFlags.NonPublic);
+            transportField.SetValue(manager, stub);
+
+            manager.ClaimSeat(7);
+            Assert.AreEqual(1, stub.TrackedPayloads.Count);
+            long? originalSatAt = stub.TrackedPayloads[0].SatAt;
+            Assert.AreEqual(7, stub.TrackedPayloads[0].SeatId);
+            Assert.IsNotNull(originalSatAt);
+
+            StudentDisplayNameService.SetLocalCachedDisplayName("Noer UIT");
+
+            Assert.AreEqual("Noer UIT", manager.LocalStudentName);
+            Assert.AreEqual(2, stub.TrackedPayloads.Count, "Renaming while seated in LibraryRoom must immediately re-track presence.");
+            Assert.AreEqual("Noer UIT", stub.TrackedPayloads[1].StudentName);
+            Assert.AreEqual(7, stub.TrackedPayloads[1].SeatId);
+            Assert.AreEqual(originalSatAt, stub.TrackedPayloads[1].SatAt);
+        }
+
+        private static void InvokePrivateMethod(object target, string methodName)
+        {
+            MethodInfo m = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(m);
+            m.Invoke(target, null);
         }
 
         // =====================================================================

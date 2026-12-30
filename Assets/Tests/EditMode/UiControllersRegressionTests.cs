@@ -45,6 +45,7 @@ namespace CozyFocus.Tests.EditMode
             AudioListener.volume = _savedListenerVolume;
             SystemMenuController.ExternalEscapeInterceptor = _savedEscInterceptor;
             CozyUiAudio.SetMuted(false);
+            CozyFocus.Core.AuthService.ClearSavedSessionStatic();
         }
 
         [Test]
@@ -295,6 +296,54 @@ namespace CozyFocus.Tests.EditMode
             CozyIconBinder.Bind(tree.Q<VisualElement>("SysResumeIcon"), CozyIconType.ReturnArrow, Color.white);
             CozyIconBinder.Bind(tree.Q<VisualElement>("SysLogoutIcon"), CozyIconType.Logout, Color.black);
             CozyIconBinder.Bind(tree.Q<VisualElement>("SysQuitIcon"), CozyIconType.Power, Color.white);
+        }
+
+        [Test]
+        public void LogoutHudController_RenameModal_TogglesAndSyncsDisplayNameLabel()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var focusUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/FocusSessionHUD.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(focusUxml);
+
+            CozyFocus.Core.StudentDisplayNameService.SetLocalCachedDisplayName("Minh Khoa");
+
+            var go = new GameObject("FocusHud_RenameTestHost");
+            _createdObjects.Add(go);
+            go.SetActive(false);
+
+            var doc = go.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = focusUxml;
+
+            var hud = go.AddComponent<LogoutHudController>();
+            go.SetActive(true);
+            InvokePrivateMethod(hud, "Awake");
+            InvokePrivateMethod(hud, "OnEnable");
+
+            VisualElement root = doc.rootVisualElement;
+            Label usernameLabel = root.Q<Label>("ProfileUsernameLabel");
+            Button editBtn = root.Q<Button>("UsernameEditButton");
+            VisualElement renameModal = root.Q<VisualElement>("RenameProfileModal");
+            TextField renameInput = root.Q<TextField>("RenameDisplayNameInput");
+
+            Assert.IsNotNull(usernameLabel);
+            Assert.IsNotNull(editBtn);
+            Assert.IsNotNull(renameModal);
+            Assert.IsNotNull(renameInput);
+            Assert.AreEqual("Minh Khoa", usernameLabel.text);
+            Assert.IsFalse(hud.IsRenameModalOpen);
+
+            InvokeButtonClicked(editBtn);
+            Assert.IsTrue(hud.IsRenameModalOpen);
+            Assert.AreEqual("Minh Khoa", renameInput.value);
+
+            Assert.IsNotNull(SystemMenuController.ExternalEscapeInterceptor);
+            Assert.IsTrue(SystemMenuController.ExternalEscapeInterceptor.Invoke(), "ESC should close the rename modal.");
+            Assert.IsFalse(hud.IsRenameModalOpen);
+
+            CozyFocus.Core.StudentDisplayNameService.SetLocalCachedDisplayName("Noer");
+            Assert.AreEqual("Noer", usernameLabel.text);
         }
 
         private static void InvokeButtonClicked(Button button)

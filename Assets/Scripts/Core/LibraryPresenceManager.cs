@@ -100,6 +100,9 @@ namespace CozyFocus.Core
             _isRoomFullBlocked = false;
             _checkedInitialCapacity = false;
             _initialCapacityCheckDeadline = 0f;
+            StudentDisplayNameService.OnDisplayNameChanged -= HandleDisplayNameChanged;
+            StudentDisplayNameService.OnDisplayNameChanged += HandleDisplayNameChanged;
+            StudentDisplayNameService.EnsureServerSyncStarted();
             SubscribeFocusSession();
             _cts = new CancellationTokenSource();
             _ = ConnectAndTrackIdleAsync(_cts.Token);
@@ -108,6 +111,7 @@ namespace CozyFocus.Core
         private void OnDisable()
         {
             _isLeaving = true;
+            StudentDisplayNameService.OnDisplayNameChanged -= HandleDisplayNameChanged;
             UnsubscribeFocusSession();
             _cts?.Cancel();
             _cts?.Dispose();
@@ -634,6 +638,32 @@ namespace CozyFocus.Core
         private void HandleSessionEnded(ClaimRewardResult _) => VacateSeat();
         private void HandleSessionCancelled() => VacateSeat();
 
+        private void HandleDisplayNameChanged(string newName)
+        {
+            string resolved = !StudentDisplayNameService.IsDefaultPlaceholderName(newName)
+                ? newName.Trim()
+                : StudentDisplayNameService.ResolveCurrentDisplayName("Sinh viên");
+
+            if (string.Equals(LocalStudentName, resolved, StringComparison.Ordinal))
+                return;
+
+            LocalStudentName = resolved;
+
+            if (_isLeaving || _isRoomFullBlocked || !IsJoined || _lastTrackedPayload == null)
+                return;
+
+            SeatPresencePayload updatedPayload = _lastTrackedPayload.SeatId.HasValue
+                ? SeatPresencePayload.CreateSeated(
+                    LocalUserId,
+                    LocalStudentName,
+                    _lastTrackedPayload.SeatId.Value,
+                    _lastTrackedPayload.SatAt ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+                : SeatPresencePayload.CreateIdle(LocalUserId, LocalStudentName);
+
+            _lastTrackedPayload = updatedPayload;
+            _ = TrackPayloadAsync(updatedPayload);
+        }
+
         private void ResolveLocalIdentity()
         {
             string? authUid = SupabaseManager.Instance != null
@@ -649,22 +679,7 @@ namespace CozyFocus.Core
                 LocalUserId = "local-" + SystemInfo.deviceUniqueIdentifier;
             }
 
-            string storedName = PlayerPrefs.GetString("VNUFocus_DisplayName", string.Empty);
-            if (string.IsNullOrWhiteSpace(storedName))
-            {
-                storedName = PlayerPrefs.GetString("VNUFocus_Username", string.Empty);
-            }
-            if (string.IsNullOrWhiteSpace(storedName))
-            {
-                string email = AuthService.GetActiveOrSavedEmail();
-                if (!string.IsNullOrWhiteSpace(email))
-                {
-                    int atIdx = email.IndexOf('@');
-                    storedName = atIdx > 0 ? email.Substring(0, atIdx) : email;
-                }
-            }
-
-            LocalStudentName = string.IsNullOrWhiteSpace(storedName) ? "Sinh viên" : storedName.Trim();
+            LocalStudentName = StudentDisplayNameService.ResolveCurrentDisplayName("Sinh viên");
         }
     }
 }

@@ -51,6 +51,10 @@ public class LoginUIController : MonoBehaviour
     private VisualElement _forgotEmailSection;
     private VisualElement _resetPasswordSection;
 
+    private VisualElement _displayNameGroup;
+    private TextField _displayNameInput;
+    private Label _displayNamePlaceholder;
+
     private TextField _emailInput;
     private Label _emailPlaceholder;
     private TextField _passwordInput;
@@ -93,6 +97,7 @@ public class LoginUIController : MonoBehaviour
     private AuthViewState _currentState = AuthViewState.SignIn;
     private string _pendingEmail;
     private string _pendingPassword;
+    private string _pendingDisplayName;
     private bool _isBusy;
     private bool _isCheckingEmail;
     private string _lastCheckedEmail;
@@ -145,6 +150,10 @@ public class LoginUIController : MonoBehaviour
         _verifyOtpSection = root.Q<VisualElement>("VerifyOtpSection");
         _forgotEmailSection = root.Q<VisualElement>("ForgotEmailSection");
         _resetPasswordSection = root.Q<VisualElement>("ResetPasswordSection");
+
+        _displayNameGroup = root.Q<VisualElement>("DisplayNameGroup");
+        _displayNameInput = root.Q<TextField>("DisplayNameInput");
+        _displayNamePlaceholder = root.Q<Label>("DisplayNamePlaceholder");
 
         _emailInput = root.Q<TextField>("EmailInput");
         _emailPlaceholder = root.Q<Label>("EmailPlaceholder");
@@ -295,11 +304,16 @@ public class LoginUIController : MonoBehaviour
         }
 
         string savedEmail = AuthService.GetSavedSessionEmail();
+        string savedDisplayName = StudentDisplayNameService.ResolveCurrentDisplayName(string.Empty);
+        string statusText = !string.IsNullOrEmpty(savedDisplayName)
+            ? savedDisplayName
+            : (string.IsNullOrEmpty(savedEmail) ? "Tài khoản đã lưu" : savedEmail);
+
         _accountStatusDot?.RemoveFromClassList("account-status-dot--empty");
         _accountStatusDot?.AddToClassList("account-status-dot--saved");
 
         if (_accountStatusLabel != null)
-            _accountStatusLabel.text = string.IsNullOrEmpty(savedEmail) ? "Tài khoản đã lưu" : savedEmail;
+            _accountStatusLabel.text = statusText;
 
         _accountQuickLogoutBtn?.RemoveFromClassList("hidden");
 
@@ -309,6 +323,7 @@ public class LoginUIController : MonoBehaviour
 
     private void UpdateAllPlaceholders()
     {
+        UpdatePlaceholderVisibility(_displayNameInput?.value, _displayNamePlaceholder);
         UpdatePlaceholderVisibility(_emailInput?.value, _emailPlaceholder);
         UpdatePlaceholderVisibility(_passwordInput?.value, _passwordPlaceholder);
         UpdatePlaceholderVisibility(_resetEmailInput?.value, _resetEmailPlaceholder);
@@ -366,6 +381,8 @@ public class LoginUIController : MonoBehaviour
 
             var authService = new AuthService();
             string restoredEmail = await authService.TryRestoreSessionAsync();
+            if (!string.IsNullOrEmpty(restoredEmail))
+                await StudentDisplayNameService.SyncFromServerAsync(forceRefresh: true);
             RefreshAccountStatusBar();
 
             if (!string.IsNullOrEmpty(restoredEmail))
@@ -562,6 +579,9 @@ public class LoginUIController : MonoBehaviour
         if (_toggleNewPasswordVisibilityButton != null)
             _toggleNewPasswordVisibilityButton.clicked += HandleToggleNewPasswordVisibility;
 
+        if (_displayNameInput != null)
+            _displayNameInput.RegisterValueChangedCallback(HandleDisplayNamePlaceholderChanged);
+
         if (_emailInput != null)
         {
             _emailInput.RegisterValueChangedCallback(HandleEmailPlaceholderChanged);
@@ -625,6 +645,9 @@ public class LoginUIController : MonoBehaviour
 
         if (_toggleNewPasswordVisibilityButton != null)
             _toggleNewPasswordVisibilityButton.clicked -= HandleToggleNewPasswordVisibility;
+
+        if (_displayNameInput != null)
+            _displayNameInput.UnregisterValueChangedCallback(HandleDisplayNamePlaceholderChanged);
 
         if (_emailInput != null)
         {
@@ -697,6 +720,9 @@ public class LoginUIController : MonoBehaviour
                 _newPasswordEyeSlash.RemoveFromClassList("hidden");
         }
     }
+
+    private void HandleDisplayNamePlaceholderChanged(ChangeEvent<string> evt)
+        => UpdatePlaceholderVisibility(evt.newValue, _displayNamePlaceholder);
 
     private void HandleEmailPlaceholderChanged(ChangeEvent<string> evt)
         => UpdatePlaceholderVisibility(evt.newValue, _emailPlaceholder);
@@ -783,6 +809,7 @@ public class LoginUIController : MonoBehaviour
                 _isEmailAlreadyRegistered = false;
                 _submitButton?.SetEnabled(true);
                 _authFormSection?.RemoveFromClassList("hidden");
+                _displayNameGroup?.AddToClassList("hidden");
                 _forgotPasswordButton?.RemoveFromClassList("hidden");
                 _rememberMeRow?.RemoveFromClassList("hidden");
                 if (_subtitleLabel != null) _subtitleLabel.text = "Chào mừng trở lại";
@@ -796,6 +823,7 @@ public class LoginUIController : MonoBehaviour
                 _isEmailAlreadyRegistered = false;
                 _submitButton?.SetEnabled(true);
                 _authFormSection?.RemoveFromClassList("hidden");
+                _displayNameGroup?.RemoveFromClassList("hidden");
                 _forgotPasswordButton?.AddToClassList("hidden");
                 _rememberMeRow?.AddToClassList("hidden");
                 if (_subtitleLabel != null) _subtitleLabel.text = "Tạo tài khoản mới";
@@ -930,9 +958,18 @@ public class LoginUIController : MonoBehaviour
             return;
         }
 
-        // Ở chế độ Đăng ký: LUÔN kiểm tra email trên Supabase DB TRƯỚC khi kiểm tra mật khẩu
+        // Ở chế độ Đăng ký: kiểm tra Tên hiển thị (3–18 ký tự) + kiểm tra email trên Supabase DB
         if (_currentState == AuthViewState.SignUp)
         {
+            if (!StudentDisplayNameService.TryValidateDisplayName(
+                _displayNameInput?.value,
+                out string validDisplayName,
+                out string displayNameError))
+            {
+                ShowMessage(displayNameError, isSuccess: false);
+                return;
+            }
+
             if (_isEmailAlreadyRegistered &&
                 string.Equals(email, _lastCheckedEmail, StringComparison.OrdinalIgnoreCase))
             {
@@ -988,15 +1025,21 @@ public class LoginUIController : MonoBehaviour
                 var authService = new AuthService();
                 _pendingEmail = email;
                 _pendingPassword = password;
+                _pendingDisplayName = validDisplayName;
 
-                bool autoSignedIn = await authService.SignUpAsync(email, password, checkDuplicateBeforeSignUp: false);
+                bool autoSignedIn = await authService.SignUpAsync(
+                    email,
+                    password,
+                    checkDuplicateBeforeSignUp: false,
+                    displayName: validDisplayName);
                 SetBusy(false, _submitButton, "Đăng ký");
 
                 if (autoSignedIn)
                 {
                     authService.SaveCurrentSession(true, email);
+                    StudentDisplayNameService.SetLocalCachedDisplayName(validDisplayName);
                     RefreshAccountStatusBar();
-                    EnterStudyRoomScene(email);
+                    EnterStudyRoomScene(email, validDisplayName);
                     return;
                 }
 
@@ -1041,6 +1084,7 @@ public class LoginUIController : MonoBehaviour
             _pendingEmail = result.email;
 
             authService.SaveCurrentSession(_isRememberMeChecked, result.email);
+            await StudentDisplayNameService.SyncFromServerAsync(forceRefresh: true);
             RefreshAccountStatusBar();
             SetBusy(false, _submitButton, "Đăng nhập");
             EnterStudyRoomScene(result.email);
@@ -1076,9 +1120,14 @@ public class LoginUIController : MonoBehaviour
             await authService.VerifySignUpOtpAsync(_pendingEmail, otp);
 
             authService.SaveCurrentSession(true, _pendingEmail);
+            if (!StudentDisplayNameService.IsDefaultPlaceholderName(_pendingDisplayName))
+                await StudentDisplayNameService.UpdateDisplayNameAsync(_pendingDisplayName);
+            else
+                await StudentDisplayNameService.SyncFromServerAsync(forceRefresh: true);
+
             RefreshAccountStatusBar();
             SetBusy(false, _verifySignUpOtpButton, "Xác nhận & Vào phòng học");
-            EnterStudyRoomScene(_pendingEmail);
+            EnterStudyRoomScene(_pendingEmail, _pendingDisplayName);
         }
         catch (Exception ex)
         {
@@ -1090,14 +1139,24 @@ public class LoginUIController : MonoBehaviour
         }
     }
 
-    private void EnterStudyRoomScene(string email)
+    private void EnterStudyRoomScene(string email, string explicitDisplayName = null)
     {
         string safeEmail = email ?? string.Empty;
-        int atIndex = safeEmail.IndexOf('@');
-        string displayName = atIndex > 0 ? safeEmail.Substring(0, atIndex) : safeEmail;
-
         PlayerPrefs.SetString("VNUFocus_Email", safeEmail);
-        PlayerPrefs.SetString("VNUFocus_DisplayName", displayName);
+
+        if (!StudentDisplayNameService.IsDefaultPlaceholderName(explicitDisplayName))
+        {
+            StudentDisplayNameService.SetLocalCachedDisplayName(explicitDisplayName);
+        }
+        else
+        {
+            string resolved = StudentDisplayNameService.ResolveCurrentDisplayName(string.Empty);
+            if (string.IsNullOrWhiteSpace(resolved))
+                resolved = StudentDisplayNameService.ExtractEmailPrefix(safeEmail);
+            if (!string.IsNullOrWhiteSpace(resolved))
+                PlayerPrefs.SetString("VNUFocus_DisplayName", resolved);
+        }
+
         PlayerPrefs.Save();
 
         string targetScene = string.IsNullOrWhiteSpace(nextSceneName) ? "DormRoom" : nextSceneName.Trim();
@@ -1118,7 +1177,11 @@ public class LoginUIController : MonoBehaviour
         try
         {
             var authService = new AuthService();
-            await authService.SignUpAsync(_pendingEmail, _pendingPassword, checkDuplicateBeforeSignUp: false);
+            await authService.SignUpAsync(
+                _pendingEmail,
+                _pendingPassword,
+                checkDuplicateBeforeSignUp: false,
+                displayName: _pendingDisplayName);
             ShowMessage("Đã gửi lại mã xác minh mới!", isSuccess: true);
         }
         catch (Exception ex)
