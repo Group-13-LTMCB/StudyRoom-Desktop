@@ -190,7 +190,13 @@ namespace CozyFocus.Network
             ct.ThrowIfCancellationRequested();
 
             var payload = ChatBroadcastPayload.FromChatMessage(message);
-            bool sent = await broadcast.Send(BroadcastEvent, payload).ConfigureAwait(false);
+            var envelope = new BaseBroadcast<ChatBroadcastPayload>
+            {
+                Event = BroadcastEvent,
+                Payload = payload
+            };
+
+            bool sent = await broadcast.Send(BroadcastEvent, envelope).ConfigureAwait(false);
             if (!sent)
             {
                 string err = $"[SupabaseBroadcastChatTransport] Broadcast send returned false for message {message.MessageId}.";
