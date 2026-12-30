@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Supabase.Gotrue;
+using Supabase.Gotrue.Exceptions;
 using UnityEngine;
 
 namespace CozyFocus.Core
@@ -18,10 +20,14 @@ namespace CozyFocus.Core
     {
         private readonly Supabase.Client _client;
 
+        public const string PrefKeySavedEmail = "VNUFocus_Email";
+        public const string PrefKeyDisplayName = "VNUFocus_DisplayName";
+
         private const string PrefRememberMe = "VNUFocus_RememberMe";
         private const string PrefAccessToken = "VNUFocus_AccessToken";
         private const string PrefRefreshToken = "VNUFocus_RefreshToken";
-        private const string PrefSavedEmail = "VNUFocus_Email";
+        private const string PrefSavedEmail = PrefKeySavedEmail;
+        private const string ExpiredPlaceholderJwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjF9.sig";
 
         public AuthService()
         {
@@ -155,7 +161,7 @@ namespace CozyFocus.Core
             }
         }
 
-        // 7. Khôi phục phiên thực tế: nạp token cũ -> ép RefreshSession() lấy AccessToken mới
+        // 7. Khôi phục phiên thực tế: chỉ refresh 1 lần khi cần và chỉ xóa phiên nếu server auth từ chối
         public async Task<string> TryRestoreSessionAsync()
         {
             if (!HasSavedSession())
@@ -166,26 +172,109 @@ namespace CozyFocus.Core
 
             try
             {
-                await _client.Auth.SetSession(accessToken, refreshToken);
-                var refreshedSession = await _client.Auth.RefreshSession();
-                if (refreshedSession?.User != null && !string.IsNullOrEmpty(refreshedSession.RefreshToken))
+                Session restoredSession;
+                if (IsCompactJwt(accessToken))
                 {
-                    PlayerPrefs.SetString(PrefAccessToken, refreshedSession.AccessToken ?? string.Empty);
-                    PlayerPrefs.SetString(PrefRefreshToken, refreshedSession.RefreshToken);
-                    if (!string.IsNullOrEmpty(refreshedSession.User.Email))
-                        PlayerPrefs.SetString(PrefSavedEmail, refreshedSession.User.Email);
+                    try
+                    {
+                        restoredSession = await _client.Auth.SetSession(
+                            accessToken,
+                            refreshToken,
+                            forceAccessTokenRefresh: false);
+                    }
+                    catch (GotrueException ex) when (ex.StatusCode == 401 || ex.Reason == FailureHint.Reason.InvalidJwt)
+                    {
+                        // Access token bị từ chối trước hạn exp -> thử đổi bằng refresh token 1 lần
+                        restoredSession = await _client.Auth.SetSession(
+                            ExpiredPlaceholderJwt,
+                            refreshToken,
+                            forceAccessTokenRefresh: true);
+                    }
+                }
+                else
+                {
+                    // Thiếu hoặc hỏng AccessToken -> dùng JWT hết hạn giả để SetSession kích hoạt đúng 1 lần refresh_token
+                    restoredSession = await _client.Auth.SetSession(
+                        ExpiredPlaceholderJwt,
+                        refreshToken,
+                        forceAccessTokenRefresh: true);
+                }
+
+                if (restoredSession?.User != null && !string.IsNullOrEmpty(restoredSession.RefreshToken))
+                {
+                    PlayerPrefs.SetString(PrefAccessToken, restoredSession.AccessToken ?? string.Empty);
+                    PlayerPrefs.SetString(PrefRefreshToken, restoredSession.RefreshToken);
+                    if (!string.IsNullOrEmpty(restoredSession.User.Email))
+                        PlayerPrefs.SetString(PrefSavedEmail, restoredSession.User.Email);
                     PlayerPrefs.Save();
 
-                    return refreshedSession.User.Email;
+                    return restoredSession.User.Email;
                 }
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[AuthService] Phiên đã hết hạn hoặc bị thu hồi: {ex.Message}");
-                ClearSavedSessionStatic();
+                if (ShouldClearSessionOnRestoreError(ex))
+                {
+                    Debug.LogWarning($"[AuthService] Phiên đã hết hạn hoặc bị thu hồi: {ex.Message}");
+                    ClearSavedSessionStatic();
+                }
+                else
+                {
+                    Debug.LogWarning($"[AuthService] Lỗi mạng/máy chủ tạm thời khi khôi phục phiên (giữ nguyên phiên đã lưu): {ex.Message}");
+                }
             }
 
             return null;
+        }
+
+        public static bool IsCompactJwt(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token)) return false;
+            string[] parts = token.Trim().Split('.');
+            return parts.Length == 3
+                && !string.IsNullOrEmpty(parts[0])
+                && !string.IsNullOrEmpty(parts[1])
+                && !string.IsNullOrEmpty(parts[2]);
+        }
+
+        /// <summary>
+        /// Chỉ xóa phiên đã lưu khi máy chủ auth từ chối token rõ ràng (400/401/403 hoặc invalid_grant),
+        /// không xóa khi mất mạng, timeout hay lỗi 5xx.
+        /// </summary>
+        public static bool ShouldClearSessionOnRestoreError(Exception ex)
+        {
+            if (ex == null) return false;
+            if (ex is HttpRequestException || ex is TimeoutException || ex is OperationCanceledException)
+                return false;
+
+            if (!(ex is GotrueException ge))
+                return false;
+
+            if (ge.Reason == FailureHint.Reason.Offline
+                || ge.Reason == FailureHint.Reason.NetworkError
+                || ge.Reason == FailureHint.Reason.CloudflareNetworkError)
+                return false;
+
+            if (ge.StatusCode == 408 || ge.StatusCode == 429 || ge.StatusCode >= 500)
+                return false;
+
+            if (ge.StatusCode == 400 || ge.StatusCode == 401 || ge.StatusCode == 403)
+                return true;
+
+            if (ge.Reason == FailureHint.Reason.InvalidRefreshToken
+                || ge.Reason == FailureHint.Reason.ExpiredRefreshToken
+                || ge.Reason == FailureHint.Reason.InvalidJwt
+                || ge.Reason == FailureHint.Reason.UserNotFound)
+                return true;
+
+            if (ge.InnerException is HttpRequestException
+                || ge.InnerException is TimeoutException
+                || ge.InnerException is OperationCanceledException)
+                return false;
+
+            string text = $"{ge.Content} {ge.Message}";
+            return text.IndexOf("invalid_grant", StringComparison.OrdinalIgnoreCase) >= 0
+                || text.IndexOf("refresh_token_not_found", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         // 8. Đăng xuất khỏi phiên hiện tại và xóa session lưu trữ
@@ -215,6 +304,8 @@ namespace CozyFocus.Core
             PlayerPrefs.DeleteKey(PrefRememberMe);
             PlayerPrefs.DeleteKey(PrefAccessToken);
             PlayerPrefs.DeleteKey(PrefRefreshToken);
+            PlayerPrefs.DeleteKey(PrefSavedEmail);
+            PlayerPrefs.DeleteKey(PrefKeyDisplayName);
             PlayerPrefs.Save();
         }
 

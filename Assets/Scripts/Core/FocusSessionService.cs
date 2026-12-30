@@ -6,6 +6,9 @@ namespace CozyFocus.Core
     public static class FocusSessionService
     {
         public static Supabase.Client GetRegisteredClient()
-            => global::SupabaseManager.Instance != null ? global::SupabaseManager.Instance.Client : null;
+        {
+            var manager = global::SupabaseManager.Instance;
+            return manager != null && manager.IsInitialized ? manager.Client : null;
+        }
     }
 }

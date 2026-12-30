@@ -5,6 +5,9 @@
         "CozyFocus.Core",
         "CozyFocus.Models",
         "CozyFocus.Gameplay",
+        "CozyFocus.Network",
+        "CozyFocus.Audio",
+        "CozyFocus.UI",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
@@ -16,7 +19,13 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "nunit.framework.dll",
-        "Supabase.Realtime.dll"
+        "Supabase.Realtime.dll",
+        "Supabase.dll",
+        "Supabase.Core.dll",
+        "Supabase.Gotrue.dll",
+        "Supabase.Postgrest.dll",
+        "Supabase.Functions.dll",
+        "Supabase.Storage.dll"
     ],
     "autoReferenced": false,
     "defineConstraints": [

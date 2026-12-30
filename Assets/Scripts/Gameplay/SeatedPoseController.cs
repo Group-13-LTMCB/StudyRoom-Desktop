@@ -34,6 +34,8 @@ namespace CozyFocus.Gameplay
         private Transform _leftLowerArm;
         private Transform _rightLowerArm;
         private bool _bonesResolved;
+        private AnimatorCullingMode _savedCullingMode;
+        private bool _overrodeCullingMode;
 
         private void Awake()
         {
@@ -41,6 +43,48 @@ namespace CozyFocus.Gameplay
                 playerController = GetComponent<ClickToMoveController>();
             if (targetAnimator == null)
                 targetAnimator = GetComponentInChildren<Animator>(true);
+        }
+
+        private void OnEnable()
+        {
+            if (alwaysSeated)
+                EnsureAlwaysAnimateCulling();
+        }
+
+        private void OnDisable()
+        {
+            RestoreCullingMode();
+        }
+
+        private bool EnsureAlwaysAnimateCulling()
+        {
+            if (targetAnimator == null)
+                targetAnimator = GetComponentInChildren<Animator>(true);
+            if (targetAnimator == null || !targetAnimator.isActiveAndEnabled || targetAnimator.runtimeAnimatorController == null)
+                return false;
+
+            if (!_overrodeCullingMode)
+            {
+                _savedCullingMode = targetAnimator.cullingMode;
+                _overrodeCullingMode = true;
+            }
+
+            if (targetAnimator.cullingMode != AnimatorCullingMode.AlwaysAnimate)
+            {
+                targetAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                return false; // Wait until next frame so Animator evaluates transforms cleanly
+            }
+
+            return true;
+        }
+
+        private void RestoreCullingMode()
+        {
+            if (_overrodeCullingMode && targetAnimator != null)
+            {
+                targetAnimator.cullingMode = _savedCullingMode;
+                _overrodeCullingMode = false;
+            }
         }
 
         private void ResolveBones()
@@ -68,7 +112,14 @@ namespace CozyFocus.Gameplay
             bool seated = alwaysSeated || (playerController != null && playerController.IsSeated);
             float target = seated ? 1f : 0f;
             _sitWeight = alwaysSeated ? 1f : Mathf.MoveTowards(_sitWeight, target, Time.deltaTime * blendSpeed);
-            if (_sitWeight <= 0.001f) return;
+            if (_sitWeight <= 0.001f)
+            {
+                RestoreCullingMode();
+                return;
+            }
+
+            if (!EnsureAlwaysAnimateCulling())
+                return;
 
             ResolveBones();
             if (!_bonesResolved) return;

@@ -26,11 +26,37 @@ CREATE POLICY "Mọi người có thể đọc profile"
 
 CREATE POLICY "Chỉ người sở hữu mới được cập nhật profile của mình" 
     ON public.profiles FOR UPDATE 
-    USING (auth.uid() = id);
+    USING (auth.uid() = id)
+    WITH CHECK (auth.uid() = id);
 
 CREATE POLICY "Người dùng có thể tạo profile của mình" 
     ON public.profiles FOR INSERT 
-    WITH CHECK (auth.uid() = id);
+    WITH CHECK (auth.uid() = id AND training_points = 0);
+
+-- Chặn client (authenticated/anon) sửa trực tiếp training_points qua REST API
+REVOKE UPDATE ON public.profiles FROM authenticated, anon;
+GRANT UPDATE (student_name, avatar_id, updated_at) ON public.profiles TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.guard_profiles_training_points()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+    IF NEW.training_points IS DISTINCT FROM OLD.training_points
+       AND current_user IN ('authenticated', 'anon') THEN
+        RAISE EXCEPTION 'Không được phép chỉnh sửa trực tiếp training_points.';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.guard_profiles_training_points() FROM PUBLIC;
+
+DROP TRIGGER IF EXISTS trg_guard_profiles_training_points ON public.profiles;
+CREATE TRIGGER trg_guard_profiles_training_points
+    BEFORE UPDATE ON public.profiles
+    FOR EACH ROW EXECUTE FUNCTION public.guard_profiles_training_points();
 
 -- Trigger tự động tạo hồ sơ profile khi người dùng đăng ký hoặc đăng nhập ẩn danh
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -81,9 +107,9 @@ CREATE POLICY "Người dùng chỉ đọc phiên học của mình"
     ON public.focus_sessions FOR SELECT 
     USING (auth.uid() = user_id);
 
-CREATE POLICY "Người dùng tạo phiên học của mình" 
-    ON public.focus_sessions FOR INSERT 
-    WITH CHECK (auth.uid() = user_id);
+-- Chỉ RPC start_focus_session / claim_focus_reward (SECURITY DEFINER) được tạo/cập nhật focus_sessions
+DROP POLICY IF EXISTS "Người dùng tạo phiên học của mình" ON public.focus_sessions;
+REVOKE INSERT, UPDATE, DELETE ON public.focus_sessions FROM authenticated, anon;
 
 -- ============================================================================
 -- 3. STORED PROCEDURES / RPC CHỐNG GIAN LẬN
@@ -97,6 +123,7 @@ CREATE OR REPLACE FUNCTION public.start_focus_session(
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
     v_user_id UUID;
@@ -143,6 +170,7 @@ CREATE OR REPLACE FUNCTION public.claim_focus_reward(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
     v_user_id UUID;
@@ -156,10 +184,11 @@ BEGIN
         RAISE EXCEPTION 'Người dùng chưa được xác thực.';
     END IF;
 
-    -- Lấy thông tin session đang chạy của đúng user
+    -- Khóa dòng phiên học đang chạy của đúng user để chống race condition nghiệm thu trùng
     SELECT * INTO v_session
     FROM public.focus_sessions
-    WHERE id = p_session_id AND user_id = v_user_id AND status = 'in_progress';
+    WHERE id = p_session_id AND user_id = v_user_id AND status = 'in_progress'
+    FOR UPDATE;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Phiên học không tồn tại hoặc đã được xử lý.';
@@ -176,12 +205,18 @@ BEGIN
     -- Công thức tính Điểm rèn luyện: 1 điểm cho mỗi phút tập trung
     v_points_earned := v_session.duration_minutes;
 
-    -- Cập nhật trạng thái session thành completed trong cùng transaction
+    -- Cập nhật trạng thái session thành completed trong cùng transaction (chỉ khi vẫn in_progress)
     UPDATE public.focus_sessions
     SET status = 'completed',
         completed_at = now(),
         reward_points = v_points_earned
-    WHERE id = p_session_id;
+    WHERE id = p_session_id
+      AND user_id = v_user_id
+      AND status = 'in_progress';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Phiên học không tồn tại hoặc đã được xử lý.';
+    END IF;
 
     -- Cộng điểm rèn luyện vào hồ sơ sinh viên
     UPDATE public.profiles
@@ -197,3 +232,9 @@ BEGIN
     );
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.start_focus_session(INTEGER, VARCHAR) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.start_focus_session(INTEGER, VARCHAR) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.claim_focus_reward(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.claim_focus_reward(UUID) TO authenticated;

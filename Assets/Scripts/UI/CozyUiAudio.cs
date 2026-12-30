@@ -1,8 +1,9 @@
+using CozyFocus.Core;
 using UnityEngine;
 
 /// <summary>
 /// Tạo hiệu ứng âm thanh UI nhẹ nhàng (tạo PCM cục bộ 0đ, không phụ thuộc asset ngoài)
-/// và quản lý trạng thái tắt/bật âm thanh chung trong scene.
+/// và tôn trọng cấu hình âm thanh chung từ <see cref="AudioManager"/>.
 /// </summary>
 public static class CozyUiAudio
 {
@@ -13,15 +14,29 @@ public static class CozyUiAudio
 
     public static bool IsMuted { get; private set; }
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        IsMuted = false;
+        _audioSource = null;
+        _clickClip = null;
+        _startClip = null;
+        _completeClip = null;
+    }
+
     public static void SetMuted(bool muted)
     {
         IsMuted = muted;
-        AudioListener.volume = muted ? 0f : 1f;
     }
 
     public static void PlayClick()
     {
         if (IsMuted) return;
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayClickSfx();
+            return;
+        }
         EnsureClips();
         PlayClip(_clickClip, 0.32f);
     }
@@ -29,6 +44,11 @@ public static class CozyUiAudio
     public static void PlaySessionStart()
     {
         if (IsMuted) return;
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySessionStartSfx();
+            return;
+        }
         EnsureClips();
         PlayClip(_startClip, 0.45f);
     }
@@ -36,6 +56,11 @@ public static class CozyUiAudio
     public static void PlaySessionComplete()
     {
         if (IsMuted) return;
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayCompleteDingSfx();
+            return;
+        }
         EnsureClips();
         PlayClip(_completeClip, 0.55f);
     }
@@ -55,7 +80,8 @@ public static class CozyUiAudio
         if (_audioSource != null) return;
 
         var host = new GameObject("[CozyUiAudio]");
-        Object.DontDestroyOnLoad(host);
+        if (Application.isPlaying)
+            Object.DontDestroyOnLoad(host);
         _audioSource = host.AddComponent<AudioSource>();
         _audioSource.playOnAwake = false;
         _audioSource.spatialBlend = 0f;

@@ -123,6 +123,9 @@ public class SessionSetupController : MonoBehaviour
             FocusSessionManager.Instance.OnSessionStarted += HandleSessionStarted;
             FocusSessionManager.Instance.OnSessionError += HandleSessionError;
             FocusSessionManager.Instance.OnRewardClaimed += HandleRewardClaimed;
+
+            if (FocusSessionManager.Instance.CanRetryClaim)
+                HandleSessionError("Không thể nhận Điểm rèn luyện. Vui lòng thử lại.");
         }
 
         _seatSource = FindFirstObjectByType<CozyFocus.Gameplay.ClickToMoveController>();
@@ -215,6 +218,8 @@ public class SessionSetupController : MonoBehaviour
     private void OnSessionTagChanged(ChangeEvent<string> evt)
     {
         RefreshQuickTagHighlight(evt.newValue);
+        if (FocusSessionManager.Instance != null && !FocusSessionManager.Instance.IsSessionActive)
+            FocusSessionManager.Instance.SetSessionTag(CurrentSessionTag);
     }
 
     private void RefreshLabels(int minutes)
@@ -256,7 +261,8 @@ public class SessionSetupController : MonoBehaviour
 
         if (FocusSessionManager.Instance != null)
         {
-            FocusSessionManager.Instance.StartSession(selectedMinutes, roomType);
+            FocusSessionManager.Instance.SetSessionTag(CurrentSessionTag);
+            FocusSessionManager.Instance.StartSession(selectedMinutes, roomType, CurrentSessionTag);
         }
         else
         {
@@ -430,7 +436,7 @@ public class SessionSetupController : MonoBehaviour
             _seatSource = FindFirstObjectByType<CozyFocus.Gameplay.ClickToMoveController>();
         if (_seatSource != null)
         {
-            _seatSource.SetInputLocked(true);
+            _seatSource.SetInputLocked(this, true);
             _lockedPlayerInput = true;
         }
     }
@@ -440,7 +446,7 @@ public class SessionSetupController : MonoBehaviour
         if (!_lockedPlayerInput) return;
         _lockedPlayerInput = false;
         if (_seatSource != null)
-            _seatSource.SetInputLocked(false);
+            _seatSource.SetInputLocked(this, false);
     }
 
     private void RegisterEscapeInterceptor()

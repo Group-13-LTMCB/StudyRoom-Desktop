@@ -8,7 +8,7 @@
                 <!-- Header tối giản -->
                 <ui:VisualElement picking-mode="Ignore" class="sys-card-header">
                     <ui:VisualElement picking-mode="Ignore" class="sys-brand-row">
-                        <ui:Label text="🍃" picking-mode="Ignore" class="sys-leaf-icon" />
+                        <ui:VisualElement name="SysBrandLeafIcon" picking-mode="Ignore" class="sys-leaf-icon" style="width: 13px; height: 13px; flex-shrink: 0;" />
                         <ui:Label text="VNU FOCUS" picking-mode="Ignore" class="sys-brand-kicker" />
                     </ui:VisualElement>
                     <ui:Label name="ExitMenuTitleLabel" text="Menu hệ thống" picking-mode="Ignore" class="sys-main-title" />
@@ -18,7 +18,7 @@
                 <!-- Đường kẻ mảnh kèm điểm nhấn lá -->
                 <ui:VisualElement picking-mode="Ignore" class="sys-divider-row">
                     <ui:VisualElement picking-mode="Ignore" class="sys-divider-line" />
-                    <ui:Label text="🍃" picking-mode="Ignore" class="sys-divider-leaf" />
+                    <ui:VisualElement name="SysDividerLeafIcon" picking-mode="Ignore" class="sys-divider-leaf" style="width: 12px; height: 12px; flex-shrink: 0;" />
                     <ui:VisualElement picking-mode="Ignore" class="sys-divider-line" />
                 </ui:VisualElement>
 
@@ -28,7 +28,7 @@
 
                     <ui:Button name="ExitResumeButton" class="sys-menu-btn sys-resume-btn">
                         <ui:VisualElement picking-mode="Ignore" class="sys-btn-left">
-                            <ui:Label text="↩" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--light" />
+                            <ui:VisualElement name="SysResumeIcon" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--light" style="width: 16px; height: 16px; flex-shrink: 0;" />
                             <ui:Label text="Trở lại" picking-mode="Ignore" class="sys-resume-btn-text" />
                         </ui:VisualElement>
                         <ui:VisualElement picking-mode="Ignore" class="sys-keycap-badge">
@@ -38,7 +38,7 @@
 
                     <ui:Button name="ExitLogoutToLoginButton" class="sys-menu-btn sys-settings-btn">
                         <ui:VisualElement picking-mode="Ignore" class="sys-btn-left">
-                            <ui:Label text="⇄" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--dark" />
+                            <ui:VisualElement name="SysLogoutIcon" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--dark" style="width: 16px; height: 16px; flex-shrink: 0;" />
                             <ui:Label name="ExitLogoutToLoginLabel" text="Đăng xuất tài khoản" picking-mode="Ignore" class="sys-settings-btn-text" />
                         </ui:VisualElement>
                         <ui:VisualElement picking-mode="Ignore" class="sys-soon-badge">
@@ -48,7 +48,7 @@
 
                     <ui:Button name="ExitQuitButton" class="sys-menu-btn sys-quit-btn">
                         <ui:VisualElement picking-mode="Ignore" class="sys-btn-left">
-                            <ui:Label text="⏻" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--light" />
+                            <ui:VisualElement name="SysQuitIcon" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--light" style="width: 16px; height: 16px; flex-shrink: 0;" />
                             <ui:Label text="Thoát chương trình" picking-mode="Ignore" class="sys-quit-btn-text" />
                         </ui:VisualElement>
                     </ui:Button>
@@ -72,7 +72,7 @@
 
                 <!-- Footer tối giản -->
                 <ui:VisualElement picking-mode="Ignore" class="sys-footer-row">
-                    <ui:Label text="🍃" picking-mode="Ignore" class="sys-footer-leaf" />
+                    <ui:VisualElement name="SysFooterLeafIcon" picking-mode="Ignore" class="sys-footer-leaf" style="width: 12px; height: 12px; flex-shrink: 0;" />
                     <ui:Label text="Phiên học được tự động lưu" picking-mode="Ignore" class="sys-footer-text" />
                 </ui:VisualElement>
 

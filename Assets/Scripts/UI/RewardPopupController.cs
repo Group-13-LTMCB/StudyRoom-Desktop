@@ -16,6 +16,7 @@ public class RewardPopupController : MonoBehaviour
     private Button _continueButton;
     private SessionSetupController _setupController;
     private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
+    private Func<bool> _previousEscInterceptor;
 
     public event Action OnFlowCompleted;
 
@@ -31,6 +32,7 @@ public class RewardPopupController : MonoBehaviour
 
     private void OnDisable()
     {
+        RestoreEscapeInterceptor();
         _clickSoundBinder.Unbind();
     }
 
@@ -79,7 +81,9 @@ public class RewardPopupController : MonoBehaviour
         if (result == null) return;
 
         int minutes = FocusSessionManager.Instance != null ? FocusSessionManager.Instance.DurationMinutes : result.PointsEarned;
-        string tag = _setupController != null ? _setupController.CurrentSessionTag : "Study";
+        string tag = FocusSessionManager.Instance != null && !string.IsNullOrWhiteSpace(FocusSessionManager.Instance.CurrentSessionTag)
+            ? FocusSessionManager.Instance.CurrentSessionTag
+            : (_setupController != null ? _setupController.CurrentSessionTag : "Study");
 
         if (_completionSummaryLabel != null)
             _completionSummaryLabel.text = $"{minutes} phút tập trung • {tag}";
@@ -91,6 +95,7 @@ public class RewardPopupController : MonoBehaviour
             _totalPointsAfterLabel.text = $"Tổng tích lũy: {result.NewTotalPoints} ĐRL";
 
         _completionModal?.RemoveFromClassList("hidden");
+        RegisterEscapeInterceptor();
         AudioManager.Instance?.PlayCompleteDingSfx();
     }
 
@@ -112,5 +117,33 @@ public class RewardPopupController : MonoBehaviour
     private void Hide()
     {
         _completionModal?.AddToClassList("hidden");
+        RestoreEscapeInterceptor();
+    }
+
+    private bool IsCompletionModalOpen => _completionModal != null && !_completionModal.ClassListContains("hidden");
+
+    private void RegisterEscapeInterceptor()
+    {
+        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
+            return;
+        _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
+        SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
+    }
+
+    private void RestoreEscapeInterceptor()
+    {
+        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
+            SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
+        _previousEscInterceptor = null;
+    }
+
+    private bool HandleEscapeKey()
+    {
+        if (IsCompletionModalOpen)
+        {
+            HandleContinueClicked();
+            return true;
+        }
+        return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
     }
 }

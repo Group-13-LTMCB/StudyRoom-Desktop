@@ -13,6 +13,7 @@ namespace CozyFocus.Gameplay
     /// Automatically transitions between seated study pose at the desk and walking around the camp.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
+    [DefaultExecutionOrder(-50)]
     public class ClickToMoveController : MonoBehaviour
     {
         [Header("Character States")]
@@ -53,7 +54,10 @@ namespace CozyFocus.Gameplay
         private bool _returningToSit;
         private bool _hasActiveDestination;
         private bool _isStudying;
-        private bool _inputLocked;
+        private readonly HashSet<object> _inputLockOwners = new HashSet<object>();
+        private static readonly object DefaultLockOwner = new object();
+        private int _suppressedClickFrame = -1;
+        private int? _pendingSeatId;
         private System.Action _onSeatedCallback;
         private Vector3 _standingVisualBaseLocalPos;
         private float _bobTimer;
@@ -68,6 +72,15 @@ namespace CozyFocus.Gameplay
 
         public bool IsSeated => _isSeated;
         public int? CurrentSeatId { get; private set; }
+        public bool IsInputLocked
+        {
+            get
+            {
+                if (_inputLockOwners.Count > 0)
+                    _inputLockOwners.RemoveWhere(o => o is Object uo && uo == null);
+                return _inputLockOwners.Count > 0;
+            }
+        }
 
         /// <summary>Phát khi người chơi click vào ghế/bàn học (sau khi đã ngồi xuống).</summary>
         public event System.Action OnSeatClicked;
@@ -125,6 +138,8 @@ namespace CozyFocus.Gameplay
             _returningToSit = false;
             _onSeatedCallback = null;
             _hasActiveDestination = false;
+            _pendingSeatId = null;
+            CurrentSeatId = null;
 
             if (seatedVisual != null) seatedVisual.SetActive(false);
             if (emptyChairVisual != null) emptyChairVisual.SetActive(true);
@@ -134,7 +149,7 @@ namespace CozyFocus.Gameplay
             if (NavMesh.SamplePosition(worldPos, out NavMeshHit hit, navSampleRadius, NavMesh.AllAreas))
                 resolved = hit.position;
 
-            if (_agent != null && _agent.enabled)
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
             {
                 _agent.Warp(resolved);
                 _agent.ResetPath();
@@ -149,6 +164,11 @@ namespace CozyFocus.Gameplay
             onStandingStateChanged?.Invoke(true);
         }
 
+        private void OnDisable()
+        {
+            CancelPendingNavigation();
+        }
+
         private void Update()
         {
             HandlePointerInput();
@@ -157,7 +177,8 @@ namespace CozyFocus.Gameplay
 
         private void HandlePointerInput()
         {
-            if (_inputLocked) return;
+            if (IsInputLocked) return;
+            if (_suppressedClickFrame == Time.frameCount) return;
             if (!TryGetPrimaryClickDown(out Vector2 screenPos)) return;
             if (screenPos.x < 0f || screenPos.x > Screen.width || screenPos.y < 0f || screenPos.y > Screen.height) return;
             if (IsPointerOverUI(screenPos)) return;
@@ -187,15 +208,21 @@ namespace CozyFocus.Gameplay
                     return;
                 }
 
-                if (_isSeated && CurrentSeatId != seatHotspot.SeatId)
+                int clickedId = seatHotspot.SeatId;
+                if (_isSeated && CurrentSeatId == clickedId)
+                {
+                    OnSeatClicked?.Invoke();
+                    return;
+                }
+
+                if (_isSeated && CurrentSeatId != clickedId)
                     StandUp();
 
-                CurrentSeatId = seatHotspot.SeatId;
+                _pendingSeatId = clickedId;
                 seatedPosition = seatHotspot.SitPosition;
                 standUpPosition = seatHotspot.StandPosition;
                 seatedFacingYaw = seatHotspot.SitFacingYaw;
 
-                int clickedId = seatHotspot.SeatId;
                 WalkBackAndSitThen(() =>
                 {
                     OnSeatClicked?.Invoke();
@@ -209,6 +236,7 @@ namespace CozyFocus.Gameplay
                 || (emptyChairVisual != null && (hit.transform == emptyChairVisual.transform || hit.transform.IsChildOf(emptyChairVisual.transform)));
             if (clickedSeatArea)
             {
+                _pendingSeatId = null;
                 WalkBackAndSitThen(() => OnSeatClicked?.Invoke());
                 return;
             }
@@ -229,9 +257,18 @@ namespace CozyFocus.Gameplay
 
             _returningToSit = false;
             _onSeatedCallback = null;
-            _hasActiveDestination = true;
-            _agent.isStopped = false;
-            _agent.SetDestination(destination);
+            _pendingSeatId = null;
+
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                _hasActiveDestination = true;
+                _agent.isStopped = false;
+                _agent.SetDestination(destination);
+            }
+            else
+            {
+                _hasActiveDestination = false;
+            }
 
             if (clickMarker != null)
                 clickMarker.ShowAt(destination);
@@ -253,14 +290,21 @@ namespace CozyFocus.Gameplay
             if (!_isSeated) return;
             bool hadSeat = CurrentSeatId.HasValue;
             CurrentSeatId = null;
-            ApplySeatedState(false);
+            _pendingSeatId = null;
 
             Vector3 spawnPos = standUpPosition;
             if (NavMesh.SamplePosition(standUpPosition, out NavMeshHit hit, 1.5f, NavMesh.AllAreas))
                 spawnPos = hit.position;
 
-            _agent.Warp(spawnPos);
-            _agent.ResetPath();
+            transform.position = spawnPos;
+            transform.rotation = Quaternion.Euler(0f, seatedFacingYaw, 0f);
+            ApplySeatedState(false);
+
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                _agent.Warp(spawnPos);
+                _agent.ResetPath();
+            }
             transform.rotation = Quaternion.Euler(0f, seatedFacingYaw, 0f);
 
             if (hadSeat)
@@ -281,10 +325,20 @@ namespace CozyFocus.Gameplay
             if (NavMesh.SamplePosition(standUpPosition, out NavMeshHit hit, 1.5f, NavMesh.AllAreas))
                 seatAccess = hit.position;
 
-            _returningToSit = true;
-            _hasActiveDestination = true;
-            _agent.isStopped = false;
-            _agent.SetDestination(seatAccess);
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                _returningToSit = true;
+                _hasActiveDestination = true;
+                _agent.isStopped = false;
+                _agent.SetDestination(seatAccess);
+            }
+            else
+            {
+                _returningToSit = false;
+                _hasActiveDestination = false;
+                _onSeatedCallback = null;
+                _pendingSeatId = null;
+            }
 
             if (clickMarker != null)
                 clickMarker.Hide();
@@ -303,7 +357,21 @@ namespace CozyFocus.Gameplay
 
         public void SetInputLocked(bool locked)
         {
-            _inputLocked = locked;
+            SetInputLocked(DefaultLockOwner, locked);
+        }
+
+        public void SetInputLocked(object owner, bool locked)
+        {
+            object key = owner ?? DefaultLockOwner;
+            if (locked)
+                _inputLockOwners.Add(key);
+            else
+                _inputLockOwners.Remove(key);
+        }
+
+        public void SuppressPointerClickThisFrame()
+        {
+            _suppressedClickFrame = Time.frameCount;
         }
 
         public void SetFocusStudyMode(bool active)
@@ -327,6 +395,12 @@ namespace CozyFocus.Gameplay
             _isSeated = seated;
             _returningToSit = false;
             _hasActiveDestination = false;
+
+            if (seated && _pendingSeatId.HasValue)
+            {
+                CurrentSeatId = _pendingSeatId.Value;
+                _pendingSeatId = null;
+            }
 
             if (seatedVisual != null)
             {
@@ -380,14 +454,25 @@ namespace CozyFocus.Gameplay
             }
         }
 
+        private void CancelPendingNavigation()
+        {
+            _hasActiveDestination = false;
+            _returningToSit = false;
+            _onSeatedCallback = null;
+            _pendingSeatId = null;
+            if (clickMarker != null)
+                clickMarker.Hide();
+        }
+
         private void UpdateLocomotionAndAnimation()
         {
-            if (_isSeated || !_agent.enabled) return;
+            if (_isSeated || _agent == null || !_agent.enabled) return;
 
             Vector3 vel = _agent.velocity;
             vel.y = 0f;
             float speed = vel.magnitude;
-            bool hasPendingOrMoving = _agent.pathPending || (_agent.hasPath && _agent.remainingDistance > arrivalThreshold);
+            bool hasPendingOrMoving = _agent.isOnNavMesh
+                && (_agent.pathPending || (_agent.hasPath && _agent.remainingDistance > arrivalThreshold));
             bool isMoving = speed > 0.06f && hasPendingOrMoving;
 
             if (vel.sqrMagnitude > 0.004f)
@@ -419,14 +504,28 @@ namespace CozyFocus.Gameplay
                 }
             }
 
-            if (_hasActiveDestination && !_agent.pathPending && _agent.remainingDistance <= arrivalThreshold)
+            if (_hasActiveDestination && _agent.isOnNavMesh && !_agent.pathPending)
             {
-                _hasActiveDestination = false;
-                if (clickMarker != null)
-                    clickMarker.Hide();
+                if (!_agent.hasPath || _agent.pathStatus == NavMeshPathStatus.PathInvalid)
+                {
+                    CancelPendingNavigation();
+                }
+                else if (_agent.remainingDistance <= arrivalThreshold)
+                {
+                    if (_agent.pathStatus == NavMeshPathStatus.PathComplete)
+                    {
+                        _hasActiveDestination = false;
+                        if (clickMarker != null)
+                            clickMarker.Hide();
 
-                if (_returningToSit)
-                    ApplySeatedState(true);
+                        if (_returningToSit)
+                            ApplySeatedState(true);
+                    }
+                    else
+                    {
+                        CancelPendingNavigation();
+                    }
+                }
             }
         }
 

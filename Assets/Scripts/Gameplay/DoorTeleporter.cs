@@ -38,12 +38,20 @@ namespace CozyFocus.Gameplay
         /// <summary>Raised when a player hits a locked door (passes the user-facing message).</summary>
         public static event Action<string> OnDoorBlocked;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            OnDoorBlocked = null;
+        }
+
         private float _sceneLoadedTime;
         private bool _isTransitioning;
         private float _lastBlockedToastTime = -10f;
+        private ClickToMoveController _lockedPlayer;
 
         // Lightweight runtime toast (UI Toolkit) so locked-door feedback works out of the box
         private GameObject _toastHost;
+        private UIDocument _toastDoc;
         private Label _toastLabel;
         private float _toastHideAt;
 
@@ -64,11 +72,23 @@ namespace CozyFocus.Gameplay
             _isTransitioning = false;
         }
 
+        private void OnDisable()
+        {
+            _isTransitioning = false;
+            if (_lockedPlayer != null)
+            {
+                _lockedPlayer.SetInputLocked(this, false);
+                _lockedPlayer = null;
+            }
+        }
+
         private void Update()
         {
-            if (_toastHost != null && _toastHost.activeSelf && Time.unscaledTime >= _toastHideAt)
+            if (_toastDoc != null && _toastDoc.rootVisualElement != null
+                && _toastDoc.rootVisualElement.style.display == DisplayStyle.Flex
+                && Time.unscaledTime >= _toastHideAt)
             {
-                _toastHost.SetActive(false);
+                _toastDoc.rootVisualElement.style.display = DisplayStyle.None;
             }
         }
 
@@ -114,13 +134,33 @@ namespace CozyFocus.Gameplay
             if (result != DoorTraverseResult.Allowed)
                 return;
 
+            string sceneName = targetSceneName.Trim();
+            if (!Application.CanStreamedLevelBeLoaded(sceneName))
+            {
+                Debug.LogWarning($"[DoorTeleporter] Target scene '{sceneName}' cannot be loaded.");
+                return;
+            }
+
             _isTransitioning = true;
             if (player != null)
-                player.SetInputLocked(true);
+            {
+                _lockedPlayer = player;
+                player.SetInputLocked(this, true);
+            }
 
             SpawnPoint.SetPendingSpawn(targetSpawnId);
-            Debug.Log($"[DoorTeleporter] Loading scene '{targetSceneName}' (spawnId='{targetSpawnId}').");
-            SceneManager.LoadSceneAsync(targetSceneName.Trim());
+            Debug.Log($"[DoorTeleporter] Loading scene '{sceneName}' (spawnId='{targetSpawnId}').");
+            AsyncOperation loadOp = SceneManager.LoadSceneAsync(sceneName);
+            if (loadOp == null)
+            {
+                _isTransitioning = false;
+                if (_lockedPlayer != null)
+                {
+                    _lockedPlayer.SetInputLocked(this, false);
+                    _lockedPlayer = null;
+                }
+                SpawnPoint.ClearPendingSpawn();
+            }
         }
 
         /// <summary>
@@ -158,8 +198,8 @@ namespace CozyFocus.Gameplay
             if (_toastLabel != null)
                 _toastLabel.text = message;
 
-            if (_toastHost != null)
-                _toastHost.SetActive(true);
+            if (_toastDoc != null && _toastDoc.rootVisualElement != null)
+                _toastDoc.rootVisualElement.style.display = DisplayStyle.Flex;
 
             _toastHideAt = Time.unscaledTime + toastDurationSeconds;
         }
@@ -174,11 +214,11 @@ namespace CozyFocus.Gameplay
                 return;
 
             _toastHost = new GameObject("DoorLockedToast_UI");
-            var doc = _toastHost.AddComponent<UIDocument>();
-            doc.panelSettings = existingDoc.panelSettings;
-            doc.sortingOrder = 450;
+            _toastDoc = _toastHost.AddComponent<UIDocument>();
+            _toastDoc.panelSettings = existingDoc.panelSettings;
+            _toastDoc.sortingOrder = 450;
 
-            VisualElement root = doc.rootVisualElement;
+            VisualElement root = _toastDoc.rootVisualElement;
             root.pickingMode = PickingMode.Ignore;
             root.style.position = Position.Absolute;
             root.style.left = 0;
@@ -209,7 +249,7 @@ namespace CozyFocus.Gameplay
 
             pill.Add(_toastLabel);
             root.Add(pill);
-            _toastHost.SetActive(false);
+            root.style.display = DisplayStyle.None;
         }
     }
 }

@@ -45,6 +45,13 @@ namespace CozyFocus.UI
         private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
         private bool _isBusy;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+            ExternalEscapeInterceptor = null;
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -103,8 +110,19 @@ namespace CozyFocus.UI
             _exitKeepSessionAndQuitButton = root.Q<Button>("ExitKeepSessionAndQuitButton");
             _exitCancelQuitButton = root.Q<Button>("ExitCancelQuitButton");
 
+            BindIcons(root);
             BindEvents();
             _clickSoundBinder.Bind(_uiDocument);
+        }
+
+        private static void BindIcons(VisualElement root)
+        {
+            CozyIconBinder.Bind(root.Q<VisualElement>("SysBrandLeafIcon"), CozyIconType.Leaf, new Color(0.180f, 0.435f, 0.251f, 1f));
+            CozyIconBinder.Bind(root.Q<VisualElement>("SysDividerLeafIcon"), CozyIconType.Leaf, new Color(0.557f, 0.608f, 0.510f, 1f));
+            CozyIconBinder.Bind(root.Q<VisualElement>("SysFooterLeafIcon"), CozyIconType.Leaf, new Color(0.420f, 0.482f, 0.380f, 1f));
+            CozyIconBinder.Bind(root.Q<VisualElement>("SysResumeIcon"), CozyIconType.ReturnArrow, new Color(0.969f, 0.961f, 0.933f, 1f));
+            CozyIconBinder.Bind(root.Q<VisualElement>("SysLogoutIcon"), CozyIconType.Logout, new Color(0.290f, 0.220f, 0.180f, 1f));
+            CozyIconBinder.Bind(root.Q<VisualElement>("SysQuitIcon"), CozyIconType.Power, new Color(0.969f, 0.961f, 0.933f, 1f));
         }
 
         private void OnDisable()
@@ -277,10 +295,8 @@ namespace CozyFocus.UI
                     var authService = new AuthService();
                     await authService.SignOutAsync();
                 }
-                else
-                {
-                    AuthService.ClearSavedSessionStatic();
-                }
+
+                AuthService.ClearSavedSessionStatic();
 
                 PlayerPrefs.DeleteKey("VNUFocus_Email");
                 PlayerPrefs.DeleteKey("VNUFocus_DisplayName");
@@ -358,10 +374,8 @@ namespace CozyFocus.UI
                     var authService = new AuthService();
                     await authService.SignOutAsync();
                 }
-                else
-                {
-                    AuthService.ClearSavedSessionStatic();
-                }
+
+                AuthService.ClearSavedSessionStatic();
             }
             finally
             {

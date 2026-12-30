@@ -24,6 +24,7 @@ namespace CozyFocus.Core
         public bool IsBusy { get; private set; }
         public string SessionId { get; private set; }
         public string RoomType { get; private set; }
+        public string CurrentSessionTag { get; private set; } = "Study";
         public int DurationMinutes { get; private set; } = 25;
         public float RemainingSeconds { get; private set; }
         public DateTime StartUtc { get; private set; }
@@ -40,6 +41,12 @@ namespace CozyFocus.Core
 
         private bool _claimInFlight;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
         {
@@ -51,12 +58,16 @@ namespace CozyFocus.Core
         {
             if (Instance != null && Instance != this)
             {
-                Destroy(gameObject);
+                if (Application.isPlaying)
+                    Destroy(this);
+                else
+                    DestroyImmediate(this);
                 return;
             }
 
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+            if (Application.isPlaying)
+                DontDestroyOnLoad(gameObject);
         }
 
         private void OnDestroy()
@@ -77,12 +88,17 @@ namespace CozyFocus.Core
 
         // ------------------------------------------------------------------ Start
 
-        public void StartSession(int durationMinutes, string roomType)
+        public void StartSession(int durationMinutes, string roomType, string sessionTag = "Study")
         {
-            _ = StartSessionAsync(durationMinutes, roomType);
+            _ = StartSessionAsync(durationMinutes, roomType, sessionTag);
         }
 
-        private async Task StartSessionAsync(int durationMinutes, string roomType)
+        public void SetSessionTag(string sessionTag)
+        {
+            CurrentSessionTag = NormalizeSessionTag(sessionTag);
+        }
+
+        private async Task StartSessionAsync(int durationMinutes, string roomType, string sessionTag)
         {
             if (IsBusy) return;
             if (IsSessionActive)
@@ -130,6 +146,7 @@ namespace CozyFocus.Core
 
                 SessionId = sessionId;
                 RoomType = roomType;
+                CurrentSessionTag = NormalizeSessionTag(sessionTag);
                 DurationMinutes = durationMinutes;
                 StartUtc = DateTime.UtcNow;
                 EndUtc = StartUtc.AddMinutes(durationMinutes);
@@ -174,17 +191,35 @@ namespace CozyFocus.Core
                 if (client == null)
                     throw new InvalidOperationException("Mất kết nối tới máy chủ.");
 
-                var response = await client.Rpc("claim_focus_reward", new Dictionary<string, object>
+                Supabase.Postgrest.Responses.BaseResponse response;
+                try
                 {
-                    { "p_session_id", SessionId }
-                });
+                    response = await client.Rpc("claim_focus_reward", new Dictionary<string, object>
+                    {
+                        { "p_session_id", SessionId }
+                    });
+                }
+                catch (PostgrestException pe) when (pe.StatusCode == 401 && client.Auth != null)
+                {
+                    // Phiên > 60 phút có thể làm JWT hết hạn trước khi claim -> làm mới token rồi thử lại 1 lần
+                    await client.Auth.RefreshSession();
+                    if (this == null) return;
+
+                    response = await client.Rpc("claim_focus_reward", new Dictionary<string, object>
+                    {
+                        { "p_session_id", SessionId }
+                    });
+                }
+
                 if (this == null) return;
 
                 if (!TryParseClaimResult(response?.Content, out ClaimRewardResult result))
                     throw new InvalidOperationException($"Phản hồi claim_focus_reward không hợp lệ: {response?.Content}");
 
-                ClearSession();
+                ClearSession(resetTag: false);
                 OnRewardClaimed?.Invoke(result);
+                if (!IsSessionActive)
+                    CurrentSessionTag = "Study";
             }
             catch (Exception ex)
             {
@@ -259,13 +294,18 @@ namespace CozyFocus.Core
             }
         }
 
-        private void ClearSession()
+        private void ClearSession(bool resetTag = true)
         {
             IsSessionActive = false;
             CanRetryClaim = false;
             SessionId = null;
             RemainingSeconds = 0f;
+            if (resetTag)
+                CurrentSessionTag = "Study";
         }
+
+        private static string NormalizeSessionTag(string sessionTag)
+            => string.IsNullOrWhiteSpace(sessionTag) ? "Study" : sessionTag.Trim();
 
         // ------------------------------------------------------------------ Pure helpers (unit-tested)
 
@@ -323,11 +363,21 @@ namespace CozyFocus.Core
             return raw;
         }
 
-        private static bool IsRetryable(Exception ex)
-            => !(ex is PostgrestException pe) || pe.StatusCode == 0 || pe.StatusCode >= 500;
+        public static bool IsRetryableStatusCode(int statusCode)
+            => statusCode == 0 || statusCode == 401 || statusCode == 408 || statusCode == 429 || statusCode >= 500;
+
+        public static bool IsRetryable(Exception ex)
+            => !(ex is PostgrestException pe) || IsRetryableStatusCode(pe.StatusCode);
 
         private static string ToUserMessage(Exception ex)
-            => ex is PostgrestException pe ? ExtractServerMessage(pe.Message) : "Lỗi kết nối mạng.";
+        {
+            if (ex is PostgrestException pe)
+            {
+                string msg = ExtractServerMessage(pe.Message);
+                return string.IsNullOrWhiteSpace(msg) ? "Lỗi máy chủ." : msg;
+            }
+            return "Lỗi kết nối mạng.";
+        }
 
         [Serializable]
         private class PostgrestError

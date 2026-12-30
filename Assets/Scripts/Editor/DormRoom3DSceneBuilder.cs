@@ -42,8 +42,6 @@ namespace CozyFocus.Editor
         private const string TinyTreatsFbxFallbackPath = "Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx/monstera_plant_medium_potted.fbx";
         private const string TinyTreatsTexturePath = "Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/Textures/tiny_treats_texture_1.png";
 
-        // Use OBJ folder for Ultimate House assets because their FBXs are exported Z-up/cm-scaled
-        private const string UltimateObjDir = "Assets/Ultimate House Interior Pack - June 2020/OBJ/";
         private const string UltimateFbxDir = "Assets/Ultimate House Interior Pack - June 2020/FBX/";
 
         private const string MiniSimpleCharPrefabPath = "Assets/Mini Simple Characters Demo/Prefabs/mini simple demo_01.prefab";
@@ -390,12 +388,12 @@ namespace CozyFocus.Editor
                 ApplyMaterialToAll(pillowB, p.KayKitAtlas);
             }
 
-            // 3. Nightstand (Ultimate House NightStand_1.obj - Y-up clean mesh) right beside the bed
-            GameObject nightStandPrefab = LoadAssetAtPath(UltimateObjDir + "NightStand_1.obj")
-                                       ?? LoadAssetAtPath(UltimateFbxDir + "NightStand_1.fbx");
+            // 3. Nightstand (Ultimate House NightStand_1.fbx wrapped in upright container to preserve Z-up FBX root transform)
+            GameObject nightStandPrefab = LoadAssetAtPath(UltimateFbxDir + "NightStand_1.fbx");
             if (nightStandPrefab != null)
             {
-                GameObject ns = InstantiatePrefab(nightStandPrefab, area.transform, "NightStand");
+                GameObject ns = CreateChild(area.transform, "NightStand");
+                InstantiatePrefab(nightStandPrefab, ns.transform, "NightStand_Model");
                 ns.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
                 ScaleToTargetHeight(ns, 0.56f);
                 PlaceOnFloor(ns, new Vector3(bedBounds.max.x + 0.36f, 0f, HalfRoom - 0.36f));
@@ -632,12 +630,13 @@ namespace CozyFocus.Editor
                 }
             }
 
-            // 2. Wooden Door (Ultimate House Door_1.obj) cleanly nested in Right Wall doorway cutout (Z in [+0.20, +1.15])
-            GameObject doorPrefab = LoadAssetAtPath(UltimateObjDir + "Door_1.obj")
+            // 2. Wooden Door (Ultimate House Door_1.fbx wrapped in upright container) cleanly nested in Right Wall doorway cutout (Z in [+0.20, +1.15])
+            GameObject doorPrefab = LoadAssetAtPath(UltimateFbxDir + "Door_1.fbx")
                                  ?? LoadAssetAtPath(KenneyFbxDir + "doorwayFront.fbx");
             if (doorPrefab != null)
             {
-                GameObject door = InstantiatePrefab(doorPrefab, area.transform, "DormDoor_Right");
+                GameObject door = CreateChild(area.transform, "DormDoor_Right");
+                InstantiatePrefab(doorPrefab, door.transform, "DormDoor_Model");
                 door.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
                 ScaleToTargetHeight(door, 2.06f);
                 PlaceOnFloor(door, new Vector3(HalfRoom + 0.08f, 0f, 0.675f));
@@ -1185,7 +1184,7 @@ namespace CozyFocus.Editor
             GameObject hudGo = CreateChild(root, "DormAtmosphereHUD");
             UIDocument doc = hudGo.AddComponent<UIDocument>();
             PanelSettings panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
-            PanelSettings menuPanelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/SystemMenuMainPanelSetting .asset") ?? panelSettings;
+            PanelSettings menuPanelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/SystemMenuMainPanelSetting.asset") ?? panelSettings;
             VisualTreeAsset uxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/DormAtmosphereHUD.uxml");
             if (panelSettings != null) doc.panelSettings = panelSettings;
             if (uxml != null) doc.visualTreeAsset = uxml;
@@ -1526,10 +1525,12 @@ namespace CozyFocus.Editor
             {
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", emissionColor.Value * emissionMultiplier);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             }
             else
             {
                 mat.DisableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
             }
 
             EditorUtility.SetDirty(mat);
