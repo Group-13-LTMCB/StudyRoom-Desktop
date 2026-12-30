@@ -43,6 +43,8 @@ namespace CozyFocus.UI
         private float _toastHideAt;
         private bool _toastVisible;
         private float _nextHoverCheckTime;
+        private bool _handledRoomFull;
+        private System.Func<bool>? _previousEscInterceptor;
 
         public bool IsRosterOpen => _isRosterOpen;
 
@@ -68,12 +70,15 @@ namespace CozyFocus.UI
         private void OnDisable()
         {
             SetRosterVisible(false, pinned: false);
+            RestoreEscapeInterceptor();
             UnbindBackdropClick();
+            _handledRoomFull = false;
 
             if (_presenceManager != null)
             {
                 _presenceManager.OnPresenceUpdated -= RefreshOccupancy;
                 _presenceManager.OnToastMessage -= ShowToast;
+                _presenceManager.OnRoomFull -= HandleRoomFull;
                 _presenceManager = null;
             }
 
@@ -127,6 +132,20 @@ namespace CozyFocus.UI
         {
             Keyboard? kb = Keyboard.current;
             if (kb == null) return;
+
+            if (SystemMenuController.Instance != null && SystemMenuController.Instance.IsMenuOpen)
+            {
+                if (_isHeldByTab)
+                {
+                    _isHeldByTab = false;
+                    if (!_isPinnedByClick)
+                        SetRosterVisible(false, pinned: false);
+                }
+                return;
+            }
+
+            if (!kb.tabKey.wasPressedThisFrame && !kb.tabKey.isPressed && !kb.escapeKey.wasPressedThisFrame && !_isHeldByTab)
+                return;
 
             if (IsAnyTextInputFocused())
             {
@@ -198,10 +217,43 @@ namespace CozyFocus.UI
             {
                 _tooltip?.AddToClassList("hidden");
                 RefreshRosterRows();
+                if (pinned)
+                    RegisterEscapeInterceptor();
+                else
+                    RestoreEscapeInterceptor();
+            }
+            else
+            {
+                RestoreEscapeInterceptor();
             }
 
             if (_playerController == null)
                 _playerController = FindFirstObjectByType<ClickToMoveController>();
+        }
+
+        private void RegisterEscapeInterceptor()
+        {
+            if (SystemMenuController.ExternalEscapeInterceptor == (System.Func<bool>)HandleEscapeKey)
+                return;
+            _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
+            SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
+        }
+
+        private void RestoreEscapeInterceptor()
+        {
+            if (SystemMenuController.ExternalEscapeInterceptor == (System.Func<bool>)HandleEscapeKey)
+                SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
+            _previousEscInterceptor = null;
+        }
+
+        private bool HandleEscapeKey()
+        {
+            if (_isRosterOpen && _isPinnedByClick)
+            {
+                SetRosterVisible(false, pinned: false);
+                return true;
+            }
+            return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
         }
 
         private void BindUi()
@@ -238,6 +290,9 @@ namespace CozyFocus.UI
             if (_isRosterOpen && evt.target == _rosterBackdrop)
             {
                 evt.StopPropagation();
+                if (_playerController == null)
+                    _playerController = FindFirstObjectByType<ClickToMoveController>();
+                _playerController?.SuppressPointerClickThisFrame();
                 _isHeldByTab = false;
                 SetRosterVisible(false, pinned: false);
             }
@@ -257,14 +312,34 @@ namespace CozyFocus.UI
             {
                 _presenceManager.OnPresenceUpdated += RefreshOccupancy;
                 _presenceManager.OnToastMessage += ShowToast;
+                _presenceManager.OnRoomFull += HandleRoomFull;
+
+                if (_presenceManager.IsRoomFullBlocked)
+                    HandleRoomFull();
             }
+        }
+
+        private void HandleRoomFull()
+        {
+            if (_handledRoomFull) return;
+            _handledRoomFull = true;
+
+            int max = _presenceManager?.Registry != null ? _presenceManager.Registry.MaxCapacity : SeatRegistry.DefaultMaxCapacity;
+            RefreshOccupancy();
+
+            string notice = $"Thư viện đã đủ {max}/{max} người đang học. Vui lòng quay lại Phòng KTX hoặc thử lại sau.";
+            ShowToast(notice, 6f);
+            _campusMapHud?.ShowNotice(notice, openModalIfClosed: true);
         }
 
         private void RefreshOccupancy()
         {
-            int count = _presenceManager?.Registry != null ? _presenceManager.Registry.TotalOnlineUsers : 0;
             int max = _presenceManager?.Registry != null ? _presenceManager.Registry.MaxCapacity : SeatRegistry.DefaultMaxCapacity;
-            bool isFull = count >= max;
+            bool blockedFull = _presenceManager != null && _presenceManager.IsRoomFullBlocked;
+            int count = _presenceManager?.Registry != null ? _presenceManager.Registry.TotalOnlineUsers : 0;
+            if (blockedFull && count < max)
+                count = max;
+            bool isFull = blockedFull || count >= max;
 
             if (_occupancyLabel != null)
             {
@@ -350,20 +425,29 @@ namespace CozyFocus.UI
             }
         }
 
-        public void ShowToast(string message)
+        public void ShowToast(string message) => ShowToast(message, null);
+
+        private void ShowToast(string message, float? durationOverride)
         {
             if (string.IsNullOrWhiteSpace(message) || _toast == null || _toastLabel == null)
                 return;
 
+            float duration = durationOverride ?? Mathf.Max(1f, toastDurationSeconds);
             _toastLabel.text = message;
             _toast.RemoveFromClassList("hidden");
             _toastVisible = true;
-            _toastHideAt = Time.unscaledTime + Mathf.Max(1f, toastDurationSeconds);
+            _toastHideAt = Time.unscaledTime + duration;
         }
 
         private void UpdateSeatHoverTooltip()
         {
             if (_tooltip == null || _tooltipLabel == null) return;
+
+            if (SystemMenuController.Instance != null && SystemMenuController.Instance.IsMenuOpen)
+            {
+                _tooltip.AddToClassList("hidden");
+                return;
+            }
 
             Camera? cam = Camera.main;
             Mouse? mouse = Mouse.current;
@@ -389,8 +473,29 @@ namespace CozyFocus.UI
                     _tooltipLabel.text = $"{seat.OccupantName} đang học";
                     _tooltip.RemoveFromClassList("hidden");
 
-                    float uiX = Mathf.Clamp(screenPos.x + 14f, 12f, Mathf.Max(12f, Screen.width - 200f));
-                    float uiY = Mathf.Clamp(Screen.height - screenPos.y - 34f, 12f, Mathf.Max(12f, Screen.height - 48f));
+                    Vector2 panelPos = _tooltip.panel != null
+                        ? RuntimePanelUtils.ScreenToPanel(_tooltip.panel, new Vector2(screenPos.x, Screen.height - screenPos.y))
+                        : new Vector2(screenPos.x, Screen.height - screenPos.y);
+
+                    float panelWidth = _uiDocument != null && _uiDocument.rootVisualElement != null
+                        ? _uiDocument.rootVisualElement.layout.width
+                        : 0f;
+                    float panelHeight = _uiDocument != null && _uiDocument.rootVisualElement != null
+                        ? _uiDocument.rootVisualElement.layout.height
+                        : 0f;
+
+                    if (float.IsNaN(panelWidth) || panelWidth <= 0f)
+                        panelWidth = Screen.width;
+                    if (float.IsNaN(panelHeight) || panelHeight <= 0f)
+                        panelHeight = Screen.height;
+
+                    float tooltipWidth = _tooltip.layout.width;
+                    float tooltipHeight = _tooltip.layout.height;
+                    if (float.IsNaN(tooltipWidth) || tooltipWidth <= 0f) tooltipWidth = 180f;
+                    if (float.IsNaN(tooltipHeight) || tooltipHeight <= 0f) tooltipHeight = 36f;
+
+                    float uiX = Mathf.Clamp(panelPos.x + 14f, 12f, Mathf.Max(12f, panelWidth - tooltipWidth - 12f));
+                    float uiY = Mathf.Clamp(panelPos.y - 34f, 12f, Mathf.Max(12f, panelHeight - tooltipHeight - 12f));
                     _tooltip.style.left = uiX;
                     _tooltip.style.top = uiY;
                     return;

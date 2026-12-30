@@ -46,22 +46,6 @@ public class LoginUIController : MonoBehaviour
     private Button _closeModalButton;
     private VisualElement _brandLeafIcon;
 
-    // Exit / Pause Modal Refs (ESC + Two-Step Quit Confirmation)
-    private VisualElement _exitMenuBackdrop;
-    private Label _exitMenuTitleLabel;
-    private Label _exitMenuSubtitleLabel;
-    private VisualElement _exitMainSection;
-    private Label _exitMenuNoticeLabel;
-    private Button _exitResumeButton;
-    private Button _exitSettingsButton;
-    private Button _exitQuitButton;
-
-    private VisualElement _exitQuitConfirmSection;
-    private Label _exitQuitConfirmText;
-    private Button _exitSignOutAndQuitButton;
-    private Button _exitKeepSessionAndQuitButton;
-    private Button _exitCancelQuitButton;
-
     private VisualElement _authFormSection;
     private VisualElement _verifyOtpSection;
     private VisualElement _forgotEmailSection;
@@ -114,6 +98,7 @@ public class LoginUIController : MonoBehaviour
     private string _lastCheckedEmail;
     private bool _isEmailAlreadyRegistered;
     private IVisualElementScheduledItem _emailCheckDebounce;
+    private Func<bool> _previousEscInterceptor;
 
     private void Awake()
     {
@@ -122,7 +107,9 @@ public class LoginUIController : MonoBehaviour
 
     private void OnEnable()
     {
-        VisualElement root = _uiDocument.rootVisualElement;
+        UnbindEvents();
+
+        VisualElement root = _uiDocument != null ? _uiDocument.rootVisualElement : null;
         if (root == null) return;
 
         _loginRoot = root.Q<VisualElement>("LoginRoot");
@@ -131,10 +118,7 @@ public class LoginUIController : MonoBehaviour
         ApplyStaticBackground();
 
         if (_loginRoot != null)
-        {
-            _loginRoot.RegisterCallback<GeometryChangedEvent>(OnRootGeometryChanged);
             UpdateCompactLayout(_loginRoot.resolvedStyle.width, _loginRoot.resolvedStyle.height);
-        }
 
         // Gắn icon vector đồng bộ tông gỗ trầm #3E2723
         Color woodBrownIcon = new Color(0.243f, 0.153f, 0.137f, 1f); // #3E2723
@@ -154,24 +138,6 @@ public class LoginUIController : MonoBehaviour
         _authModalBackdrop = root.Q<VisualElement>("AuthModalBackdrop");
         _closeModalButton = root.Q<Button>("CloseModalButton");
         _brandLeafIcon = root.Q<VisualElement>("BrandLeafIcon");
-        if (_brandLeafIcon != null)
-            _brandLeafIcon.generateVisualContent += DrawCozyLeafLogo;
-
-        // Exit / Pause Modal Refs (ESC + Two-Step Quit Confirmation)
-        _exitMenuBackdrop = root.Q<VisualElement>("ExitMenuBackdrop");
-        _exitMenuTitleLabel = root.Q<Label>("ExitMenuTitleLabel");
-        _exitMenuSubtitleLabel = root.Q<Label>("ExitMenuSubtitleLabel");
-        _exitMainSection = root.Q<VisualElement>("ExitMainSection");
-        _exitMenuNoticeLabel = root.Q<Label>("ExitMenuNoticeLabel");
-        _exitResumeButton = root.Q<Button>("ExitResumeButton");
-        _exitSettingsButton = root.Q<Button>("ExitSettingsButton");
-        _exitQuitButton = root.Q<Button>("ExitQuitButton");
-
-        _exitQuitConfirmSection = root.Q<VisualElement>("ExitQuitConfirmSection");
-        _exitQuitConfirmText = root.Q<Label>("ExitQuitConfirmText");
-        _exitSignOutAndQuitButton = root.Q<Button>("ExitSignOutAndQuitButton");
-        _exitKeepSessionAndQuitButton = root.Q<Button>("ExitKeepSessionAndQuitButton");
-        _exitCancelQuitButton = root.Q<Button>("ExitCancelQuitButton");
         _subtitleLabel = root.Q<Label>("SubtitleLabel");
         _statusMessageLabel = root.Q<Label>("StatusMessageLabel");
 
@@ -225,28 +191,42 @@ public class LoginUIController : MonoBehaviour
         _isRememberMeChecked = PlayerPrefs.GetInt("VNUFocus_RememberMe", 1) == 1;
         UpdateRememberMeVisual();
 
-        SetupInputPlaceholders();
         UpdateAllPlaceholders();
 
         BindEvents();
         RefreshAccountStatusBar();
-
-        SystemMenuController.ExternalEscapeInterceptor = () =>
-        {
-            if (_authModalBackdrop != null && !_authModalBackdrop.ClassListContains("hidden"))
-            {
-                CloseAuthModal();
-                return true;
-            }
-            return false;
-        };
+        RegisterEscapeInterceptor();
     }
 
     private void OnDisable()
     {
-        if (_brandLeafIcon != null)
-            _brandLeafIcon.generateVisualContent -= DrawCozyLeafLogo;
-        SystemMenuController.ExternalEscapeInterceptor = null;
+        UnbindEvents();
+        RestoreEscapeInterceptor();
+    }
+
+    private void RegisterEscapeInterceptor()
+    {
+        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
+            return;
+        _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
+        SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
+    }
+
+    private void RestoreEscapeInterceptor()
+    {
+        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
+            SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
+        _previousEscInterceptor = null;
+    }
+
+    private bool HandleEscapeKey()
+    {
+        if (_authModalBackdrop != null && !_authModalBackdrop.ClassListContains("hidden"))
+        {
+            CloseAuthModal();
+            return true;
+        }
+        return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
     }
 
     private static void DrawCozyLeafLogo(MeshGenerationContext ctx)
@@ -327,22 +307,6 @@ public class LoginUIController : MonoBehaviour
             _loginLinkHintLabel.text = "Đổi tài khoản khác?";
     }
 
-    private void SetupInputPlaceholders()
-    {
-        BindPlaceholder(_emailInput, _emailPlaceholder);
-        BindPlaceholder(_passwordInput, _passwordPlaceholder);
-        BindPlaceholder(_resetEmailInput, _resetEmailPlaceholder);
-    }
-
-    private void BindPlaceholder(TextField field, Label placeholder)
-    {
-        if (field == null || placeholder == null) return;
-        field.RegisterValueChangedCallback(evt =>
-        {
-            UpdatePlaceholderVisibility(evt.newValue, placeholder);
-        });
-    }
-
     private void UpdateAllPlaceholders()
     {
         UpdatePlaceholderVisibility(_emailInput?.value, _emailPlaceholder);
@@ -381,6 +345,9 @@ public class LoginUIController : MonoBehaviour
 
         try
         {
+            if (SupabaseManager.Instance != null)
+                await SupabaseManager.Instance.EnsureInitializedAsync();
+
             float waited = 0f;
             while ((FocusSessionService.GetRegisteredClient() == null) && waited < 4.0f)
             {
@@ -497,8 +464,8 @@ public class LoginUIController : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (_loginRoot != null)
-            _loginRoot.UnregisterCallback<GeometryChangedEvent>(OnRootGeometryChanged);
+        UnbindEvents();
+        RestoreEscapeInterceptor();
     }
 
     private void OnRootGeometryChanged(GeometryChangedEvent evt)
@@ -516,11 +483,6 @@ public class LoginUIController : MonoBehaviour
             _loginRoot.AddToClassList("landing-root--compact");
         else
             _loginRoot.RemoveFromClassList("landing-root--compact");
-
-        if (!float.IsNaN(height) && height > 0f && height < 820f)
-            _loginRoot.AddToClassList("landing-root--short");
-        else
-            _loginRoot.RemoveFromClassList("landing-root--short");
     }
 
     private void Update()
@@ -538,21 +500,11 @@ public class LoginUIController : MonoBehaviour
             {
                 CloseAuthModal();
             }
-            else if (_exitMenuBackdrop != null && !_exitMenuBackdrop.ClassListContains("hidden"))
-            {
-                if (_exitQuitConfirmSection != null && !_exitQuitConfirmSection.ClassListContains("hidden"))
-                    ShowExitMainStep();
-                else
-                    CloseExitMenu();
-            }
-            else
-            {
-                OpenExitMenu();
-            }
         }
         else if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)
         {
-            if (_isBusy) return;
+            if (_isBusy || (SystemMenuController.Instance != null && SystemMenuController.Instance.IsMenuOpen))
+                return;
 
             if (_authModalBackdrop != null && !_authModalBackdrop.ClassListContains("hidden"))
             {
@@ -578,11 +530,19 @@ public class LoginUIController : MonoBehaviour
 
     private void BindEvents()
     {
+        UnbindEvents();
+
+        if (_loginRoot != null)
+            _loginRoot.RegisterCallback<GeometryChangedEvent>(OnRootGeometryChanged);
+
+        if (_brandLeafIcon != null)
+            _brandLeafIcon.generateVisualContent += DrawCozyLeafLogo;
+
         if (_enterFocustownButton != null)
             _enterFocustownButton.clicked += HandleEnterStudyRoomClick;
 
         if (_alreadyAccountButton != null)
-            _alreadyAccountButton.clicked += () => OpenAuthModal(AuthViewState.SignIn);
+            _alreadyAccountButton.clicked += HandleAlreadyAccountClick;
 
         if (_accountQuickLogoutBtn != null)
             _accountQuickLogoutBtn.clicked += HandleClearSavedSession;
@@ -591,148 +551,205 @@ public class LoginUIController : MonoBehaviour
             _closeModalButton.clicked += CloseAuthModal;
 
         if (_authModalBackdrop != null)
-        {
-            _authModalBackdrop.RegisterCallback<ClickEvent>(evt =>
-            {
-                if (evt.target == _authModalBackdrop)
-                    CloseAuthModal();
-            });
-        }
-
-        if (_exitMenuBackdrop != null)
-        {
-            _exitMenuBackdrop.RegisterCallback<ClickEvent>(evt =>
-            {
-                if (evt.target == _exitMenuBackdrop)
-                    CloseExitMenu();
-            });
-        }
-
-        if (_exitResumeButton != null)
-            _exitResumeButton.clicked += CloseExitMenu;
-
-        if (_exitSettingsButton != null)
-            _exitSettingsButton.clicked += HandleExitSettingsClick;
-
-        if (_exitQuitButton != null)
-            _exitQuitButton.clicked += HandleExitQuitClick;
-
-        if (_exitSignOutAndQuitButton != null)
-            _exitSignOutAndQuitButton.clicked += HandleSignOutAndQuit;
-
-        if (_exitKeepSessionAndQuitButton != null)
-            _exitKeepSessionAndQuitButton.clicked += HandleKeepSessionAndQuit;
-
-        if (_exitCancelQuitButton != null)
-            _exitCancelQuitButton.clicked += () =>
-            {
-                CozyUiAudio.PlayClick();
-                ShowExitMainStep();
-            };
+            _authModalBackdrop.RegisterCallback<ClickEvent>(HandleAuthModalBackdropClick);
 
         if (_rememberMeBoxButton != null)
-        {
-            _rememberMeBoxButton.clicked += () =>
-            {
-                CozyUiAudio.PlayClick();
-                _isRememberMeChecked = !_isRememberMeChecked;
-                UpdateRememberMeVisual();
-            };
-        }
+            _rememberMeBoxButton.clicked += HandleRememberMeClick;
 
         if (_togglePasswordVisibilityButton != null)
-        {
-            _togglePasswordVisibilityButton.clicked += () =>
-            {
-                _isPasswordVisible = !_isPasswordVisible;
-                if (_passwordInput != null)
-                    _passwordInput.isPasswordField = !_isPasswordVisible;
-                if (_passwordEyeSlash != null)
-                {
-                    if (_isPasswordVisible)
-                        _passwordEyeSlash.AddToClassList("hidden");
-                    else
-                        _passwordEyeSlash.RemoveFromClassList("hidden");
-                }
-            };
-        }
+            _togglePasswordVisibilityButton.clicked += HandleTogglePasswordVisibility;
 
         if (_toggleNewPasswordVisibilityButton != null)
-        {
-            _toggleNewPasswordVisibilityButton.clicked += () =>
-            {
-                _isNewPasswordVisible = !_isNewPasswordVisible;
-                if (_newPasswordInput != null)
-                    _newPasswordInput.isPasswordField = !_isNewPasswordVisible;
-                if (_newPasswordEyeSlash != null)
-                {
-                    if (_isNewPasswordVisible)
-                        _newPasswordEyeSlash.AddToClassList("hidden");
-                    else
-                        _newPasswordEyeSlash.RemoveFromClassList("hidden");
-                }
-            };
-        }
+            _toggleNewPasswordVisibilityButton.clicked += HandleToggleNewPasswordVisibility;
 
         if (_emailInput != null)
         {
-            _emailInput.RegisterValueChangedCallback(evt =>
-            {
-                string current = evt.newValue?.Trim() ?? string.Empty;
-                if (!string.Equals(current, _lastCheckedEmail, StringComparison.OrdinalIgnoreCase))
-                {
-                    _isEmailAlreadyRegistered = false;
-                    _emailCheckDebounce?.Pause();
-
-                    if (_currentState == AuthViewState.SignUp && !_isBusy)
-                    {
-                        _submitButton?.SetEnabled(true);
-                        HideMessage();
-
-                        if (IsValidEmailFormat(current))
-                        {
-                            _emailCheckDebounce = _emailInput.schedule
-                                .Execute(TriggerAutoCheckEmail)
-                                .StartingIn(450);
-                        }
-                    }
-                }
-            });
-
-            _emailInput.RegisterCallback<FocusOutEvent>(evt =>
-            {
-                _emailCheckDebounce?.Pause();
-                if (_currentState == AuthViewState.SignUp)
-                    TriggerAutoCheckEmail();
-            });
+            _emailInput.RegisterValueChangedCallback(HandleEmailPlaceholderChanged);
+            _emailInput.RegisterValueChangedCallback(HandleEmailInputChanged);
+            _emailInput.RegisterCallback<FocusOutEvent>(HandleEmailInputFocusOut);
         }
+
+        if (_passwordInput != null)
+            _passwordInput.RegisterValueChangedCallback(HandlePasswordPlaceholderChanged);
+
+        if (_resetEmailInput != null)
+            _resetEmailInput.RegisterValueChangedCallback(HandleResetEmailPlaceholderChanged);
 
         if (_submitButton != null) _submitButton.clicked += HandleAuthSubmit;
         if (_toggleModeButton != null) _toggleModeButton.clicked += HandleToggleSignInSignUp;
-        if (_forgotPasswordButton != null) _forgotPasswordButton.clicked += () =>
-        {
-            if (_resetEmailInput != null && _emailInput != null)
-            {
-                _resetEmailInput.value = _emailInput.value;
-                UpdatePlaceholderVisibility(_resetEmailInput.value, _resetEmailPlaceholder);
-            }
-            SwitchViewState(AuthViewState.ForgotPasswordEmail, clearMessage: true);
-        };
+        if (_forgotPasswordButton != null) _forgotPasswordButton.clicked += HandleForgotPasswordClick;
 
         if (_verifySignUpOtpButton != null) _verifySignUpOtpButton.clicked += HandleVerifySignUpOtp;
         if (_resendSignUpOtpButton != null) _resendSignUpOtpButton.clicked += HandleResendSignUpOtp;
-        if (_backFromVerifyButton != null) _backFromVerifyButton.clicked += () =>
-            SwitchViewState(AuthViewState.SignUp, clearMessage: true);
+        if (_backFromVerifyButton != null) _backFromVerifyButton.clicked += HandleBackFromVerifyClick;
 
         if (_sendResetOtpButton != null) _sendResetOtpButton.clicked += HandleSendResetOtp;
-        if (_backFromForgotButton != null) _backFromForgotButton.clicked += () =>
-            SwitchViewState(AuthViewState.SignIn, clearMessage: true);
+        if (_backFromForgotButton != null) _backFromForgotButton.clicked += HandleBackFromForgotClick;
 
         if (_confirmResetButton != null) _confirmResetButton.clicked += HandleConfirmResetPassword;
         if (_resendResetOtpButton != null) _resendResetOtpButton.clicked += HandleResendResetOtp;
-        if (_backFromResetButton != null) _backFromResetButton.clicked += () =>
-            SwitchViewState(AuthViewState.ForgotPasswordEmail, clearMessage: true);
+        if (_backFromResetButton != null) _backFromResetButton.clicked += HandleBackFromResetClick;
     }
+
+    private void UnbindEvents()
+    {
+        _emailCheckDebounce?.Pause();
+        _emailCheckDebounce = null;
+
+        if (_loginRoot != null)
+            _loginRoot.UnregisterCallback<GeometryChangedEvent>(OnRootGeometryChanged);
+
+        if (_brandLeafIcon != null)
+            _brandLeafIcon.generateVisualContent -= DrawCozyLeafLogo;
+
+        if (_enterFocustownButton != null)
+            _enterFocustownButton.clicked -= HandleEnterStudyRoomClick;
+
+        if (_alreadyAccountButton != null)
+            _alreadyAccountButton.clicked -= HandleAlreadyAccountClick;
+
+        if (_accountQuickLogoutBtn != null)
+            _accountQuickLogoutBtn.clicked -= HandleClearSavedSession;
+
+        if (_closeModalButton != null)
+            _closeModalButton.clicked -= CloseAuthModal;
+
+        if (_authModalBackdrop != null)
+            _authModalBackdrop.UnregisterCallback<ClickEvent>(HandleAuthModalBackdropClick);
+
+        if (_rememberMeBoxButton != null)
+            _rememberMeBoxButton.clicked -= HandleRememberMeClick;
+
+        if (_togglePasswordVisibilityButton != null)
+            _togglePasswordVisibilityButton.clicked -= HandleTogglePasswordVisibility;
+
+        if (_toggleNewPasswordVisibilityButton != null)
+            _toggleNewPasswordVisibilityButton.clicked -= HandleToggleNewPasswordVisibility;
+
+        if (_emailInput != null)
+        {
+            _emailInput.UnregisterValueChangedCallback(HandleEmailPlaceholderChanged);
+            _emailInput.UnregisterValueChangedCallback(HandleEmailInputChanged);
+            _emailInput.UnregisterCallback<FocusOutEvent>(HandleEmailInputFocusOut);
+        }
+
+        if (_passwordInput != null)
+            _passwordInput.UnregisterValueChangedCallback(HandlePasswordPlaceholderChanged);
+
+        if (_resetEmailInput != null)
+            _resetEmailInput.UnregisterValueChangedCallback(HandleResetEmailPlaceholderChanged);
+
+        if (_submitButton != null) _submitButton.clicked -= HandleAuthSubmit;
+        if (_toggleModeButton != null) _toggleModeButton.clicked -= HandleToggleSignInSignUp;
+        if (_forgotPasswordButton != null) _forgotPasswordButton.clicked -= HandleForgotPasswordClick;
+
+        if (_verifySignUpOtpButton != null) _verifySignUpOtpButton.clicked -= HandleVerifySignUpOtp;
+        if (_resendSignUpOtpButton != null) _resendSignUpOtpButton.clicked -= HandleResendSignUpOtp;
+        if (_backFromVerifyButton != null) _backFromVerifyButton.clicked -= HandleBackFromVerifyClick;
+
+        if (_sendResetOtpButton != null) _sendResetOtpButton.clicked -= HandleSendResetOtp;
+        if (_backFromForgotButton != null) _backFromForgotButton.clicked -= HandleBackFromForgotClick;
+
+        if (_confirmResetButton != null) _confirmResetButton.clicked -= HandleConfirmResetPassword;
+        if (_resendResetOtpButton != null) _resendResetOtpButton.clicked -= HandleResendResetOtp;
+        if (_backFromResetButton != null) _backFromResetButton.clicked -= HandleBackFromResetClick;
+    }
+
+    private void HandleAlreadyAccountClick() => OpenAuthModal(AuthViewState.SignIn);
+
+    private void HandleAuthModalBackdropClick(ClickEvent evt)
+    {
+        if (evt.target == _authModalBackdrop)
+            CloseAuthModal();
+    }
+
+    private void HandleRememberMeClick()
+    {
+        CozyUiAudio.PlayClick();
+        _isRememberMeChecked = !_isRememberMeChecked;
+        UpdateRememberMeVisual();
+    }
+
+    private void HandleTogglePasswordVisibility()
+    {
+        _isPasswordVisible = !_isPasswordVisible;
+        if (_passwordInput != null)
+            _passwordInput.isPasswordField = !_isPasswordVisible;
+        if (_passwordEyeSlash != null)
+        {
+            if (_isPasswordVisible)
+                _passwordEyeSlash.AddToClassList("hidden");
+            else
+                _passwordEyeSlash.RemoveFromClassList("hidden");
+        }
+    }
+
+    private void HandleToggleNewPasswordVisibility()
+    {
+        _isNewPasswordVisible = !_isNewPasswordVisible;
+        if (_newPasswordInput != null)
+            _newPasswordInput.isPasswordField = !_isNewPasswordVisible;
+        if (_newPasswordEyeSlash != null)
+        {
+            if (_isNewPasswordVisible)
+                _newPasswordEyeSlash.AddToClassList("hidden");
+            else
+                _newPasswordEyeSlash.RemoveFromClassList("hidden");
+        }
+    }
+
+    private void HandleEmailPlaceholderChanged(ChangeEvent<string> evt)
+        => UpdatePlaceholderVisibility(evt.newValue, _emailPlaceholder);
+
+    private void HandlePasswordPlaceholderChanged(ChangeEvent<string> evt)
+        => UpdatePlaceholderVisibility(evt.newValue, _passwordPlaceholder);
+
+    private void HandleResetEmailPlaceholderChanged(ChangeEvent<string> evt)
+        => UpdatePlaceholderVisibility(evt.newValue, _resetEmailPlaceholder);
+
+    private void HandleEmailInputChanged(ChangeEvent<string> evt)
+    {
+        string current = evt.newValue?.Trim() ?? string.Empty;
+        if (!string.Equals(current, _lastCheckedEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            _isEmailAlreadyRegistered = false;
+            _emailCheckDebounce?.Pause();
+
+            if (_currentState == AuthViewState.SignUp && !_isBusy)
+            {
+                _submitButton?.SetEnabled(true);
+                HideMessage();
+
+                if (IsValidEmailFormat(current))
+                {
+                    _emailCheckDebounce = _emailInput.schedule
+                        .Execute(TriggerAutoCheckEmail)
+                        .StartingIn(450);
+                }
+            }
+        }
+    }
+
+    private void HandleEmailInputFocusOut(FocusOutEvent evt)
+    {
+        _emailCheckDebounce?.Pause();
+        if (_currentState == AuthViewState.SignUp)
+            TriggerAutoCheckEmail();
+    }
+
+    private void HandleForgotPasswordClick()
+    {
+        if (_resetEmailInput != null && _emailInput != null)
+        {
+            _resetEmailInput.value = _emailInput.value;
+            UpdatePlaceholderVisibility(_resetEmailInput.value, _resetEmailPlaceholder);
+        }
+        SwitchViewState(AuthViewState.ForgotPasswordEmail, clearMessage: true);
+    }
+
+    private void HandleBackFromVerifyClick() => SwitchViewState(AuthViewState.SignUp, clearMessage: true);
+    private void HandleBackFromForgotClick() => SwitchViewState(AuthViewState.SignIn, clearMessage: true);
+    private void HandleBackFromResetClick() => SwitchViewState(AuthViewState.ForgotPasswordEmail, clearMessage: true);
 
     private void OpenAuthModal(AuthViewState initialState)
     {
@@ -746,140 +763,6 @@ public class LoginUIController : MonoBehaviour
     {
         if (_isBusy) return;
         _authModalBackdrop?.AddToClassList("hidden");
-    }
-
-    private void OpenExitMenu()
-    {
-        if (_isBusy || _exitMenuBackdrop == null) return;
-        CozyUiAudio.PlayClick();
-
-        ShowExitMainStep();
-        _exitMenuBackdrop.RemoveFromClassList("hidden");
-    }
-
-    private void CloseExitMenu()
-    {
-        if (_isBusy) return;
-        CozyUiAudio.PlayClick();
-        _exitMenuBackdrop?.AddToClassList("hidden");
-    }
-
-    private void ShowExitMainStep()
-    {
-        if (_exitMenuTitleLabel != null)
-            _exitMenuTitleLabel.text = "Menu hệ thống";
-        if (_exitMenuSubtitleLabel != null)
-            _exitMenuSubtitleLabel.text = "Nhấn ESC hoặc Trở lại để tiếp tục";
-
-        _exitMenuNoticeLabel?.AddToClassList("hidden");
-        _exitQuitConfirmSection?.AddToClassList("hidden");
-        _exitMainSection?.RemoveFromClassList("hidden");
-    }
-
-    private void HandleExitSettingsClick()
-    {
-        CozyUiAudio.PlayClick();
-        if (_exitMenuNoticeLabel != null)
-        {
-            _exitMenuNoticeLabel.text = "Cài đặt (Toàn màn hình, FPS, Độ phân giải, Âm thanh) sẽ được bổ sung sau.";
-            _exitMenuNoticeLabel.RemoveFromClassList("hidden");
-        }
-    }
-
-    // Bước 2: Chỉ hiện thông báo hỏi đăng xuất khi người dùng bấm "Thoát chương trình"
-    private void HandleExitQuitClick()
-    {
-        if (_isBusy) return;
-
-        bool isSignedIn = AuthService.HasActiveOrSavedSession();
-        if (!isSignedIn)
-        {
-            // Chưa đăng nhập -> thoát thẳng
-            QuitApplication();
-            return;
-        }
-
-        CozyUiAudio.PlayClick();
-        string email = AuthService.GetActiveOrSavedEmail();
-
-        if (_exitMenuTitleLabel != null)
-            _exitMenuTitleLabel.text = "Xác nhận thoát";
-        if (_exitMenuSubtitleLabel != null)
-            _exitMenuSubtitleLabel.text = "Bạn đang đăng nhập trên thiết bị này";
-
-        if (_exitQuitConfirmText != null)
-        {
-            _exitQuitConfirmText.text = string.IsNullOrEmpty(email)
-                ? "Tài khoản hiện vẫn chưa đăng xuất. Bạn có muốn đăng xuất trước khi thoát chương trình không?"
-                : $"Tài khoản {email} hiện vẫn chưa đăng xuất. Bạn có muốn đăng xuất trước khi thoát chương trình không?";
-        }
-
-        _exitMainSection?.AddToClassList("hidden");
-        _exitQuitConfirmSection?.RemoveFromClassList("hidden");
-    }
-
-    // Chọn "Có, đăng xuất & Thoát" -> Xóa phiên đăng nhập rồi thoát
-    private async void HandleSignOutAndQuit()
-    {
-        if (_isBusy) return;
-        _isBusy = true;
-        CozyUiAudio.PlayClick();
-
-        if (_exitSignOutAndQuitButton != null)
-        {
-            _exitSignOutAndQuitButton.SetEnabled(false);
-            _exitSignOutAndQuitButton.text = "Đang đăng xuất...";
-        }
-
-        try
-        {
-            if (FocusSessionService.GetRegisteredClient() != null)
-            {
-                var authService = new AuthService();
-                await authService.SignOutAsync();
-            }
-            else
-            {
-                AuthService.ClearSavedSessionStatic();
-            }
-
-            RefreshAccountStatusBar();
-        }
-        finally
-        {
-            _isBusy = false;
-            QuitApplication(playSound: false);
-        }
-    }
-
-    // Chọn "Không, giữ tài khoản & Thoát" -> Giữ nguyên phiên đăng nhập và thoát chương trình
-    private void HandleKeepSessionAndQuit()
-    {
-        if (_isBusy) return;
-
-        // Bảo toàn phiên hiện tại xuống PlayerPrefs nếu đang có session trong RAM
-        if (FocusSessionService.GetRegisteredClient() != null)
-        {
-            var authService = new AuthService();
-            string email = AuthService.GetActiveOrSavedEmail();
-            authService.SaveCurrentSession(true, email);
-        }
-
-        QuitApplication(playSound: true);
-    }
-
-    private void QuitApplication(bool playSound = true)
-    {
-        if (playSound)
-            CozyUiAudio.PlayClick();
-
-        Debug.Log("[VNU Focus] Thoát chương trình theo yêu cầu người dùng.");
-
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
     }
 
     private void SwitchViewState(AuthViewState newState, bool clearMessage)
@@ -1235,7 +1118,7 @@ public class LoginUIController : MonoBehaviour
         try
         {
             var authService = new AuthService();
-            await authService.SignUpAsync(_pendingEmail, _pendingPassword);
+            await authService.SignUpAsync(_pendingEmail, _pendingPassword, checkDuplicateBeforeSignUp: false);
             ShowMessage("Đã gửi lại mã xác minh mới!", isSuccess: true);
         }
         catch (Exception ex)

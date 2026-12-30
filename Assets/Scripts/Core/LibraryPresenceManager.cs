@@ -37,6 +37,7 @@ namespace CozyFocus.Core
         public string CurrentChannelName => roomChannelName;
         public bool IsJoined => _transport != null && _transport.IsJoined;
         public bool IsUsingMockTransport { get; private set; }
+        public bool IsRoomFullBlocked => _isRoomFullBlocked;
         public string LocalUserId { get; private set; } = string.Empty;
         public string LocalStudentName { get; private set; } = "Sinh viên";
 
@@ -59,8 +60,12 @@ namespace CozyFocus.Core
         private bool _hasPendingSnapshot;
         private float _nextApplyTime;
         private bool _checkedInitialCapacity;
-        private bool _retrackRequested;
+        private bool _isRoomFullBlocked;
+        private float _initialCapacityCheckDeadline;
+        private int _retrackRequested;
         private bool _isLeaving;
+        private bool _useMockForSession;
+        private bool _isVacatingSeat;
         private int? _localClaimedSeatId;
         private float _lastSeatClaimUnscaledTime = -99f;
         private string? _lastRejectionToastOverride;
@@ -72,7 +77,10 @@ namespace CozyFocus.Core
         {
             if (Instance != null && Instance != this)
             {
-                Destroy(gameObject);
+                if (Application.isPlaying)
+                    Destroy(gameObject);
+                else
+                    DestroyImmediate(gameObject);
                 return;
             }
 
@@ -88,6 +96,10 @@ namespace CozyFocus.Core
         private void OnEnable()
         {
             _isLeaving = false;
+            _useMockForSession = false;
+            _isRoomFullBlocked = false;
+            _checkedInitialCapacity = false;
+            _initialCapacityCheckDeadline = 0f;
             SubscribeFocusSession();
             _cts = new CancellationTokenSource();
             _ = ConnectAndTrackIdleAsync(_cts.Token);
@@ -121,9 +133,8 @@ namespace CozyFocus.Core
 
         private void Update()
         {
-            if (_retrackRequested)
+            if (Interlocked.Exchange(ref _retrackRequested, 0) == 1)
             {
-                _retrackRequested = false;
                 _ = RetrackLastPayloadAsync();
             }
 
@@ -161,6 +172,11 @@ namespace CozyFocus.Core
         {
             _lastRejectionToastOverride = null;
             if (seatId <= 0) return false;
+            if (_isRoomFullBlocked)
+            {
+                _lastRejectionToastOverride = $"Thư viện đã đủ {Registry.MaxCapacity} người đang học.";
+                return false;
+            }
             if (Registry.IsSeatMine(seatId)) return true;
             if (!Registry.IsSeatFree(seatId)) return false;
 
@@ -195,10 +211,26 @@ namespace CozyFocus.Core
         {
             if (seatId <= 0) return;
 
+            if (_isRoomFullBlocked)
+            {
+                _lastRejectionToastOverride = $"Thư viện đã đủ {Registry.MaxCapacity} người đang học.";
+                NotifySeatOccupied(seatId);
+                OnLocalSeatForceVacated?.Invoke();
+                return;
+            }
+
             if (!Registry.IsSeatFree(seatId) && !Registry.IsSeatMine(seatId))
             {
                 NotifySeatOccupied(seatId);
                 OnLocalSeatForceVacated?.Invoke();
+                return;
+            }
+
+            if (Registry.IsSeatMine(seatId)
+                && _localClaimedSeatId == seatId
+                && _lastTrackedPayload != null
+                && _lastTrackedPayload.SeatId == seatId)
+            {
                 return;
             }
 
@@ -213,14 +245,29 @@ namespace CozyFocus.Core
         /// <summary>Sự kiện #3: Rời ghế (gửi Track với seat_id=null, status="idle", sat_at=null).</summary>
         public void VacateSeat()
         {
-            bool wasSeated = _localClaimedSeatId.HasValue || Registry.MySeatId.HasValue;
-            _localClaimedSeatId = null;
+            if (_isVacatingSeat) return;
 
-            SeatPresencePayload payload = SeatPresencePayload.CreateIdle(LocalUserId, LocalStudentName);
-            _lastTrackedPayload = payload;
+            bool hadLocalClaim = _localClaimedSeatId.HasValue;
+            bool wasSeated = hadLocalClaim || Registry.MySeatId.HasValue;
 
-            if (wasSeated && IsJoined)
-                _ = TrackPayloadAsync(payload);
+            _isVacatingSeat = true;
+            try
+            {
+                _localClaimedSeatId = null;
+
+                SeatPresencePayload payload = SeatPresencePayload.CreateIdle(LocalUserId, LocalStudentName);
+                _lastTrackedPayload = payload;
+
+                if (wasSeated && IsJoined)
+                    _ = TrackPayloadAsync(payload);
+
+                if (hadLocalClaim)
+                    OnLocalSeatForceVacated?.Invoke();
+            }
+            finally
+            {
+                _isVacatingSeat = false;
+            }
         }
 
         /// <summary>Sự kiện #4: Gọi từ LogoutHudController trước khi SignOutAsync để nhả ghế ngay lập tức.</summary>
@@ -233,8 +280,11 @@ namespace CozyFocus.Core
         public async Task LeaveAsync()
         {
             _isLeaving = true;
+            IsUsingMockTransport = false;
             _localClaimedSeatId = null;
             _lastTrackedPayload = null;
+            Interlocked.Exchange(ref _retrackRequested, 0);
+            DrainPendingSnapshots();
 
             ISeatPresenceTransport? transport = _transport;
             _transport = null;
@@ -261,43 +311,85 @@ namespace CozyFocus.Core
 
         private async Task ConnectAndTrackIdleAsync(CancellationToken ct)
         {
-            ResolveLocalIdentity();
-            Registry.SetLocalUserId(LocalUserId);
-
-            ISeatPresenceTransport transport = CreateTransport();
-            _transport = transport;
-            AttachTransportEvents(transport);
-
             try
             {
-                await transport.JoinAsync(roomChannelName, LocalUserId, ct);
-                if (ct.IsCancellationRequested || this == null) return;
+                if (!forceMockTransport && !_useMockForSession)
+                {
+                    float waited = 0f;
+                    while (SupabaseManager.Instance != null
+                        && !SupabaseManager.Instance.IsInitialized
+                        && waited < 5f)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        await Task.Delay(100, ct);
+                        waited += 0.1f;
+                    }
+                }
 
-                // Sự kiện #1: Vào phòng → Track trạng thái "idle" (chưa ngồi ghế)
-                SeatPresencePayload idlePayload = SeatPresencePayload.CreateIdle(LocalUserId, LocalStudentName);
-                _lastTrackedPayload = idlePayload;
-                await transport.TrackAsync(idlePayload, ct);
+                if (ct.IsCancellationRequested || this == null || !isActiveAndEnabled || _isLeaving)
+                    return;
+
+                ResolveLocalIdentity();
+                Registry.SetLocalUserId(LocalUserId);
+
+                ISeatPresenceTransport transport = CreateTransport();
+                _transport = transport;
+                AttachTransportEvents(transport);
+
+                try
+                {
+                    await transport.JoinAsync(roomChannelName, LocalUserId, ct);
+                    if (ct.IsCancellationRequested || this == null || !isActiveAndEnabled || _isLeaving)
+                    {
+                        await CleanupSpecificTransportAsync(transport);
+                        return;
+                    }
+
+                    _initialCapacityCheckDeadline = Time.unscaledTime + 3f;
+
+                    // Sự kiện #1: Vào phòng → Track trạng thái "idle" (chưa ngồi ghế)
+                    SeatPresencePayload idlePayload = SeatPresencePayload.CreateIdle(LocalUserId, LocalStudentName);
+                    _lastTrackedPayload = idlePayload;
+                    await transport.TrackAsync(idlePayload, ct);
+
+                    if (ct.IsCancellationRequested || this == null || !isActiveAndEnabled || _isLeaving)
+                    {
+                        await CleanupSpecificTransportAsync(transport);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    await CleanupSpecificTransportAsync(transport);
+                }
+                catch (Exception ex)
+                {
+                    await CleanupSpecificTransportAsync(transport);
+                    Debug.LogWarning($"[LibraryPresenceManager] Không thể kết nối Presence: {ex.Message}");
+                    if (!ct.IsCancellationRequested
+                        && this != null
+                        && isActiveAndEnabled
+                        && !_isLeaving
+                        && fallbackToMockWhenOffline
+                        && !IsUsingMockTransport
+                        && !_useMockForSession)
+                    {
+                        Debug.Log("[LibraryPresenceManager] Chuyển sang MockSeatPresenceTransport để xem offline.");
+                        CleanupTransportSync();
+                        _useMockForSession = true;
+                        await ConnectAndTrackIdleAsync(ct);
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
-                // Scene unloaded while connecting
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[LibraryPresenceManager] Không thể kết nối Presence: {ex.Message}");
-                if (this != null && fallbackToMockWhenOffline && !IsUsingMockTransport)
-                {
-                    Debug.Log("[LibraryPresenceManager] Chuyển sang MockSeatPresenceTransport để xem offline.");
-                    CleanupTransportSync();
-                    forceMockTransport = true;
-                    await ConnectAndTrackIdleAsync(ct);
-                }
+                // Cancelled while waiting for Supabase initialization
             }
         }
 
         private ISeatPresenceTransport CreateTransport()
         {
-            bool hasLiveSupabase = !forceMockTransport
+            bool useMock = forceMockTransport || _useMockForSession;
+            bool hasLiveSupabase = !useMock
                 && SupabaseManager.Instance != null
                 && SupabaseManager.Instance.IsInitialized
                 && SupabaseManager.Instance.Client?.Auth?.CurrentUser != null;
@@ -308,7 +400,7 @@ namespace CozyFocus.Core
                 return new SupabaseSeatPresenceTransport(() => SupabaseManager.Instance != null ? SupabaseManager.Instance.Client : null);
             }
 
-            if (fallbackToMockWhenOffline || forceMockTransport)
+            if (fallbackToMockWhenOffline || useMock)
             {
                 IsUsingMockTransport = true;
                 return new MockSeatPresenceTransport(seedSimulatedPeers: true);
@@ -316,6 +408,45 @@ namespace CozyFocus.Core
 
             IsUsingMockTransport = false;
             return new SupabaseSeatPresenceTransport(() => SupabaseManager.Instance != null ? SupabaseManager.Instance.Client : null);
+        }
+
+        private async Task CleanupSpecificTransportAsync(ISeatPresenceTransport transport)
+        {
+            if (_transport == transport)
+                _transport = null;
+
+            DetachTransportEvents(transport);
+            try
+            {
+                await transport.LeaveAsync();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LibraryPresenceManager] Cleanup transport warning: {ex.Message}");
+            }
+            transport.Dispose();
+        }
+
+        private async Task ReleaseTransportOnlyOnRoomFullAsync()
+        {
+            ISeatPresenceTransport? transport = _transport;
+            _transport = null;
+            _lastTrackedPayload = null;
+            Interlocked.Exchange(ref _retrackRequested, 0);
+            DrainPendingSnapshots();
+
+            if (transport == null) return;
+
+            DetachTransportEvents(transport);
+            try
+            {
+                await transport.LeaveAsync();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LibraryPresenceManager] Room-full leave warning: {ex.Message}");
+            }
+            transport.Dispose();
         }
 
         private async Task TrackPayloadAsync(SeatPresencePayload payload)
@@ -348,15 +479,30 @@ namespace CozyFocus.Core
             IReadOnlyList<SeatPresencePayload> effectiveSnapshot = EnsureLocalPresenceIncluded(snapshot);
             Registry.ApplyPresenceSnapshot(effectiveSnapshot, _localClaimedSeatId, out bool lostConflict);
 
-            if (!_checkedInitialCapacity)
+            if (!_checkedInitialCapacity && !_isRoomFullBlocked && snapshot.Count > 0)
             {
-                _checkedInitialCapacity = true;
                 if (Registry.IsOverCapacityForLocalUser())
                 {
+                    _checkedInitialCapacity = true;
+                    _isRoomFullBlocked = true;
+
+                    if (_localClaimedSeatId.HasValue)
+                    {
+                        _localClaimedSeatId = null;
+                        OnLocalSeatForceVacated?.Invoke();
+                    }
+
                     OnToastMessage?.Invoke($"Thư viện đã đủ {Registry.MaxCapacity} người đang học.");
                     OnRoomFull?.Invoke();
-                    _ = LeaveAsync();
+                    _ = ReleaseTransportOnlyOnRoomFullAsync();
                     return;
+                }
+
+                if (Registry.OtherUsersCount > 0
+                    || IsUsingMockTransport
+                    || (_initialCapacityCheckDeadline > 0f && Time.unscaledTime >= _initialCapacityCheckDeadline))
+                {
+                    _checkedInitialCapacity = true;
                 }
             }
 
@@ -384,7 +530,7 @@ namespace CozyFocus.Core
         /// </summary>
         private IReadOnlyList<SeatPresencePayload> EnsureLocalPresenceIncluded(IReadOnlyList<SeatPresencePayload> snapshot)
         {
-            if (_isLeaving || !IsJoined || _lastTrackedPayload == null || string.IsNullOrWhiteSpace(LocalUserId))
+            if (_isLeaving || _isRoomFullBlocked || !IsJoined || _lastTrackedPayload == null || string.IsNullOrWhiteSpace(LocalUserId))
                 return snapshot;
 
             for (int i = 0; i < snapshot.Count; i++)
@@ -408,7 +554,7 @@ namespace CozyFocus.Core
 
         private void HandleTransportReconnected()
         {
-            _retrackRequested = true;
+            Interlocked.Exchange(ref _retrackRequested, 1);
         }
 
         private void HandleTransportError(string message)
@@ -445,11 +591,21 @@ namespace CozyFocus.Core
                 transport.Dispose();
             }
 
+            DrainPendingSnapshots();
+            Interlocked.Exchange(ref _retrackRequested, 0);
+            IsUsingMockTransport = false;
             _checkedInitialCapacity = false;
+            _isRoomFullBlocked = false;
+            _initialCapacityCheckDeadline = 0f;
             _hasPendingSnapshot = false;
             _latestBufferedSnapshot = null;
             _localClaimedSeatId = null;
             _lastTrackedPayload = null;
+        }
+
+        private void DrainPendingSnapshots()
+        {
+            while (_pendingSnapshots.TryDequeue(out _)) { }
         }
 
         // =====================================================================

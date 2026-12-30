@@ -17,7 +17,10 @@ public enum CozyIconType
     Stop,
     Chair,
     Sparkle,
-    Logout
+    Logout,
+    Leaf,
+    ReturnArrow,
+    Power
 }
 
 /// <summary>
@@ -126,6 +129,15 @@ public static class CozyIconBinder
                 break;
             case CozyIconType.Logout:
                 DrawLogout(p, P, size, state.Primary);
+                break;
+            case CozyIconType.Leaf:
+                DrawLeaf(p, P, size, state.Primary);
+                break;
+            case CozyIconType.ReturnArrow:
+                DrawReturnArrow(p, P, size, state.Primary);
+                break;
+            case CozyIconType.Power:
+                DrawPower(p, P, size, state.Primary);
                 break;
         }
     }
@@ -372,6 +384,55 @@ public static class CozyIconBinder
         p.MoveTo(P(0.67f, 0.36f));
         p.LineTo(P(0.80f, 0.50f));
         p.LineTo(P(0.67f, 0.64f));
+        p.Stroke();
+    }
+
+    private static void DrawLeaf(Painter2D p, Func<float, float, Vector2> P, float size, Color color)
+    {
+        p.fillColor = color;
+        p.strokeColor = color;
+        p.lineWidth = Mathf.Max(1.3f, size * 0.09f);
+
+        p.BeginPath();
+        p.MoveTo(P(0.22f, 0.78f));
+        p.BezierCurveTo(P(0.16f, 0.42f), P(0.42f, 0.16f), P(0.84f, 0.16f));
+        p.BezierCurveTo(P(0.82f, 0.58f), P(0.56f, 0.82f), P(0.22f, 0.78f));
+        p.ClosePath();
+        p.Fill();
+
+        p.BeginPath();
+        p.MoveTo(P(0.16f, 0.84f));
+        p.LineTo(P(0.56f, 0.44f));
+        p.Stroke();
+    }
+
+    private static void DrawReturnArrow(Painter2D p, Func<float, float, Vector2> P, float size, Color color)
+    {
+        p.strokeColor = color;
+        p.lineWidth = Mathf.Max(1.7f, size * 0.11f);
+        p.BeginPath();
+        p.MoveTo(P(0.22f, 0.42f));
+        p.LineTo(P(0.64f, 0.42f));
+        p.Arc(P(0.64f, 0.58f), size * 0.16f, Angle.Degrees(-90f), Angle.Degrees(90f), ArcDirection.Clockwise);
+        p.LineTo(P(0.28f, 0.74f));
+
+        p.MoveTo(P(0.38f, 0.25f));
+        p.LineTo(P(0.20f, 0.42f));
+        p.LineTo(P(0.38f, 0.59f));
+        p.Stroke();
+    }
+
+    private static void DrawPower(Painter2D p, Func<float, float, Vector2> P, float size, Color color)
+    {
+        p.strokeColor = color;
+        p.lineWidth = Mathf.Max(1.7f, size * 0.11f);
+        p.BeginPath();
+        p.Arc(P(0.50f, 0.54f), size * 0.29f, Angle.Degrees(-50f), Angle.Degrees(230f), ArcDirection.Clockwise);
+        p.Stroke();
+
+        p.BeginPath();
+        p.MoveTo(P(0.50f, 0.16f));
+        p.LineTo(P(0.50f, 0.50f));
         p.Stroke();
     }
 }

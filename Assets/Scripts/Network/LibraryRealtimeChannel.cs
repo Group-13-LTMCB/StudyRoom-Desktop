@@ -26,6 +26,7 @@ namespace CozyFocus.Network
         private static readonly Dictionary<string, LibraryRealtimeChannel> Channels = new(StringComparer.Ordinal);
 
         private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
+        private readonly object _refLock = new();
 
         public string ChannelName { get; }
         public RealtimeChannel? Channel { get; private set; }
@@ -36,10 +37,25 @@ namespace CozyFocus.Network
         /// <summary>Phát khi channel tự kết nối lại thành công sau khi từng bị ngắt.</summary>
         public event Action? OnResubscribed;
 
+        private IRealtimeClient<RealtimeSocket, RealtimeChannel>? _realtimeClient;
         private int _refCount;
-        private bool _hasJoinedOnce;
-        private bool _wasDisconnectedAfterJoin;
+        private volatile bool _hasJoinedOnce;
+        private volatile bool _wasDisconnectedAfterJoin;
         private IRealtimeChannel.StateChangedHandler? _stateHandler;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticRegistry()
+        {
+            List<LibraryRealtimeChannel> snapshot;
+            lock (RegistryLock)
+            {
+                snapshot = new List<LibraryRealtimeChannel>(Channels.Values);
+                Channels.Clear();
+            }
+
+            for (int i = 0; i < snapshot.Count; i++)
+                snapshot[i].ReleaseAllOnReset();
+        }
 
         private LibraryRealtimeChannel(string channelName)
         {
@@ -66,7 +82,7 @@ namespace CozyFocus.Network
         /// <summary>
         /// Mượn channel chung. Nếu chưa subscribe thì đăng ký cả Broadcast + Presence rồi mới Subscribe.
         /// </summary>
-        public async Task<LibraryRealtimeChannel> AcquireAsync(
+        public Task<LibraryRealtimeChannel> AcquireAsync(
             Supabase.Client client,
             string? presenceKey = null,
             CancellationToken ct = default)
@@ -74,18 +90,37 @@ namespace CozyFocus.Network
             if (client is null)
                 throw new ArgumentNullException(nameof(client));
 
-            await _lifecycleLock.WaitAsync(ct);
+            string resolvedKey = !string.IsNullOrWhiteSpace(presenceKey)
+                ? presenceKey.Trim()
+                : client.Auth?.CurrentUser?.Id ?? Guid.NewGuid().ToString("N");
+
+            return AcquireWithRealtimeAsync(client.Realtime, resolvedKey, ct);
+        }
+
+        public async Task<LibraryRealtimeChannel> AcquireWithRealtimeAsync(
+            IRealtimeClient<RealtimeSocket, RealtimeChannel> realtimeClient,
+            string? presenceKey = null,
+            CancellationToken ct = default)
+        {
+            if (realtimeClient is null)
+                throw new ArgumentNullException(nameof(realtimeClient));
+
+            await _lifecycleLock.WaitAsync(ct).ConfigureAwait(false);
             try
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (Channel == null || Channel.IsClosed)
+                if (Channel == null || Channel.IsClosed || !ReferenceEquals(_realtimeClient, realtimeClient))
                 {
+                    if (Channel != null)
+                        CleanupChannelLocked();
+
                     string resolvedKey = !string.IsNullOrWhiteSpace(presenceKey)
                         ? presenceKey.Trim()
-                        : client.Auth?.CurrentUser?.Id ?? Guid.NewGuid().ToString("N");
+                        : Guid.NewGuid().ToString("N");
 
-                    Channel = client.Realtime.Channel(ChannelName);
+                    _realtimeClient = realtimeClient;
+                    Channel = realtimeClient.Channel(ChannelName);
                     Broadcast = Channel.Register<BaseBroadcast<ChatBroadcastPayload>>(
                         broadcastSelf: true,
                         broadcastAck: false);
@@ -96,24 +131,28 @@ namespace CozyFocus.Network
                     _stateHandler = HandleChannelStateChanged;
                     Channel.AddStateChangedHandler(_stateHandler);
 
-                    await Channel.Subscribe();
+                    await Channel.Subscribe().ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
                     _hasJoinedOnce = true;
 
                     Debug.Log($"[LibraryRealtimeChannel] Subscribed shared channel '{ChannelName}' (presenceKey={resolvedKey}).");
                 }
                 else if (!Channel.IsJoined && !Channel.IsJoining)
                 {
-                    await Channel.Subscribe();
+                    await Channel.Subscribe().ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
                     _hasJoinedOnce = true;
                 }
 
-                _refCount++;
+                lock (_refLock)
+                {
+                    _refCount++;
+                }
                 return this;
             }
             catch
             {
-                if (_refCount == 0)
-                    CleanupChannelLocked();
+                CleanupIfUnreferencedLocked();
                 throw;
             }
             finally
@@ -123,29 +162,121 @@ namespace CozyFocus.Network
         }
 
         /// <summary>
-        /// Trả lại một tham chiếu mượn channel. Chỉ <c>Unsubscribe()</c> khi không còn bên nào giữ.
+        /// Trả lại một tham chiếu mượn channel (không block main thread nếu AcquireAsync đang chạy).
+        /// Chỉ <c>Unsubscribe()</c> khi không còn bên nào giữ.
         /// </summary>
         public void Release()
         {
-            _lifecycleLock.Wait();
-            try
+            bool shouldCleanup;
+            lock (_refLock)
             {
                 if (_refCount > 0)
                     _refCount--;
+                shouldCleanup = _refCount == 0;
+            }
 
-                if (_refCount == 0)
+            if (!shouldCleanup)
+                return;
+
+            // Never block caller thread (e.g. Unity main thread) waiting for an in-flight Subscribe().
+            if (_lifecycleLock.Wait(0))
+            {
+                try
                 {
-                    CleanupChannelLocked();
-                    lock (RegistryLock)
-                    {
-                        Channels.Remove(ChannelName);
-                    }
+                    CleanupIfUnreferencedLocked();
                 }
+                finally
+                {
+                    _lifecycleLock.Release();
+                }
+            }
+            else
+            {
+                _ = ReleaseDeferredAsync();
+            }
+        }
+
+        /// <summary>
+        /// Trả lại một tham chiếu mượn channel bất đồng bộ.
+        /// </summary>
+        public async Task ReleaseAsync()
+        {
+            bool shouldCleanup;
+            lock (_refLock)
+            {
+                if (_refCount > 0)
+                    _refCount--;
+                shouldCleanup = _refCount == 0;
+            }
+
+            if (!shouldCleanup)
+                return;
+
+            await _lifecycleLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                CleanupIfUnreferencedLocked();
             }
             finally
             {
                 _lifecycleLock.Release();
             }
+        }
+
+        private async Task ReleaseDeferredAsync()
+        {
+            try
+            {
+                await _lifecycleLock.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    CleanupIfUnreferencedLocked();
+                }
+                finally
+                {
+                    _lifecycleLock.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LibraryRealtimeChannel] Deferred release warning '{ChannelName}': {ex.Message}");
+            }
+        }
+
+        private void ReleaseAllOnReset()
+        {
+            lock (_refLock)
+            {
+                _refCount = 0;
+            }
+
+            if (_lifecycleLock.Wait(0))
+            {
+                try
+                {
+                    CleanupChannelLocked();
+                }
+                finally
+                {
+                    _lifecycleLock.Release();
+                }
+            }
+            else
+            {
+                _ = ReleaseDeferredAsync();
+            }
+        }
+
+        private void CleanupIfUnreferencedLocked()
+        {
+            bool unreferenced;
+            lock (_refLock)
+            {
+                unreferenced = _refCount == 0;
+            }
+
+            if (unreferenced)
+                CleanupChannelLocked();
         }
 
         private void HandleChannelStateChanged(IRealtimeChannel sender, Constants.ChannelState state)
@@ -169,16 +300,38 @@ namespace CozyFocus.Network
 
         private void CleanupChannelLocked()
         {
+            RealtimeChannel? oldChannel = Channel;
+            IRealtimeClient<RealtimeSocket, RealtimeChannel>? oldRealtimeClient = _realtimeClient;
+            IRealtimeChannel.StateChangedHandler? oldHandler = _stateHandler;
+
             try
             {
-                if (Channel != null && _stateHandler != null)
-                    Channel.RemoveStateChangedHandler(_stateHandler);
+                if (oldChannel != null && oldHandler != null)
+                    oldChannel.RemoveStateChangedHandler(oldHandler);
 
-                Channel?.Unsubscribe();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[LibraryRealtimeChannel] Error during Unsubscribe '{ChannelName}': {ex.Message}");
+                if (oldChannel != null)
+                {
+                    try
+                    {
+                        oldChannel.Unsubscribe();
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[LibraryRealtimeChannel] Error during Unsubscribe '{ChannelName}': {ex.Message}");
+                    }
+
+                    if (oldRealtimeClient != null)
+                    {
+                        try
+                        {
+                            oldRealtimeClient.Remove(oldChannel);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.LogWarning($"[LibraryRealtimeChannel] Error during Remove '{ChannelName}': {ex.Message}");
+                        }
+                    }
+                }
             }
             finally
             {
@@ -186,6 +339,7 @@ namespace CozyFocus.Network
                 Broadcast = null;
                 Presence = null;
                 Channel = null;
+                _realtimeClient = null;
                 _hasJoinedOnce = false;
                 _wasDisconnectedAfterJoin = false;
             }

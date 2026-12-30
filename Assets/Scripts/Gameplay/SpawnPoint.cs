@@ -16,6 +16,12 @@ namespace CozyFocus.Gameplay
 
         private static string _pendingSpawnId;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            _pendingSpawnId = null;
+        }
+
         public string SpawnId => string.IsNullOrWhiteSpace(spawnId) ? DefaultSpawnId : spawnId.Trim();
 
         public static string PendingSpawnId => _pendingSpawnId;

@@ -41,7 +41,7 @@ namespace CozyFocus.Editor
         private const string TinyTreatsFbxPath = "Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx(unity)/monstera_plant_medium_potted.fbx";
         private const string TinyTreatsFbxFallbackPath = "Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx/monstera_plant_medium_potted.fbx";
         private const string TinyTreatsTexPath = "Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/Textures/tiny_treats_texture_1.png";
-        private const string UltimateObjDir = "Assets/Ultimate House Interior Pack - June 2020/OBJ/";
+        private const string UltimateFbxDir = "Assets/Ultimate House Interior Pack - June 2020/FBX/";
         private const string MiniSimpleCharPrefabPath = "Assets/Mini Simple Characters Demo/Prefabs/mini simple demo_01.prefab";
         private const string MiniSimpleCharTexPath = "Assets/Mini Simple Characters Demo/Materials/Mini Simple Characters_texture.png";
         private const string MiniCharCtrlPath = "Assets/Art/Materials/DormRoom3D/DormPlayer_MiniSimple.controller";
@@ -289,10 +289,11 @@ namespace CozyFocus.Editor
             }
 
             // Exit Door on Right Wall (Z = -2.20) -> opens Campus Map to return to DormRoom
-            GameObject doorPrefab = LoadAssetAtPath(UltimateObjDir + "Door_1.obj") ?? LoadAssetAtPath(KenneyFbxDir + "doorwayFront.fbx");
+            GameObject doorPrefab = LoadAssetAtPath(UltimateFbxDir + "Door_1.fbx") ?? LoadAssetAtPath(KenneyFbxDir + "doorwayFront.fbx");
             if (doorPrefab != null)
             {
-                GameObject door = InstantiatePrefab(doorPrefab, furnParent, "LibraryDoor_Exit");
+                GameObject door = CreateChild(furnParent, "LibraryDoor_Exit");
+                InstantiatePrefab(doorPrefab, door.transform, "LibraryDoor_Model");
                 door.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
                 ScaleToTargetHeight(door, 2.22f);
                 PlaceOnFloor(door, new Vector3(HalfW + 0.08f, 0f, -2.20f));
@@ -612,6 +613,7 @@ namespace CozyFocus.Editor
                     RuntimeAnimatorController ctrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(MiniCharCtrlPath);
                     if (ctrl != null) anim.runtimeAnimatorController = ctrl;
                     anim.applyRootMotion = false;
+                    anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 }
                 avatarTf = visual.transform;
             }
@@ -990,7 +992,7 @@ namespace CozyFocus.Editor
             atmoSo.ApplyModifiedPropertiesWithoutUndo();
 
             PanelSettings panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
-            PanelSettings menuPanelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/SystemMenuMainPanelSetting .asset") ?? panelSettings;
+            PanelSettings menuPanelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/SystemMenuMainPanelSetting.asset") ?? panelSettings;
 
             // 1. Atmosphere + Music HUD (sortingOrder 95)
             VisualTreeAsset atmoUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/DormAtmosphereHUD.uxml");
@@ -1428,11 +1430,13 @@ namespace CozyFocus.Editor
             {
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", emission.Value * emissionStrength);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             }
             else
             {
                 mat.DisableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", Color.black);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
             }
             EditorUtility.SetDirty(mat);
             return mat;

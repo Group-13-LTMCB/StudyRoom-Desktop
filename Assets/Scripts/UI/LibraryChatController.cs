@@ -90,6 +90,8 @@ namespace CozyFocus.UI
         private readonly Dictionary<string, VisualElement> _messageElements = new();
 
         private CancellationTokenSource? _cts;
+        private int _connectGeneration;
+        private Func<bool, IChatTransport>? _transportFactory;
 
         // ── UI references ───────────────────────────────────────────────────
 
@@ -150,6 +152,7 @@ namespace CozyFocus.UI
 
         private void OnDisable()
         {
+            ++_connectGeneration;
             SetRootVisible(false);
             UnbindUI();
 
@@ -169,6 +172,7 @@ namespace CozyFocus.UI
 
         private void OnDestroy()
         {
+            ++_connectGeneration;
             _cts?.Cancel();
             _cts?.Dispose();
             _cts = null;
@@ -244,6 +248,7 @@ namespace CozyFocus.UI
 
         private async Task ConnectTransportAsync()
         {
+            int gen = ++_connectGeneration;
             _cts?.Cancel();
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
@@ -254,9 +259,13 @@ namespace CozyFocus.UI
             if (previous != null)
                 await DisconnectAndDisposeTransportAsync(previous);
 
+            if (ct.IsCancellationRequested || gen != _connectGeneration || this == null || !isActiveAndEnabled)
+                return;
+
             string channel = _context?.RoomChannelName ?? _defaultRoomChannel;
             if (string.IsNullOrWhiteSpace(channel)) channel = _defaultRoomChannel;
 
+            IChatTransport? transport = null;
             try
             {
                 bool useMock = _useMockTransport;
@@ -268,9 +277,14 @@ namespace CozyFocus.UI
                         && waited < 5f)
                     {
                         ct.ThrowIfCancellationRequested();
+                        if (gen != _connectGeneration || this == null || !isActiveAndEnabled)
+                            return;
                         await Task.Delay(100, ct);
                         waited += 0.1f;
                     }
+
+                    if (ct.IsCancellationRequested || gen != _connectGeneration || this == null || !isActiveAndEnabled)
+                        return;
 
                     if (SupabaseManager.Instance == null
                         || !SupabaseManager.Instance.IsInitialized
@@ -281,10 +295,12 @@ namespace CozyFocus.UI
                     }
                 }
 
-                IChatTransport transport = useMock
-                    ? new MockChatTransport(simulateSelfEcho: true)
-                    : new SupabaseBroadcastChatTransport(
-                        () => SupabaseManager.Instance?.Client);
+                transport = _transportFactory != null
+                    ? _transportFactory(useMock)
+                    : (useMock
+                        ? new MockChatTransport(simulateSelfEcho: true)
+                        : new SupabaseBroadcastChatTransport(
+                            () => SupabaseManager.Instance?.Client));
 
                 transport.OnMessageReceived += OnMessageReceived;
                 transport.OnTransportError  += OnTransportError;
@@ -292,10 +308,11 @@ namespace CozyFocus.UI
 
                 await transport.ConnectAsync(channel, ct);
 
-                if (ct.IsCancellationRequested || !isActiveAndEnabled)
+                if (ct.IsCancellationRequested || gen != _connectGeneration || this == null || !isActiveAndEnabled)
                 {
                     if (_transport == transport) _transport = null;
                     await DisconnectAndDisposeTransportAsync(transport);
+                    transport = null;
                     return;
                 }
 
@@ -303,10 +320,20 @@ namespace CozyFocus.UI
             }
             catch (OperationCanceledException)
             {
+                if (transport != null)
+                {
+                    if (_transport == transport) _transport = null;
+                    await DisconnectAndDisposeTransportAsync(transport);
+                }
                 Debug.Log("[LibraryChatController] ConnectAsync cancelled.");
             }
             catch (Exception ex)
             {
+                if (transport != null)
+                {
+                    if (_transport == transport) _transport = null;
+                    await DisconnectAndDisposeTransportAsync(transport);
+                }
                 Debug.LogError($"[LibraryChatController] ConnectAsync failed: {ex.Message}");
             }
         }
@@ -536,7 +563,7 @@ namespace CozyFocus.UI
             _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
             _inputField.RegisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
 
-            _clickSoundBinder.Bind(doc);
+            _clickSoundBinder.Bind(doc, NameChatRosterBtn);
         }
 
         private void UnbindUI()

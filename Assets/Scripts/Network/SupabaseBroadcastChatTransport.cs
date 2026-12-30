@@ -39,11 +39,15 @@ namespace CozyFocus.Network
 
         // ─────────────────────────── State ───────────────────────────
 
+        private readonly object _stateLock = new();
+
         public bool    IsConnected        { get; private set; }
         public string? CurrentChannelName { get; private set; }
 
         private LibraryRealtimeChannel? _sharedChannel;
         private RealtimeBroadcast<BaseBroadcast<ChatBroadcastPayload>>? _broadcast;
+        private bool _isConnecting;
+        private int  _connectionEpoch;
         private bool _disposed;
 
         // ─────────────────────────── Events ──────────────────────────
@@ -66,55 +70,162 @@ namespace CozyFocus.Network
 
         public async Task ConnectAsync(string roomChannelName, CancellationToken ct = default)
         {
-            if (IsConnected) return;
-
             if (string.IsNullOrWhiteSpace(roomChannelName))
                 throw new ArgumentException("Channel name must not be empty.", nameof(roomChannelName));
 
-            var client = _clientProvider();
-            if (client is null)
-                throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Supabase client is not initialised.");
+            int epoch;
+            lock (_stateLock)
+            {
+                if (_disposed)
+                    throw new ObjectDisposedException(nameof(SupabaseBroadcastChatTransport));
+                if (IsConnected)
+                    return;
+                if (_isConnecting)
+                    throw new InvalidOperationException("[SupabaseBroadcastChatTransport] ConnectAsync is already in progress.");
 
-            ct.ThrowIfCancellationRequested();
+                _isConnecting = true;
+                epoch = _connectionEpoch;
+            }
 
-            // ── Acquire shared Realtime channel (registers both Broadcast & Presence before Subscribe) ──
-            _sharedChannel = await LibraryRealtimeChannel
-                .GetOrCreate(roomChannelName)
-                .AcquireAsync(client, ct: ct);
+            LibraryRealtimeChannel? acquired = null;
+            try
+            {
+                var client = _clientProvider();
+                if (client is null)
+                    throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Supabase client is not initialised.");
 
-            _broadcast = _sharedChannel.Broadcast
-                ?? throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Broadcast was not registered on shared channel.");
-            _broadcast.AddBroadcastEventHandler(HandleBroadcast);
+                ct.ThrowIfCancellationRequested();
 
-            CurrentChannelName = roomChannelName;
-            IsConnected        = true;
+                // ── Acquire shared Realtime channel (registers both Broadcast & Presence before Subscribe) ──
+                acquired = await LibraryRealtimeChannel
+                    .GetOrCreate(roomChannelName)
+                    .AcquireAsync(client, ct: ct)
+                    .ConfigureAwait(false);
 
-            Debug.Log($"[SupabaseBroadcastChatTransport] Joined shared channel: {roomChannelName}");
+                bool aborted;
+                lock (_stateLock)
+                {
+                    aborted = _disposed || ct.IsCancellationRequested || epoch != _connectionEpoch;
+                    if (aborted)
+                        _isConnecting = false;
+                }
+
+                if (aborted)
+                {
+                    await acquired.ReleaseAsync().ConfigureAwait(false);
+                    acquired = null;
+                    ct.ThrowIfCancellationRequested();
+                    return;
+                }
+
+                RealtimeBroadcast<BaseBroadcast<ChatBroadcastPayload>>? broadcast = acquired.Broadcast;
+                if (broadcast == null)
+                    throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Broadcast was not registered on shared channel.");
+
+                broadcast.AddBroadcastEventHandler(HandleBroadcast);
+
+                lock (_stateLock)
+                {
+                    if (_disposed || epoch != _connectionEpoch)
+                    {
+                        _isConnecting = false;
+                        aborted = true;
+                    }
+                    else
+                    {
+                        _sharedChannel = acquired;
+                        _broadcast = broadcast;
+                        CurrentChannelName = roomChannelName;
+                        IsConnected = true;
+                        _isConnecting = false;
+                    }
+                }
+
+                if (aborted)
+                {
+                    broadcast.RemoveBroadcastEventHandler(HandleBroadcast);
+                    await acquired.ReleaseAsync().ConfigureAwait(false);
+                    acquired = null;
+                    return;
+                }
+
+                acquired = null;
+                Debug.Log($"[SupabaseBroadcastChatTransport] Joined shared channel: {roomChannelName}");
+            }
+            catch
+            {
+                lock (_stateLock)
+                {
+                    _isConnecting = false;
+                }
+
+                if (acquired != null)
+                {
+                    try
+                    {
+                        await acquired.ReleaseAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception releaseEx)
+                    {
+                        Debug.LogWarning($"[SupabaseBroadcastChatTransport] Release after failed ConnectAsync: {releaseEx.Message}");
+                    }
+                }
+
+                throw;
+            }
         }
 
         public async Task SendMessageAsync(ChatMessage message, CancellationToken ct = default)
         {
-            if (!IsConnected || _sharedChannel is null || _broadcast is null)
-                throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Not connected. Call ConnectAsync first.");
+            RealtimeBroadcast<BaseBroadcast<ChatBroadcastPayload>>? broadcast;
+            lock (_stateLock)
+            {
+                if (!IsConnected || _sharedChannel is null || _broadcast is null || _disposed)
+                    throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Not connected. Call ConnectAsync first.");
+                broadcast = _broadcast;
+            }
 
             if (message is null) throw new ArgumentNullException(nameof(message));
 
             ct.ThrowIfCancellationRequested();
 
             var payload = ChatBroadcastPayload.FromChatMessage(message);
-            await _broadcast.Send(BroadcastEvent, payload);
+            bool sent = await broadcast.Send(BroadcastEvent, payload).ConfigureAwait(false);
+            if (!sent)
+            {
+                string err = $"[SupabaseBroadcastChatTransport] Broadcast send returned false for message {message.MessageId}.";
+                Debug.LogWarning(err);
+                OnTransportError?.Invoke(err);
+                return;
+            }
 
             Debug.Log($"[SupabaseBroadcastChatTransport] Broadcast sent → {message.FormatDisplayLine()}");
         }
 
-        public Task DisconnectAsync()
+        public async Task DisconnectAsync()
         {
-            if (!IsConnected || _sharedChannel is null) return Task.CompletedTask;
+            RealtimeBroadcast<BaseBroadcast<ChatBroadcastPayload>>? broadcast;
+            LibraryRealtimeChannel? shared;
+
+            lock (_stateLock)
+            {
+                _connectionEpoch++;
+                broadcast = _broadcast;
+                shared = _sharedChannel;
+                _broadcast = null;
+                _sharedChannel = null;
+                IsConnected = false;
+                CurrentChannelName = null;
+            }
+
+            if (broadcast == null && shared == null)
+                return;
 
             try
             {
-                _broadcast?.RemoveBroadcastEventHandler(HandleBroadcast);
-                _sharedChannel.Release();
+                broadcast?.RemoveBroadcastEventHandler(HandleBroadcast);
+                if (shared != null)
+                    await shared.ReleaseAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -122,52 +233,56 @@ namespace CozyFocus.Network
             }
             finally
             {
-                _broadcast          = null;
-                _sharedChannel      = null;
-                IsConnected        = false;
-                CurrentChannelName = null;
                 Debug.Log("[SupabaseBroadcastChatTransport] Disconnected.");
             }
-
-            return Task.CompletedTask;
         }
 
         // ─────────────────────────── IDisposable ─────────────────────
 
         public void Dispose()
         {
-            if (_disposed) return;
-            _disposed = true;
+            RealtimeBroadcast<BaseBroadcast<ChatBroadcastPayload>>? broadcast;
+            LibraryRealtimeChannel? shared;
 
-            if (IsConnected)
+            lock (_stateLock)
             {
-                // Best-effort synchronous cleanup; can't await in Dispose.
-                try
-                {
-                    _broadcast?.RemoveBroadcastEventHandler(HandleBroadcast);
-                    _sharedChannel?.Release();
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[SupabaseBroadcastChatTransport] Dispose cleanup error: {ex.Message}");
-                }
+                if (_disposed) return;
+                _disposed = true;
+                _connectionEpoch++;
+
+                broadcast = _broadcast;
+                shared = _sharedChannel;
+                _broadcast = null;
+                _sharedChannel = null;
+                IsConnected = false;
+                CurrentChannelName = null;
             }
 
-            _broadcast          = null;
-            _sharedChannel      = null;
-            IsConnected        = false;
-            CurrentChannelName = null;
-            OnMessageReceived  = null;
-            OnTransportError   = null;
+            try
+            {
+                broadcast?.RemoveBroadcastEventHandler(HandleBroadcast);
+                shared?.Release();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SupabaseBroadcastChatTransport] Dispose cleanup error: {ex.Message}");
+            }
+
+            OnMessageReceived = null;
+            OnTransportError  = null;
         }
 
         // ─────────────────────────── Broadcast handler ───────────────
 
         private void HandleBroadcast(IRealtimeBroadcast sender, BaseBroadcast? broadcast)
         {
+            RealtimeBroadcast<BaseBroadcast<ChatBroadcastPayload>>? localBroadcast = _broadcast;
+            if (_disposed || localBroadcast == null)
+                return;
+
             try
             {
-                BaseBroadcast<ChatBroadcastPayload>? currentTyped = _broadcast?.Current();
+                BaseBroadcast<ChatBroadcastPayload>? currentTyped = localBroadcast.Current();
                 BaseBroadcast? effective = broadcast ?? currentTyped;
                 if (effective is null) return;
 

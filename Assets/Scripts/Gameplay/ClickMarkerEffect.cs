@@ -7,7 +7,7 @@ namespace CozyFocus.Gameplay
     /// </summary>
     public class ClickMarkerEffect : MonoBehaviour
     {
-        [SerializeField] private float duration = 0.85f;
+        [SerializeField, Min(0.01f)] private float duration = 0.85f;
         [SerializeField] private float startScale = 0.22f;
         [SerializeField] private float endScale = 0.52f;
         [SerializeField] private float yOffset = 0.03f;
@@ -30,6 +30,16 @@ namespace CozyFocus.Gameplay
                 gameObject.SetActive(false);
         }
 
+        private void OnDestroy()
+        {
+            if (_mat != null)
+            {
+                if (Application.isPlaying) Destroy(_mat);
+                else DestroyImmediate(_mat);
+                _mat = null;
+            }
+        }
+
         public void ShowAt(Vector3 worldPos)
         {
             transform.position = worldPos + new Vector3(0f, yOffset, 0f);
@@ -48,6 +58,12 @@ namespace CozyFocus.Gameplay
         private void Update()
         {
             if (!_active) return;
+
+            if (duration <= 0f)
+            {
+                Hide();
+                return;
+            }
 
             _timer += Time.deltaTime;
             float t = Mathf.Clamp01(_timer / duration);

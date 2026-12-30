@@ -40,7 +40,6 @@ namespace CozyFocus.UI
         {
             if (atmosphere == null) atmosphere = FindFirstObjectByType<DormAtmosphereController>();
             if (focusCamera == null) focusCamera = FindFirstObjectByType<DormFocusCameraController>();
-            if (playerController == null) playerController = FindFirstObjectByType<ClickToMoveController>();
 
             _audioManager = AudioManager.EnsureInstance();
 
@@ -53,8 +52,6 @@ namespace CozyFocus.UI
         {
             Unsubscribe();
             UnbindUi();
-            if (playerController != null)
-                playerController.SetInputLocked(false);
         }
 
         private void BindUi()
@@ -77,12 +74,6 @@ namespace CozyFocus.UI
             _moodButton = root.Q<Button>("btn-cycle-mood");
             _musicButton = root.Q<Button>("btn-toggle-music");
 
-            if (_controlBar != null)
-            {
-                _controlBar.RegisterCallback<PointerEnterEvent>(OnControlBarPointerEnter);
-                _controlBar.RegisterCallback<PointerLeaveEvent>(OnControlBarPointerLeave);
-            }
-
             if (_lampButton != null) _lampButton.clicked += OnLampButtonClicked;
             if (_moodButton != null) _moodButton.clicked += OnMoodButtonClicked;
             if (_musicButton != null) _musicButton.clicked += OnMusicButtonClicked;
@@ -95,12 +86,6 @@ namespace CozyFocus.UI
 
         private void UnbindUi()
         {
-            if (_controlBar != null)
-            {
-                _controlBar.UnregisterCallback<PointerEnterEvent>(OnControlBarPointerEnter);
-                _controlBar.UnregisterCallback<PointerLeaveEvent>(OnControlBarPointerLeave);
-            }
-
             if (_lampButton != null) _lampButton.clicked -= OnLampButtonClicked;
             if (_moodButton != null) _moodButton.clicked -= OnMoodButtonClicked;
             if (_musicButton != null) _musicButton.clicked -= OnMusicButtonClicked;
@@ -141,9 +126,6 @@ namespace CozyFocus.UI
                 _audioManager.OnMuteChanged -= HandleMuteChanged;
             }
         }
-
-        private void OnControlBarPointerEnter(PointerEnterEvent _) => playerController?.SetInputLocked(true);
-        private void OnControlBarPointerLeave(PointerLeaveEvent _) => playerController?.SetInputLocked(false);
 
         private void OnLampButtonClicked()
         {

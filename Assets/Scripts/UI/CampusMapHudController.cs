@@ -60,6 +60,9 @@ namespace CozyFocus.UI
         private float _openedAtUnscaledTime = -10f;
         private float _closedAtUnscaledTime = -10f;
         private System.Func<bool>? _previousEscInterceptor;
+        private bool _hasLastOccupancy;
+        private int _lastOccupiedCount;
+        private int _lastMaxSeats = 20;
 
         private static readonly Color WoodBrown = new Color(0.32f, 0.21f, 0.14f, 1f);
         private static readonly Color LeafTan = new Color(0.72f, 0.56f, 0.39f, 1f);
@@ -81,7 +84,7 @@ namespace CozyFocus.UI
             RestoreEscapeInterceptor();
             UnbindUi();
             if (_isOpen && playerController != null)
-                playerController.SetInputLocked(false);
+                playerController.SetInputLocked(this, false);
         }
 
         private void BindUi()
@@ -170,7 +173,7 @@ namespace CozyFocus.UI
             _backdrop.RemoveFromClassList("hidden");
 
             if (playerController != null)
-                playerController.SetInputLocked(true);
+                playerController.SetInputLocked(this, true);
 
             _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
             SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
@@ -187,7 +190,7 @@ namespace CozyFocus.UI
             _noticeBanner?.AddToClassList("hidden");
 
             if (playerController != null)
-                playerController.SetInputLocked(false);
+                playerController.SetInputLocked(this, false);
 
             RestoreEscapeInterceptor();
         }
@@ -195,8 +198,28 @@ namespace CozyFocus.UI
         /// <summary>Updates live Library occupancy label (ready for Task 4.1 Presence).</summary>
         public void SetLibraryOccupancy(int occupiedCount, int maxSeats = 20)
         {
-            if (_libraryStatusLabel != null)
-                _libraryStatusLabel.text = $"{Mathf.Clamp(occupiedCount, 0, maxSeats)}/{maxSeats} đang học";
+            _hasLastOccupancy = true;
+            _lastOccupiedCount = Mathf.Clamp(occupiedCount, 0, maxSeats);
+            _lastMaxSeats = maxSeats;
+
+            if (_libraryStatusLabel == null) return;
+
+            bool inLibrary = string.Equals(SceneManager.GetActiveScene().name, librarySceneName, System.StringComparison.OrdinalIgnoreCase);
+            if (inLibrary)
+            {
+                _libraryStatusLabel.text = "Đang ở đây";
+                return;
+            }
+
+            _libraryStatusLabel.text = $"{_lastOccupiedCount}/{maxSeats} đang học";
+        }
+
+        public void ShowNotice(string message, bool openModalIfClosed)
+        {
+            if (openModalIfClosed && !_isOpen)
+                OpenModal();
+
+            ShowNotice(message);
         }
 
         private bool HandleEscapeKey()
@@ -224,6 +247,9 @@ namespace CozyFocus.UI
             if (evt.target == _backdrop)
             {
                 evt.StopPropagation();
+                if (playerController == null)
+                    playerController = FindFirstObjectByType<ClickToMoveController>();
+                playerController?.SuppressPointerClickThisFrame();
                 CloseModal();
             }
         }
@@ -238,17 +264,44 @@ namespace CozyFocus.UI
             // Dorm card
             if (_dormStatusLabel != null)
                 _dormStatusLabel.text = inDorm ? "Đang ở đây" : "Phòng riêng";
+            UpdateBadgeVisual(_badgeDorm, _dormStatusLabel, isHere: inDorm);
             _btnGoDorm?.EnableInClassList("hidden", inDorm);
 
             // Library card
-            if (_libraryStatusLabel != null && inLibrary)
-                _libraryStatusLabel.text = "Đang ở đây";
+            if (_libraryStatusLabel != null)
+            {
+                if (inLibrary)
+                    _libraryStatusLabel.text = "Đang ở đây";
+                else if (_hasLastOccupancy)
+                    _libraryStatusLabel.text = $"{_lastOccupiedCount}/{_lastMaxSeats} đang học";
+                else
+                    _libraryStatusLabel.text = "Phòng học chung";
+            }
+            UpdateBadgeVisual(_badgeLibrary, _libraryStatusLabel, isHere: inLibrary);
             _btnGoLibrary?.EnableInClassList("hidden", inLibrary);
 
             // Camp card
             if (_campStatusLabel != null)
                 _campStatusLabel.text = inCamp ? "Đang ở đây" : (campUnlocked ? "Ngoài trời" : "Sắp mở");
+            UpdateBadgeVisual(_badgeCamp, _campStatusLabel, isHere: inCamp, isLocked: !campUnlocked);
             _btnGoCamp?.EnableInClassList("hidden", inCamp || !campUnlocked);
+        }
+
+        private static void UpdateBadgeVisual(VisualElement? badge, Label? label, bool isHere, bool isLocked = false)
+        {
+            if (badge != null)
+            {
+                badge.EnableInClassList("campus-status-badge--here", isHere);
+                badge.EnableInClassList("campus-status-badge--live", !isHere && !isLocked);
+                badge.EnableInClassList("campus-status-badge--locked", !isHere && isLocked);
+            }
+
+            if (label != null)
+            {
+                label.EnableInClassList("campus-badge-text--here", isHere);
+                label.EnableInClassList("campus-badge-text--live", !isHere && !isLocked);
+                label.EnableInClassList("campus-badge-text--locked", !isHere && isLocked);
+            }
         }
 
         private void HandleGoDorm()

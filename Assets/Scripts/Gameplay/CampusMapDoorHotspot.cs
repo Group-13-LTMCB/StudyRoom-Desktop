@@ -11,6 +11,12 @@ namespace CozyFocus.Gameplay
     {
         public static event Action OnCampusMapRequested;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            OnCampusMapRequested = null;
+        }
+
         public void TriggerOpenMap()
         {
             OnCampusMapRequested?.Invoke();

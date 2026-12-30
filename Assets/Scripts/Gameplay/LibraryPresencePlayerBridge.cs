@@ -16,42 +16,66 @@ namespace CozyFocus.Gameplay
         [SerializeField] private ClickToMoveController? playerController;
         [SerializeField] private LibraryPresenceManager? presenceManager;
 
+        private System.Func<int, bool>? _seatCanClaimGuard;
+        private bool _boundPlayer;
+        private bool _boundPresence;
+
         private void OnEnable()
+        {
+            BindTargets();
+        }
+
+        private void Start()
+        {
+            BindTargets();
+        }
+
+        private void OnDisable()
+        {
+            UnbindTargets();
+        }
+
+        private void BindTargets()
         {
             if (playerController == null)
                 playerController = FindFirstObjectByType<ClickToMoveController>();
             if (presenceManager == null)
                 presenceManager = LibraryPresenceManager.Instance ?? FindFirstObjectByType<LibraryPresenceManager>();
 
-            if (playerController != null)
+            if (playerController != null && !_boundPlayer)
             {
-                playerController.SeatCanClaimGuard = CanClaimSeat;
+                _seatCanClaimGuard ??= CanClaimSeat;
+                playerController.SeatCanClaimGuard = _seatCanClaimGuard;
                 playerController.OnSeatRejected += HandleSeatRejected;
                 playerController.OnSeatIdClicked += HandleSeatClaimed;
                 playerController.OnSeatVacated += HandleSeatVacated;
+                _boundPlayer = true;
             }
 
-            if (presenceManager != null)
+            if (presenceManager != null && !_boundPresence)
             {
                 presenceManager.OnLocalSeatForceVacated += HandleForceVacate;
+                _boundPresence = true;
             }
         }
 
-        private void OnDisable()
+        private void UnbindTargets()
         {
-            if (playerController != null)
+            if (playerController != null && _boundPlayer)
             {
-                if (playerController.SeatCanClaimGuard == (System.Func<int, bool>)CanClaimSeat)
+                if (playerController.SeatCanClaimGuard == _seatCanClaimGuard)
                     playerController.SeatCanClaimGuard = null;
                 playerController.OnSeatRejected -= HandleSeatRejected;
                 playerController.OnSeatIdClicked -= HandleSeatClaimed;
                 playerController.OnSeatVacated -= HandleSeatVacated;
             }
+            _boundPlayer = false;
 
-            if (presenceManager != null)
+            if (presenceManager != null && _boundPresence)
             {
                 presenceManager.OnLocalSeatForceVacated -= HandleForceVacate;
             }
+            _boundPresence = false;
         }
 
         private bool CanClaimSeat(int seatId)

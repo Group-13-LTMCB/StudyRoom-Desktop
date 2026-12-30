@@ -7,6 +7,7 @@ namespace CozyFocus.Gameplay
     /// Supports optional XZ room bounds clamping and pausing follow during focus/cutscene modes.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(10)]
     public class CameraFollow : MonoBehaviour
     {
         [Header("Target")]

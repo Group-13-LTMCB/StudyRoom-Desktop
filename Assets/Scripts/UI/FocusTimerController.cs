@@ -32,6 +32,7 @@ public class FocusTimerController : MonoBehaviour
     private float _currentProgress = 1f;
     private bool _isZenMode;
     private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
+    private Func<bool> _previousEscInterceptor;
 
     private static readonly Color TrackRingColor = new Color(1f, 0.97f, 0.88f, 0.16f);
     private static readonly Color ActiveRingColor = new Color(0.40f, 0.73f, 0.42f, 1f); // #66BB6A
@@ -48,6 +49,7 @@ public class FocusTimerController : MonoBehaviour
 
     private void OnDisable()
     {
+        RestoreEscapeInterceptor();
         _clickSoundBinder.Unbind();
     }
 
@@ -103,6 +105,12 @@ public class FocusTimerController : MonoBehaviour
             if (FocusSessionManager.Instance.IsSessionActive)
             {
                 _totalDurationSeconds = Mathf.Max(1f, FocusSessionManager.Instance.DurationMinutes * 60f);
+                if (_timerTagLabel != null)
+                {
+                    _timerTagLabel.text = string.IsNullOrWhiteSpace(FocusSessionManager.Instance.CurrentSessionTag)
+                        ? "Study"
+                        : FocusSessionManager.Instance.CurrentSessionTag;
+                }
                 ShowTimer();
                 HandleTimerTick(FocusSessionManager.Instance.RemainingSeconds);
             }
@@ -148,9 +156,11 @@ public class FocusTimerController : MonoBehaviour
 
         if (_timerTagLabel != null)
         {
-            string tagText = (_sessionTagInput != null && !string.IsNullOrWhiteSpace(_sessionTagInput.value))
-                ? _sessionTagInput.value.Trim()
-                : "Study";
+            string tagText = FocusSessionManager.Instance != null && !string.IsNullOrWhiteSpace(FocusSessionManager.Instance.CurrentSessionTag)
+                ? FocusSessionManager.Instance.CurrentSessionTag
+                : ((_sessionTagInput != null && !string.IsNullOrWhiteSpace(_sessionTagInput.value))
+                    ? _sessionTagInput.value.Trim()
+                    : "Study");
             _timerTagLabel.text = tagText;
         }
 
@@ -226,11 +236,40 @@ public class FocusTimerController : MonoBehaviour
     private void OpenCancelConfirmModal()
     {
         _cancelSessionModal?.RemoveFromClassList("hidden");
+        RegisterEscapeInterceptor();
     }
 
     private void CloseCancelConfirmModal()
     {
         _cancelSessionModal?.AddToClassList("hidden");
+        RestoreEscapeInterceptor();
+    }
+
+    private bool IsCancelModalOpen => _cancelSessionModal != null && !_cancelSessionModal.ClassListContains("hidden");
+
+    private void RegisterEscapeInterceptor()
+    {
+        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
+            return;
+        _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
+        SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
+    }
+
+    private void RestoreEscapeInterceptor()
+    {
+        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
+            SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
+        _previousEscInterceptor = null;
+    }
+
+    private bool HandleEscapeKey()
+    {
+        if (IsCancelModalOpen)
+        {
+            CloseCancelConfirmModal();
+            return true;
+        }
+        return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
     }
 
     private void ConfirmCancelSession()

@@ -93,15 +93,29 @@ namespace CozyFocus.Gameplay
             if (windowGlassRenderer != null && windowGlassRenderer.sharedMaterial != null)
             {
                 _windowMatInstance = new Material(windowGlassRenderer.sharedMaterial);
-                Texture baseMap = _windowMatInstance.GetTexture("_BaseMap");
-                if (baseMap != null)
-                    _windowMatInstance.SetTexture("_EmissionMap", baseMap);
+                if (_windowMatInstance.HasProperty("_BaseMap"))
+                {
+                    Texture baseMap = _windowMatInstance.GetTexture("_BaseMap");
+                    if (baseMap != null && _windowMatInstance.HasProperty("_EmissionMap"))
+                        _windowMatInstance.SetTexture("_EmissionMap", baseMap);
+                }
                 windowGlassRenderer.material = _windowMatInstance;
             }
 
-            if (fairyBulbRenderers.Count > 0 && fairyBulbRenderers[0] != null && fairyBulbRenderers[0].sharedMaterial != null)
+            Material bulbSourceMat = null;
+            for (int i = 0; i < fairyBulbRenderers.Count; i++)
             {
-                _bulbMatInstance = new Material(fairyBulbRenderers[0].sharedMaterial);
+                Renderer r = fairyBulbRenderers[i];
+                if (r != null && r.sharedMaterial != null)
+                {
+                    bulbSourceMat = r.sharedMaterial;
+                    break;
+                }
+            }
+
+            if (bulbSourceMat != null)
+            {
+                _bulbMatInstance = new Material(bulbSourceMat);
                 for (int i = 0; i < fairyBulbRenderers.Count; i++)
                 {
                     if (fairyBulbRenderers[i] != null)
@@ -121,8 +135,18 @@ namespace CozyFocus.Gameplay
 
         private void OnDestroy()
         {
-            if (_windowMatInstance != null) Destroy(_windowMatInstance);
-            if (_bulbMatInstance != null) Destroy(_bulbMatInstance);
+            if (_windowMatInstance != null)
+            {
+                if (Application.isPlaying) Destroy(_windowMatInstance);
+                else DestroyImmediate(_windowMatInstance);
+                _windowMatInstance = null;
+            }
+            if (_bulbMatInstance != null)
+            {
+                if (Application.isPlaying) Destroy(_bulbMatInstance);
+                else DestroyImmediate(_bulbMatInstance);
+                _bulbMatInstance = null;
+            }
         }
 
         private void Update()
@@ -166,8 +190,10 @@ namespace CozyFocus.Gameplay
             {
                 _curWindowBase = Color.Lerp(_curWindowBase, _currentTarget.WindowBase, t);
                 _curWindowEmission = Color.Lerp(_curWindowEmission, _currentTarget.WindowEmission, t);
-                _windowMatInstance.SetColor(PropBaseColor, _curWindowBase);
-                _windowMatInstance.SetColor(PropEmissionColor, _curWindowEmission);
+                if (_windowMatInstance.HasProperty(PropBaseColor))
+                    _windowMatInstance.SetColor(PropBaseColor, _curWindowBase);
+                if (_windowMatInstance.HasProperty(PropEmissionColor))
+                    _windowMatInstance.SetColor(PropEmissionColor, _curWindowEmission);
             }
 
             float targetLampInt = IsLampOn ? _currentTarget.DeskLampIntensity : 0f;
@@ -194,7 +220,7 @@ namespace CozyFocus.Gameplay
                 fl.enabled = _curFairyIntensity > 0.01f;
             }
 
-            if (_bulbMatInstance != null)
+            if (_bulbMatInstance != null && _bulbMatInstance.HasProperty(PropEmissionColor))
             {
                 _bulbMatInstance.SetColor(PropEmissionColor, WarmBulbColor * _curBulbEmission);
             }
@@ -285,8 +311,10 @@ namespace CozyFocus.Gameplay
             if (_windowMatInstance != null)
             {
                 _windowMatInstance.EnableKeyword("_EMISSION");
-                _windowMatInstance.SetColor(PropBaseColor, _curWindowBase);
-                _windowMatInstance.SetColor(PropEmissionColor, _curWindowEmission);
+                if (_windowMatInstance.HasProperty(PropBaseColor))
+                    _windowMatInstance.SetColor(PropBaseColor, _curWindowBase);
+                if (_windowMatInstance.HasProperty(PropEmissionColor))
+                    _windowMatInstance.SetColor(PropEmissionColor, _curWindowEmission);
             }
 
             _curDeskLampIntensity = IsLampOn ? _currentTarget.DeskLampIntensity : 0f;
@@ -311,7 +339,8 @@ namespace CozyFocus.Gameplay
             if (_bulbMatInstance != null)
             {
                 _bulbMatInstance.EnableKeyword("_EMISSION");
-                _bulbMatInstance.SetColor(PropEmissionColor, WarmBulbColor * _curBulbEmission);
+                if (_bulbMatInstance.HasProperty(PropEmissionColor))
+                    _bulbMatInstance.SetColor(PropEmissionColor, WarmBulbColor * _curBulbEmission);
             }
 
             ApplyParticles(_currentTarget.RainActive, _currentTarget.DustActive);

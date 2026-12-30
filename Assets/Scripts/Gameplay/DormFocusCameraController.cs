@@ -55,6 +55,11 @@ namespace CozyFocus.Gameplay
         {
             if (playerController != null)
                 playerController.OnSeatClicked -= HandleSeatClicked;
+
+            IsFocusMode = false;
+            _returningToRoam = false;
+            if (cameraFollow != null)
+                cameraFollow.SetFollowEnabled(true);
         }
 
         private void LateUpdate()
@@ -116,17 +121,29 @@ namespace CozyFocus.Gameplay
         {
             if (IsFocusMode == active) return;
 
-            if (active && targetCamera != null)
+            if (active)
             {
-                _savedRoamPos = targetCamera.transform.position;
-                _savedRoamRot = targetCamera.transform.rotation;
+                if (targetCamera != null)
+                {
+                    _savedRoamPos = targetCamera.transform.position;
+                    _savedRoamRot = targetCamera.transform.rotation;
+                }
                 _returningToRoam = false;
                 if (cameraFollow != null)
                     cameraFollow.SetFollowEnabled(false);
             }
             else
             {
-                _returningToRoam = true;
+                if (targetCamera != null)
+                {
+                    _returningToRoam = true;
+                }
+                else
+                {
+                    _returningToRoam = false;
+                    if (cameraFollow != null)
+                        cameraFollow.SetFollowEnabled(true);
+                }
             }
 
             IsFocusMode = active;
