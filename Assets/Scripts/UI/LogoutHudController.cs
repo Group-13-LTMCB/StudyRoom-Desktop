@@ -106,31 +106,24 @@ public class LogoutHudController : MonoBehaviour
 
     private void PopulateStudentProfile(VisualElement root)
     {
-        string username = PlayerPrefs.GetString("VNUFocus_Username", string.Empty);
-        int uniIndex = PlayerPrefs.GetInt("VNUFocus_UniversityIndex", 0);
-        if (uniIndex < 0 || uniIndex >= UniversityShortCodes.Length)
-            uniIndex = 0;
+        string displayName = PlayerPrefs.GetString("VNUFocus_DisplayName", string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            string email = AuthService.GetActiveOrSavedEmail();
+            if (!string.IsNullOrWhiteSpace(email))
+            {
+                email = email.Trim();
+                int atIdx = email.IndexOf('@');
+                displayName = atIdx > 0 ? email.Substring(0, atIdx).Trim() : email;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(displayName))
+            displayName = "Sinh viên";
 
         var usernameLabel = root.Q<Label>("ProfileUsernameLabel");
         if (usernameLabel != null)
-            usernameLabel.text = string.IsNullOrWhiteSpace(username) ? "@sinhvien.vnu" : $"@{username}";
-
-        var uniCodeLabel = root.Q<Label>("ProfileUniCodeLabel");
-        if (uniCodeLabel != null)
-            uniCodeLabel.text = UniversityShortCodes[uniIndex];
-
-        var uniBadge = root.Q<VisualElement>("ProfileUniBadge");
-        if (uniBadge != null)
-            uniBadge.style.backgroundColor = UniversityColors[uniIndex];
-
-        var roomTagLabel = root.Q<Label>("ProfileRoomTagLabel");
-        if (roomTagLabel != null)
-        {
-            string sceneName = SceneManager.GetActiveScene().name;
-            bool isLibrary = !string.IsNullOrEmpty(sceneName) &&
-                             sceneName.IndexOf("library", StringComparison.OrdinalIgnoreCase) >= 0;
-            roomTagLabel.text = isLibrary ? "Thư viện trung tâm" : "Kí túc xá ĐHQG";
-        }
+            usernameLabel.text = displayName;
     }
 
     private void BindMenuIcons(VisualElement root)
