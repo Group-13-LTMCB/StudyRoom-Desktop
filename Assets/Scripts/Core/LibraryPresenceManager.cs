@@ -493,8 +493,19 @@ namespace CozyFocus.Core
                 LocalUserId = "local-" + SystemInfo.deviceUniqueIdentifier;
             }
 
-            string storedName = PlayerPrefs.GetString("VNUFocus_Username", string.Empty);
-            LocalStudentName = string.IsNullOrWhiteSpace(storedName) ? "Sinh viên" : storedName.Trim();
+            string displayName = PlayerPrefs.GetString("VNUFocus_DisplayName", string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                string? email = AuthService.GetActiveOrSavedEmail();
+                if (!string.IsNullOrWhiteSpace(email))
+                {
+                    string trimmedEmail = email!.Trim();
+                    int atIdx = trimmedEmail.IndexOf('@');
+                    displayName = atIdx > 0 ? trimmedEmail.Substring(0, atIdx).Trim() : trimmedEmail;
+                }
+            }
+
+            LocalStudentName = string.IsNullOrWhiteSpace(displayName) ? "Sinh viên" : displayName;
         }
     }
 }
