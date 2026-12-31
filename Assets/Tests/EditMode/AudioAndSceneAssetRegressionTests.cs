@@ -215,6 +215,34 @@ namespace CozyFocus.Tests.EditMode
             Assert.IsTrue(qualitySettings.Contains("vSyncCount: 1"), "PC quality preset should default to vSyncCount: 1.");
         }
 
+        // ── Bước 6: AudioImporter 2D streaming BGM & preloaded 2D SFX ──
+
+        [Test]
+        public void AudioImporters_Use2dStreamingVorbisForBgm_AndPreloaded2dForSfx()
+        {
+            string bgmMeta = File.ReadAllText(GetRepoPath("Assets/Resources/Audio/BGM/localloffi1.mp3.meta"));
+            Assert.IsTrue(bgmMeta.Contains("loadType: 2"), "BGM should stream from disk.");
+            Assert.IsTrue(bgmMeta.Contains("quality: 0.25"), "BGM Vorbis quality should be tuned to 0.25.");
+            Assert.IsTrue(bgmMeta.Contains("loadInBackground: 1"), "BGM should load in background.");
+            Assert.IsTrue(bgmMeta.Contains("3D: 0"), "BGM must be imported as 2D.");
+
+            string[] sfxMetas =
+            {
+                "Assets/Resources/Audio/SFX/sfx_chat_pop.mp3.meta",
+                "Assets/Resources/Audio/SFX/sfx_click.mp3.meta",
+                "Assets/Resources/Audio/SFX/sfx_complete_ding.mp3.meta",
+                "Assets/Resources/Audio/SFX/sfx_popup_open.mp3.meta",
+                "Assets/Resources/Audio/SFX/sfx_session_start.mp3.meta"
+            };
+
+            foreach (string relPath in sfxMetas)
+            {
+                string meta = File.ReadAllText(GetRepoPath(relPath));
+                Assert.IsTrue(meta.Contains("preloadAudioData: 1"), $"{relPath} should preload audio data.");
+                Assert.IsTrue(meta.Contains("3D: 0"), $"{relPath} must be imported as 2D.");
+            }
+        }
+
         private static string GetRepoPath(string relativePath)
         {
             DirectoryInfo projectRoot = Directory.GetParent(Application.dataPath);
