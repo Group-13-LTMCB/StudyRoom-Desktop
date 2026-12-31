@@ -173,6 +173,48 @@ namespace CozyFocus.Tests.EditMode
             Assert.NotNull(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Ultimate House Interior Pack - June 2020/FBX/Door_1.fbx"));
         }
 
+        // ── Bước 1: Build safety (link.xml, FPS limiter, 16:9 window, .gitignore) ──
+
+        [Test]
+        public void LinkXml_ExistsAndPreservesSupabaseAndModels()
+        {
+            string path = GetRepoPath("Assets/link.xml");
+            Assert.IsTrue(File.Exists(path), "Assets/link.xml must exist to protect reflection types during IL2CPP stripping.");
+
+            string xml = File.ReadAllText(path);
+            var doc = new System.Xml.XmlDocument();
+            Assert.DoesNotThrow(() => doc.LoadXml(xml), "Assets/link.xml must be well-formed XML.");
+
+            Assert.IsTrue(xml.Contains("CozyFocus.Models"), "link.xml must preserve CozyFocus.Models.");
+            Assert.IsTrue(xml.Contains("Supabase.Realtime"), "link.xml must preserve Supabase.Realtime.");
+            Assert.IsTrue(xml.Contains("Supabase.Postgrest"), "link.xml must preserve Supabase.Postgrest.");
+            Assert.IsTrue(xml.Contains("Newtonsoft.Json"), "link.xml must preserve Newtonsoft.Json.");
+        }
+
+        [Test]
+        public void FrameRateLimiter_ResolvesExpectedFocusedAndBackgroundFps()
+        {
+            Assert.AreEqual(60, FrameRateLimiter.ResolveTargetFrameRate(isFocused: true, isPaused: false));
+            Assert.AreEqual(24, FrameRateLimiter.ResolveTargetFrameRate(isFocused: false, isPaused: false));
+            Assert.AreEqual(24, FrameRateLimiter.ResolveTargetFrameRate(isFocused: true, isPaused: true));
+        }
+
+        [Test]
+        public void BuildSettings_ConfigureWidescreenWindowAndPcVsync_AndIgnoreRecovery()
+        {
+            string gitignore = File.ReadAllText(GetRepoPath(".gitignore"));
+            Assert.IsTrue(gitignore.Contains("Assets/_Recovery/"), ".gitignore must ignore Assets/_Recovery/.");
+
+            string projectSettings = File.ReadAllText(GetRepoPath("ProjectSettings/ProjectSettings.asset"));
+            Assert.IsTrue(projectSettings.Contains("companyName: VNU_Focus_Team"), "companyName must not remain DefaultCompany.");
+            Assert.IsTrue(projectSettings.Contains("defaultScreenWidth: 1280"), "defaultScreenWidth should be 1280.");
+            Assert.IsTrue(projectSettings.Contains("defaultScreenHeight: 720"), "defaultScreenHeight should be 720.");
+            Assert.IsTrue(projectSettings.Contains("resizableWindow: 1"), "resizableWindow should be enabled.");
+
+            string qualitySettings = File.ReadAllText(GetRepoPath("ProjectSettings/QualitySettings.asset"));
+            Assert.IsTrue(qualitySettings.Contains("vSyncCount: 1"), "PC quality preset should default to vSyncCount: 1.");
+        }
+
         private static string GetRepoPath(string relativePath)
         {
             DirectoryInfo projectRoot = Directory.GetParent(Application.dataPath);
