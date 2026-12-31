@@ -53,6 +53,7 @@
 }
 
 .chat-toggle-btn {
+    position: relative;
     flex-direction: row;
     align-items: center;
     justify-content: center;
@@ -157,21 +158,24 @@
     padding: 0;
 }
 
-/* ── Unread badge dot ── */
+/* ── Unread numeric badge ── */
 .chat-unread-badge {
     position: absolute;
-    top: -2px;
-    left: 78px;
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
-    background-color: #7FD192;
-    border-color: rgba(255, 250, 242, 0.90);
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background-color: #6D987C;
+    border-color: rgba(255, 250, 242, 0.92);
     border-width: 1.5px;
-    color: rgba(0, 0, 0, 0);
-    font-size: 1px;
+    color: #FFFDF8;
+    font-size: 10.5px;
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    -unity-text-align: middle-center;
     margin: 0;
-    padding: 0;
     overflow: hidden;
 }
 
@@ -274,21 +278,85 @@
 
 /* ── Individual message row ── */
 .chat-message-row {
+    flex-direction: column;
+    margin: 0 0 8px 0;
+    padding: 7px 11px;
+    border-radius: 13px;
+    background-color: rgba(255, 250, 242, 0.07);
+}
+
+.chat-message-row--self {
+    background-color: rgba(109, 152, 124, 0.22);
+    border-width: 1px;
+    border-color: rgba(158, 226, 174, 0.30);
+}
+
+.chat-msg-meta {
     flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2px;
+}
+
+.chat-msg-sender {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 12px;
+    color: #F5D393;
     margin: 0;
+    padding: 0;
+}
+
+.chat-msg-sender--self {
+    color: #9EE2AE;
+}
+
+.chat-msg-time {
+    font-size: 10.5px;
+    color: rgba(255, 248, 238, 0.52);
+    margin: 0 0 0 8px;
+    padding: 0;
 }
 
 /* ── Message text ── */
 .chat-message-label {
     white-space: normal;
     color: #FFF8F0;
-    font-size: 15px;
+    font-size: 14px;
     flex-grow: 1;
     flex-shrink: 1;
     margin: 0;
-    margin-bottom: 10px;
     padding: 0;
     -unity-text-align: upper-left;
+}
+
+/* ── Quick Cheer row ── */
+.chat-quick-cheer-row {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 6px 12px 2px 12px;
+    background-color: rgba(32, 22, 16, 0.36);
+    overflow: hidden;
+}
+
+.chat-cheer-chip {
+    height: 24px;
+    padding: 0 8px;
+    margin: 0 5px 0 0;
+    border-radius: 12px;
+    background-color: rgba(255, 250, 242, 0.10);
+    border-width: 1px;
+    border-color: rgba(255, 250, 242, 0.22);
+    color: rgba(255, 248, 238, 0.92);
+    font-size: 11px;
+    flex-shrink: 1;
+}
+
+.chat-cheer-chip:hover {
+    background-color: rgba(109, 152, 124, 0.36);
+    border-color: rgba(158, 226, 174, 0.48);
 }
 
 /* ══════════════════════════════════════════════════════════════

@@ -71,6 +71,14 @@
 
                 </ui:ScrollView>
 
+                <!-- Quick Cheer bar -->
+                <ui:VisualElement name="chat-quick-cheer-row" class="chat-quick-cheer-row">
+                    <ui:Button name="chat-cheer-1" text="Cố lên nhé!" class="chat-cheer-chip" />
+                    <ui:Button name="chat-cheer-2" text="Vào phiên 25p đây!" class="chat-cheer-chip" />
+                    <ui:Button name="chat-cheer-3" text="Xong phiên rồi!" class="chat-cheer-chip" />
+                    <ui:Button name="chat-cheer-4" text="Chúc học tốt!" class="chat-cheer-chip" />
+                </ui:VisualElement>
+
                 <!-- Input row -->
                 <ui:VisualElement name="chat-input-row" class="chat-input-row">
                     <ui:TextField name="chat-input-field"
@@ -103,6 +111,11 @@
                     <ui:VisualElement name="chat-chevron"
                                       picking-mode="Ignore"
                                       class="chat-chevron" />
+                    <!-- Numeric unread badge pinned to Chat toggle pill -->
+                    <ui:Label name="chat-unread-badge"
+                              text=""
+                              picking-mode="Ignore"
+                              class="chat-unread-badge chat-unread-badge--hidden" />
                 </ui:Button>
 
                 <ui:VisualElement picking-mode="Ignore" class="chat-dock-divider" />
@@ -116,12 +129,6 @@
                     </ui:VisualElement>
                     <ui:Label text="Phòng học" picking-mode="Ignore" class="chat-roster-label" />
                 </ui:Button>
-
-                <!-- Badge: hidden via hidden modifier class -->
-                <ui:Label name="chat-unread-badge"
-                          text=""
-                          picking-mode="Ignore"
-                          class="chat-unread-badge" />
             </ui:VisualElement>
 
         </ui:VisualElement>

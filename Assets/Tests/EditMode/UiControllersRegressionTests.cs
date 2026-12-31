@@ -478,7 +478,7 @@ namespace CozyFocus.Tests.EditMode
 
             Assert.AreEqual("0/200", counter.text);
             Assert.AreEqual(1, list.contentContainer.childCount);
-            Label msgLabel = list.contentContainer.ElementAt(0).Q<Label>();
+            Label msgLabel = list.contentContainer.ElementAt(0).Q<Label>(className: "chat-message-label");
             Assert.IsNotNull(msgLabel);
             Assert.IsTrue(msgLabel.ClassListContains("chat-message-label--failed"));
             StringAssert.Contains("(gửi lỗi)", msgLabel.text);
@@ -813,6 +813,62 @@ namespace CozyFocus.Tests.EditMode
                 else PlayerPrefs.DeleteKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey);
                 PlayerPrefs.Save();
             }
+        }
+
+        [Test]
+        public void LibraryChatController_FormatUnreadBadgeText_AndQuickCheer_WorkAsExpected()
+        {
+            Assert.AreEqual(string.Empty, LibraryChatController.FormatUnreadBadgeText(0));
+            Assert.AreEqual("3", LibraryChatController.FormatUnreadBadgeText(3));
+            Assert.AreEqual("9", LibraryChatController.FormatUnreadBadgeText(9));
+            Assert.AreEqual("9+", LibraryChatController.FormatUnreadBadgeText(12));
+
+            string ts = LibraryChatController.FormatLocalTimestamp(1700000000L);
+            Assert.AreEqual(5, ts.Length);
+            Assert.AreEqual(':', ts[2]);
+
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var chatUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/LibraryChat.uxml");
+            var go = new GameObject("LibraryChat_QuickCheerTest");
+            _createdObjects.Add(go);
+            go.SetActive(false);
+
+            var doc = go.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = chatUxml;
+
+            var chat = go.AddComponent<LibraryChatController>();
+            SetPrivateField(chat, "_standaloneTestMode", true);
+            SetPrivateField(chat, "_useMockTransport", true);
+            Func<bool, IChatTransport> factory = _ => new ControlledChatTransport(waitForManualConnect: false);
+            SetPrivateField(chat, "_transportFactory", factory);
+
+            go.SetActive(true);
+            InvokePrivateMethod(chat, "OnEnable");
+
+            Button cheerBtn = doc.rootVisualElement.Q<Button>("chat-cheer-1");
+            ScrollView list = doc.rootVisualElement.Q<ScrollView>("chat-message-list");
+            Assert.IsNotNull(cheerBtn);
+            Assert.IsNotNull(list);
+
+            InvokeButtonClicked(cheerBtn);
+            InvokePrivateMethod(chat, "Update");
+
+            Assert.AreEqual(1, list.contentContainer.childCount);
+            Label msgLabel = list.contentContainer.ElementAt(0).Q<Label>(className: "chat-message-label");
+            Assert.AreEqual("Cố lên nhé!", msgLabel.text);
+            Assert.IsTrue(list.contentContainer.ElementAt(0).ClassListContains("chat-message-row--self"));
+
+            InvokePrivateMethod(chat, "OnDisable");
+        }
+
+        [Test]
+        public void SceneTransitionOverlay_GetTransitionLabel_ReturnsLocalizedSceneMessages()
+        {
+            Assert.AreEqual("Đang đến Thư viện VNU...", SceneTransitionOverlay.GetTransitionLabel("LibraryRoom"));
+            Assert.AreEqual("Đang về Phòng KTX...", SceneTransitionOverlay.GetTransitionLabel("DormRoom"));
+            Assert.AreEqual("Đang trở về màn hình chính...", SceneTransitionOverlay.GetTransitionLabel("LoginScene"));
+            Assert.AreEqual("Đang chuyển không gian...", SceneTransitionOverlay.GetTransitionLabel("OtherScene"));
         }
 
         private sealed class FailingSendChatTransport : IChatTransport

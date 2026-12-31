@@ -76,6 +76,11 @@ namespace CozyFocus.UI
         private const string ClassBodyClosed     = "chat-body--closed";
         private const string ClassUnreadHidden   = "chat-unread-badge--hidden";
         private const string ClassMsgRow         = "chat-message-row";
+        private const string ClassMsgRowSelf     = "chat-message-row--self";
+        private const string ClassMsgMeta        = "chat-msg-meta";
+        private const string ClassMsgSender      = "chat-msg-sender";
+        private const string ClassMsgSenderSelf  = "chat-msg-sender--self";
+        private const string ClassMsgTime        = "chat-msg-time";
         private const string ClassMsgLabel       = "chat-message-label";
         private const string ClassMsgRowFailed   = "chat-message-row--failed";
         private const string ClassMsgLabelFailed = "chat-message-label--failed";
@@ -138,6 +143,8 @@ namespace CozyFocus.UI
         private IVisualElementScheduledItem? _openBodySchedule;
         private IVisualElementScheduledItem? _hideBodySchedule;
         private readonly UIButtonClickSoundBinder _clickSoundBinder = new();
+        private readonly CozyRuntimeTooltipBinder _tooltipBinder = new();
+        private readonly List<(Button Btn, Action Handler)> _cheerBindings = new();
 
         private bool  _isPanelExpanded   = false;   // mặc định thu gọn khi Start
         private int   _unreadCount        = 0;
@@ -262,6 +269,7 @@ namespace CozyFocus.UI
             SetPanelCollapsed(true);
             _inputField?.SetEnabled(false);
             _sendBtn?.SetEnabled(false);
+            SetCheerButtonsEnabled(false);
             SetConnectionStatus("Phòng đã đầy (20/20)", StatusKind.Error);
         }
 
@@ -435,6 +443,7 @@ namespace CozyFocus.UI
 
                 _inputField?.SetEnabled(true);
                 _sendBtn?.SetEnabled(true);
+                SetCheerButtonsEnabled(true);
                 SetConnectionStatus(useMock ? "Offline (Mock)" : "Trực tuyến", useMock ? StatusKind.Mock : StatusKind.Live);
                 Debug.Log($"[LibraryChatController] Connected → {channel}");
             }
@@ -539,15 +548,43 @@ namespace CozyFocus.UI
 
                 if (!added || sanitized == null) continue;
 
-                // Tạo Label (enableRichText = false để tránh lỗi UI Toolkit)
-                var label = new Label(sanitized.FormatDisplayLine())
+                bool isSelf = !string.IsNullOrEmpty(_context?.CurrentUserId)
+                    && string.Equals(sanitized.SenderId, _context.CurrentUserId, StringComparison.Ordinal);
+
+                var row = new VisualElement();
+                row.AddToClassList(ClassMsgRow);
+                if (isSelf)
+                    row.AddToClassList(ClassMsgRowSelf);
+
+                var metaRow = new VisualElement { pickingMode = PickingMode.Ignore };
+                metaRow.AddToClassList(ClassMsgMeta);
+
+                var senderLabel = new Label(isSelf ? $"{sanitized.StudentName} (Bạn)" : sanitized.StudentName)
+                {
+                    enableRichText = false,
+                    pickingMode = PickingMode.Ignore
+                };
+                senderLabel.AddToClassList(ClassMsgSender);
+                if (isSelf)
+                    senderLabel.AddToClassList(ClassMsgSenderSelf);
+
+                var timeLabel = new Label(FormatLocalTimestamp(sanitized.CreatedAtUtcSeconds))
+                {
+                    enableRichText = false,
+                    pickingMode = PickingMode.Ignore
+                };
+                timeLabel.AddToClassList(ClassMsgTime);
+
+                metaRow.Add(senderLabel);
+                metaRow.Add(timeLabel);
+                row.Add(metaRow);
+
+                // Tạo Label nội dung (enableRichText = false để tránh lỗi UI Toolkit)
+                var label = new Label(sanitized.Content)
                 {
                     enableRichText = false
                 };
                 label.AddToClassList(ClassMsgLabel);
-
-                var row = new VisualElement();
-                row.AddToClassList(ClassMsgRow);
                 row.Add(label);
 
                 _messageList.contentContainer.Add(row);
@@ -578,7 +615,7 @@ namespace CozyFocus.UI
                 if (!_messageElements.TryGetValue(messageId, out VisualElement? row)) continue;
 
                 row.AddToClassList(ClassMsgRowFailed);
-                Label? label = row.Q<Label>();
+                Label? label = row.Q<Label>(className: ClassMsgLabel);
                 if (label != null)
                 {
                     label.AddToClassList(ClassMsgLabelFailed);
@@ -760,10 +797,14 @@ namespace CozyFocus.UI
             _inputField.RegisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
 
             _clickSoundBinder.Bind(_uiDocument, NameChatRosterBtn);
+            _tooltipBinder.Bind(_uiDocument);
+            BindQuickCheerButtons(root);
         }
 
         private void UnbindUI()
         {
+            _tooltipBinder.Unbind();
+            UnbindQuickCheerButtons();
             _clickSoundBinder.Unbind();
             CancelBodyAnimationSchedules();
             if (_toggleBtn != null)   _toggleBtn.clicked -= OnToggleClicked;
@@ -887,14 +928,74 @@ namespace CozyFocus.UI
             CozyIconBinder.UpdateType(_chatChevron, _isPanelExpanded ? CozyIconType.ChevronDown : CozyIconType.ChevronUp);
         }
 
+        public static string FormatUnreadBadgeText(int count)
+        {
+            if (count <= 0) return string.Empty;
+            return count > 9 ? "9+" : count.ToString();
+        }
+
+        public static string FormatLocalTimestamp(long unixUtcSeconds)
+        {
+            if (unixUtcSeconds <= 0)
+                return DateTime.Now.ToString("HH:mm");
+
+            try
+            {
+                return DateTimeOffset.FromUnixTimeSeconds(unixUtcSeconds).ToLocalTime().ToString("HH:mm");
+            }
+            catch
+            {
+                return DateTime.Now.ToString("HH:mm");
+            }
+        }
+
+        private void BindQuickCheerButtons(VisualElement root)
+        {
+            UnbindQuickCheerButtons();
+            string[] cheerIds = { "chat-cheer-1", "chat-cheer-2", "chat-cheer-3", "chat-cheer-4" };
+            for (int i = 0; i < cheerIds.Length; i++)
+            {
+                Button? btn = root.Q<Button>(cheerIds[i]);
+                if (btn == null) continue;
+
+                string text = btn.text;
+                Action handler = () => TrySendQuickMessage(text);
+                btn.clicked += handler;
+                _cheerBindings.Add((btn, handler));
+            }
+        }
+
+        private void UnbindQuickCheerButtons()
+        {
+            for (int i = 0; i < _cheerBindings.Count; i++)
+            {
+                var entry = _cheerBindings[i];
+                if (entry.Btn != null)
+                    entry.Btn.clicked -= entry.Handler;
+            }
+            _cheerBindings.Clear();
+        }
+
+        private void SetCheerButtonsEnabled(bool enabled)
+        {
+            for (int i = 0; i < _cheerBindings.Count; i++)
+                _cheerBindings[i].Btn?.SetEnabled(enabled);
+        }
+
         private void ShowUnreadBadge(bool show)
         {
             if (_unreadBadge == null) return;
 
-            if (show)
+            if (show && _unreadCount > 0)
+            {
+                _unreadBadge.text = FormatUnreadBadgeText(_unreadCount);
                 _unreadBadge.RemoveFromClassList(ClassUnreadHidden);
+            }
             else
+            {
+                _unreadBadge.text = string.Empty;
                 _unreadBadge.AddToClassList(ClassUnreadHidden);
+            }
         }
 
         // ── Send Message ─────────────────────────────────────────────────────
@@ -947,18 +1048,34 @@ namespace CozyFocus.UI
             if (_transport == null || !_transport.IsConnected) return;
             if (_inputField == null) return;
 
-            // Cooldown
-            if (Time.unscaledTime - _lastSendTime < _sendCooldownSeconds) return;
-
             string text = _inputField.value?.Trim() ?? string.Empty;
             if (text.Length == 0) return;
 
-            _lastSendTime = Time.unscaledTime;
+            if (!TrySendMessageText(text))
+                return;
 
             // Xóa ô nhập ngay lập tức (trên Main Thread)
             _inputField.SetValueWithoutNotify(string.Empty);
             UpdateCharCounter(0);
             _inputField.Focus();
+        }
+
+        private void TrySendQuickMessage(string presetText)
+        {
+            if (string.IsNullOrWhiteSpace(presetText)) return;
+            TrySendMessageText(presetText.Trim());
+        }
+
+        private bool TrySendMessageText(string text)
+        {
+            if (_isRoomFullLocked) return false;
+            if (_transport == null || !_transport.IsConnected) return false;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+
+            // Cooldown
+            if (Time.unscaledTime - _lastSendTime < _sendCooldownSeconds) return false;
+
+            _lastSendTime = Time.unscaledTime;
 
             string userId = _context?.CurrentUserId ?? Guid.NewGuid().ToString("N");
             string studentName = _standaloneTestMode && !string.IsNullOrWhiteSpace(_standaloneStudentName)
@@ -976,6 +1093,7 @@ namespace CozyFocus.UI
             _incomingQueue.Enqueue(message);
 
             _ = SendAsync(message);
+            return true;
         }
 
         private async Task SendAsync(ChatMessage message)
