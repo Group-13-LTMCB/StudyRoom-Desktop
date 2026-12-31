@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
 using CozyFocus.Models;
+using Supabase.Gotrue;
 using UnityEngine;
 
 namespace CozyFocus.Core
@@ -18,6 +19,7 @@ namespace CozyFocus.Core
         public const int MinLength = 3;
         public const int MaxLength = 18;
         public const string DefaultDatabasePlaceholder = "Sinh viên VNU";
+        public const string PrefKeyDisplayNameUid = "VNUFocus_DisplayName_Uid";
 
         public static event Action<string> OnDisplayNameChanged;
 
@@ -160,29 +162,26 @@ namespace CozyFocus.Core
 
         /// <summary>
         /// Phân giải Tên hiển thị hiện tại theo thứ tự ưu tiên thống nhất toàn app:
-        /// 1. Tên riêng trên bảng <c>profiles.student_name</c> (nếu khác "Sinh viên VNU")
-        /// 2. Tên riêng trong <c>user_metadata.student_name</c>
-        /// 3. Tên đã lưu cục bộ trong <c>PlayerPrefs</c> (nếu khác mặc định)
-        /// 4. Tiền tố trước '@' của email đang đăng nhập / đã lưu
-        /// 5. Giá trị <paramref name="fallback"/> ("Sinh viên" / "Khách")
+        /// 1. Cache phiên hiện tại từ bảng <c>profiles.student_name</c>
+        /// 2. Tên đã lưu cục bộ trong <c>PlayerPrefs</c> khớp đúng <c>userId</c> (tránh nháy lại metadata cũ)
+        /// 3. Tên riêng trong <c>user_metadata.student_name</c>
+        /// 4. Tên đã lưu cục bộ chưa gắn UID (tương thích dữ liệu cũ)
+        /// 5. Tiền tố trước '@' của email đang đăng nhập / đã lưu
+        /// 6. Giá trị <paramref name="fallback"/> ("Sinh viên" / "Khách")
         /// </summary>
         public static string ResolveCurrentDisplayName(string fallback = "Sinh viên")
         {
+            string userId = null;
+            IDictionary<string, object> metadata = null;
+
             try
             {
                 var client = FocusSessionService.GetRegisteredClient();
                 var user = client?.Auth?.CurrentUser ?? client?.Auth?.CurrentSession?.User;
-
-                if (user != null && !string.IsNullOrWhiteSpace(user.Id))
+                if (user != null)
                 {
-                    if (string.Equals(_cachedUserId, user.Id, StringComparison.Ordinal)
-                        && !IsDefaultPlaceholderName(_cachedServerName))
-                    {
-                        return _cachedServerName;
-                    }
-
-                    if (TryExtractMetadataDisplayName(user.UserMetadata, out string metaName))
-                        return metaName;
+                    userId = user.Id;
+                    metadata = user.UserMetadata;
                 }
             }
             catch
@@ -190,8 +189,35 @@ namespace CozyFocus.Core
                 // Bỏ qua lỗi đọc session tạm thời và tiếp tục chuỗi fallback an toàn
             }
 
+            return ResolveDisplayNameForUser(userId, metadata, fallback);
+        }
+
+        public static string ResolveDisplayNameForUser(
+            string userId,
+            IDictionary<string, object> metadata,
+            string fallback = "Sinh viên")
+        {
+            if (!string.IsNullOrWhiteSpace(userId)
+                && string.Equals(_cachedUserId, userId, StringComparison.Ordinal)
+                && !IsDefaultPlaceholderName(_cachedServerName))
+            {
+                return _cachedServerName;
+            }
+
             string storedDisplay = NormalizeWhitespace(PlayerPrefs.GetString(AuthService.PrefKeyDisplayName, string.Empty));
-            if (!IsDefaultPlaceholderName(storedDisplay))
+            string storedUid = PlayerPrefs.GetString(PrefKeyDisplayNameUid, string.Empty);
+            bool hasStoredDisplay = !IsDefaultPlaceholderName(storedDisplay);
+
+            if (hasStoredDisplay
+                && (string.IsNullOrWhiteSpace(userId) || string.Equals(storedUid, userId, StringComparison.Ordinal)))
+            {
+                return storedDisplay;
+            }
+
+            if (TryExtractMetadataDisplayName(metadata, out string metaName))
+                return metaName;
+
+            if (hasStoredDisplay && string.IsNullOrWhiteSpace(storedUid))
                 return storedDisplay;
 
             string legacyUsername = NormalizeWhitespace(PlayerPrefs.GetString("VNUFocus_Username", string.Empty));
@@ -226,6 +252,11 @@ namespace CozyFocus.Core
                 _cachedUserId = userId;
                 _cachedServerName = normalized;
                 _syncedUserId = userId;
+                PlayerPrefs.SetString(PrefKeyDisplayNameUid, userId);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(PrefKeyDisplayNameUid);
             }
 
             PlayerPrefs.SetString(AuthService.PrefKeyDisplayName, normalized);
@@ -296,6 +327,7 @@ namespace CozyFocus.Core
                     _syncedUserId = userId;
 
                     PlayerPrefs.SetString(AuthService.PrefKeyDisplayName, profileName);
+                    PlayerPrefs.SetString(PrefKeyDisplayNameUid, userId);
                     PlayerPrefs.Save();
 
                     if (!string.Equals(beforeName, profileName, StringComparison.Ordinal))
@@ -312,6 +344,7 @@ namespace CozyFocus.Core
                     _syncedUserId = userId;
 
                     PlayerPrefs.SetString(AuthService.PrefKeyDisplayName, metadataName);
+                    PlayerPrefs.SetString(PrefKeyDisplayNameUid, userId);
                     PlayerPrefs.Save();
 
                     try
@@ -346,11 +379,13 @@ namespace CozyFocus.Core
                     if (!string.IsNullOrWhiteSpace(emailPrefix))
                     {
                         PlayerPrefs.SetString(AuthService.PrefKeyDisplayName, emailPrefix);
+                        PlayerPrefs.SetString(PrefKeyDisplayNameUid, userId);
                         PlayerPrefs.Save();
                     }
                     else
                     {
                         PlayerPrefs.DeleteKey(AuthService.PrefKeyDisplayName);
+                        PlayerPrefs.DeleteKey(PrefKeyDisplayNameUid);
                         PlayerPrefs.Save();
                     }
                 }
@@ -399,6 +434,25 @@ namespace CozyFocus.Core
                 {
                     Debug.LogWarning($"[StudentDisplayNameService] Lỗi cập nhật profiles.student_name: {ex.Message}");
                     return (false, string.Empty, "Không thể lưu tên lên máy chủ. Vui lòng kiểm tra kết nối mạng.");
+                }
+
+                // Đồng bộ best-effort user_metadata để lần đăng nhập sau không nháy tên cũ lúc đăng ký
+                try
+                {
+                    if (client.Auth != null)
+                    {
+                        await client.Auth.Update(new UserAttributes
+                        {
+                            Data = new Dictionary<string, object>
+                            {
+                                { "student_name", normalized }
+                            }
+                        });
+                    }
+                }
+                catch (Exception metaEx)
+                {
+                    Debug.LogWarning($"[StudentDisplayNameService] Không thể đồng bộ user_metadata.student_name: {metaEx.Message}");
                 }
             }
 

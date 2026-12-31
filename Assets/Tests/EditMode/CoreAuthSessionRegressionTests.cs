@@ -239,6 +239,50 @@ namespace CozyFocus.Tests.EditMode
         }
 
         [Test]
+        public void StudentDisplayNameService_PrefersRenamedLocalNameForSameUser_OverStaleUserMetadata_WithoutLeakingToOtherUsers()
+        {
+            try
+            {
+                StudentDisplayNameService.ClearCache();
+                StudentDisplayNameService.SetLocalCachedDisplayName("Noer Renamed", "user-A");
+                // Clear RAM cache to simulate restarting the app before server sync completes
+                StudentDisplayNameService.ClearCache();
+
+                var staleMetadata = new System.Collections.Generic.Dictionary<string, object>
+                {
+                    { "student_name", "Old Signup Name" }
+                };
+
+                Assert.AreEqual(
+                    "Noer Renamed",
+                    StudentDisplayNameService.ResolveDisplayNameForUser("user-A", staleMetadata, "Khách"),
+                    "Same user must keep renamed local name over stale user_metadata.");
+
+                Assert.AreEqual(
+                    "Old Signup Name",
+                    StudentDisplayNameService.ResolveDisplayNameForUser("user-B", staleMetadata, "Khách"),
+                    "Renamed local name belonging to user-A must not leak onto user-B.");
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(StudentDisplayNameService.PrefKeyDisplayNameUid);
+                StudentDisplayNameService.ClearCache();
+            }
+        }
+
+        [TestCase("sv@vnu.edu.vn", true)]
+        [TestCase("25520722@gm.uit.edu.vn", true)]
+        [TestCase("", false)]
+        [TestCase("not-an-email", false)]
+        [TestCase("a@b", false)]
+        [TestCase("@vnu.edu.vn", false)]
+        [TestCase("a@b.", false)]
+        public void LoginUIController_IsValidEmailFormat_ValidatesCommonCases(string email, bool expected)
+        {
+            Assert.AreEqual(expected, LoginUIController.IsValidEmailFormat(email));
+        }
+
+        [Test]
         public void AuthErrorFormatter_MapsKnownSupabaseErrorsToVietnamese()
         {
             Assert.AreEqual("Không thể kết nối máy chủ xác thực.", AuthErrorFormatter.Format(null));

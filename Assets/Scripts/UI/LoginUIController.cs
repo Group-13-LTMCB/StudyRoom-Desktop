@@ -856,7 +856,7 @@ public class LoginUIController : MonoBehaviour
         await AutoCheckEmailAvailabilityAsync();
     }
 
-    private static bool IsValidEmailFormat(string email)
+    public static bool IsValidEmailFormat(string email)
     {
         if (string.IsNullOrWhiteSpace(email))
             return false;
@@ -1075,7 +1075,7 @@ public class LoginUIController : MonoBehaviour
             await StudentDisplayNameService.SyncFromServerAsync(forceRefresh: true);
             RefreshAccountStatusBar();
             SetBusy(false, _submitButton, "Đăng nhập");
-            EnterStudyRoomScene(result.email);
+            EnterStudyRoomScene(result.email, persistEmailToDisk: _isRememberMeChecked);
         }
         catch (Exception ex)
         {
@@ -1109,9 +1109,18 @@ public class LoginUIController : MonoBehaviour
 
             authService.SaveCurrentSession(true, _pendingEmail);
             if (!StudentDisplayNameService.IsDefaultPlaceholderName(_pendingDisplayName))
-                await StudentDisplayNameService.UpdateDisplayNameAsync(_pendingDisplayName);
+            {
+                var updateResult = await StudentDisplayNameService.UpdateDisplayNameAsync(_pendingDisplayName);
+                if (!updateResult.Success)
+                {
+                    Debug.LogWarning($"[LoginUIController] Không thể đồng bộ tên hiển thị sau xác minh OTP: {updateResult.ErrorMessage}");
+                    StudentDisplayNameService.SetLocalCachedDisplayName(_pendingDisplayName);
+                }
+            }
             else
+            {
                 await StudentDisplayNameService.SyncFromServerAsync(forceRefresh: true);
+            }
 
             RefreshAccountStatusBar();
             SetBusy(false, _verifySignUpOtpButton, "Xác nhận & Vào phòng học");
@@ -1127,16 +1136,19 @@ public class LoginUIController : MonoBehaviour
         }
     }
 
-    private void EnterStudyRoomScene(string email, string explicitDisplayName = null)
+    private void EnterStudyRoomScene(string email, string explicitDisplayName = null, bool persistEmailToDisk = true)
     {
         string safeEmail = email ?? string.Empty;
-        PlayerPrefs.SetString("VNUFocus_Email", safeEmail);
+        if (persistEmailToDisk)
+            PlayerPrefs.SetString("VNUFocus_Email", safeEmail);
+        else
+            PlayerPrefs.DeleteKey("VNUFocus_Email");
 
         if (!StudentDisplayNameService.IsDefaultPlaceholderName(explicitDisplayName))
         {
             StudentDisplayNameService.SetLocalCachedDisplayName(explicitDisplayName);
         }
-        else
+        else if (persistEmailToDisk)
         {
             string resolved = StudentDisplayNameService.ResolveCurrentDisplayName(string.Empty);
             if (string.IsNullOrWhiteSpace(resolved))
@@ -1234,6 +1246,12 @@ public class LoginUIController : MonoBehaviour
         if (string.IsNullOrEmpty(email))
         {
             ShowMessage("Vui lòng nhập email của bạn.", isSuccess: false);
+            return;
+        }
+
+        if (!IsValidEmailFormat(email))
+        {
+            ShowMessage("Định dạng email không hợp lệ.", isSuccess: false);
             return;
         }
 
