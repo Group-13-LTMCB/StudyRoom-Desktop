@@ -399,15 +399,12 @@ namespace CozyFocus.UI
                     await authService.SignOutAsync();
                 }
 
-                AuthService.ClearSavedSessionStatic();
-
-                PlayerPrefs.DeleteKey("VNUFocus_Email");
-                PlayerPrefs.DeleteKey("VNUFocus_DisplayName");
-                PlayerPrefs.Save();
+                ClearLocalSessionPrefs();
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"[SystemMenuController] Cảnh báo khi đăng xuất: {ex.Message}");
+                ClearLocalSessionPrefs();
             }
             finally
             {
@@ -497,16 +494,29 @@ namespace CozyFocus.UI
             _exitQuitConfirmSection?.RemoveFromClassList("sys-hidden");
         }
 
+        private static void ClearLocalSessionPrefs()
+        {
+            AuthService.ClearSavedSessionStatic();
+            PlayerPrefs.DeleteKey("VNUFocus_Email");
+            PlayerPrefs.DeleteKey("VNUFocus_DisplayName");
+            PlayerPrefs.Save();
+        }
+
+        private void SetQuitConfirmButtonsEnabled(bool enabled)
+        {
+            _exitSignOutAndQuitButton?.SetEnabled(enabled);
+            _exitKeepSessionAndQuitButton?.SetEnabled(enabled);
+            _exitCancelQuitButton?.SetEnabled(enabled);
+        }
+
         private async void HandleSignOutAndQuit()
         {
             if (_isBusy) return;
             _isBusy = true;
 
+            SetQuitConfirmButtonsEnabled(false);
             if (_exitSignOutAndQuitButton != null)
-            {
-                _exitSignOutAndQuitButton.SetEnabled(false);
                 _exitSignOutAndQuitButton.text = "Đang đăng xuất...";
-            }
 
             try
             {
@@ -520,11 +530,14 @@ namespace CozyFocus.UI
                     var authService = new AuthService();
                     await authService.SignOutAsync();
                 }
-
-                AuthService.ClearSavedSessionStatic();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SystemMenuController] Cảnh báo khi đăng xuất & thoát: {ex.Message}");
             }
             finally
             {
+                ClearLocalSessionPrefs();
                 _isBusy = false;
                 QuitApplication();
             }
@@ -534,6 +547,7 @@ namespace CozyFocus.UI
         {
             if (_isBusy) return;
             _isBusy = true;
+            SetQuitConfirmButtonsEnabled(false);
 
             try
             {
@@ -548,6 +562,10 @@ namespace CozyFocus.UI
                     string email = AuthService.GetActiveOrSavedEmail();
                     authService.SaveCurrentSession(true, email);
                 }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SystemMenuController] Cảnh báo khi giữ phiên & thoát: {ex.Message}");
             }
             finally
             {

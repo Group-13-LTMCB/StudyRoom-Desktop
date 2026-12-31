@@ -379,6 +379,13 @@ public class LoginUIController : MonoBehaviour
                 ShowMessage("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", isSuccess: false);
             }
         }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[LoginUIController] Không thể khôi phục phiên đăng nhập: {ex.Message}");
+            if (this == null) return;
+            OpenAuthModal(AuthViewState.SignIn);
+            ShowMessage(FormatAuthError(ex.Message), isSuccess: false);
+        }
         finally
         {
             _isBusy = false;
@@ -393,19 +400,32 @@ public class LoginUIController : MonoBehaviour
     private async void HandleClearSavedSession()
     {
         if (_isBusy) return;
+        _isBusy = true;
         CozyUiAudio.PlayClick();
 
-        if (FocusSessionService.GetRegisteredClient() != null)
+        try
         {
-            var authService = new AuthService();
-            await authService.SignOutAsync();
+            if (FocusSessionService.GetRegisteredClient() != null)
+            {
+                var authService = new AuthService();
+                await authService.SignOutAsync();
+            }
+            else
+            {
+                AuthService.ClearSavedSessionStatic();
+            }
         }
-        else
+        catch (Exception ex)
         {
+            Debug.LogWarning($"[LoginUIController] Lỗi khi xóa phiên đã lưu: {ex.Message}");
             AuthService.ClearSavedSessionStatic();
         }
-
-        RefreshAccountStatusBar();
+        finally
+        {
+            _isBusy = false;
+            if (this != null)
+                RefreshAccountStatusBar();
+        }
     }
 
     private void ApplyStaticBackground()
