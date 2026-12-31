@@ -937,22 +937,35 @@ namespace CozyFocus.Editor
                 profile = ScriptableObject.CreateInstance<VolumeProfile>();
                 AssetDatabase.CreateAsset(profile, profilePath);
             }
-            profile.components.Clear();
+            profile.components.RemoveAll(c => c == null);
 
-            Tonemapping tm = profile.Add<Tonemapping>(true);
+            Tonemapping tm = GetOrAddVolumeComponent<Tonemapping>(profile);
             tm.mode.Override(TonemappingMode.ACES);
 
-            Bloom bloom = profile.Add<Bloom>(true);
+            Bloom bloom = GetOrAddVolumeComponent<Bloom>(profile);
             bloom.threshold.Override(1.18f);
             bloom.intensity.Override(0.26f);
             bloom.scatter.Override(0.60f);
+            bloom.highQualityFiltering.Override(true);
 
-            Vignette vig = profile.Add<Vignette>(true);
+            Vignette vig = GetOrAddVolumeComponent<Vignette>(profile);
             vig.intensity.Override(0.18f);
             vig.smoothness.Override(0.55f);
 
             EditorUtility.SetDirty(profile);
             vol.sharedProfile = profile;
+        }
+
+        private static T GetOrAddVolumeComponent<T>(VolumeProfile profile) where T : VolumeComponent
+        {
+            if (!profile.TryGet(out T comp))
+                comp = profile.Add<T>(true);
+
+            comp.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector;
+            if (!AssetDatabase.IsSubAsset(comp))
+                AssetDatabase.AddObjectToAsset(comp, profile);
+
+            return comp;
         }
 
         // =====================================================================

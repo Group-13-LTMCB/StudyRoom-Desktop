@@ -1416,29 +1416,40 @@ namespace CozyFocus.Editor
                 AssetDatabase.CreateAsset(profile, profilePath);
             }
 
-            if (!profile.TryGet(out Bloom bloom))
-                bloom = profile.Add<Bloom>(true);
+            profile.components.RemoveAll(c => c == null);
+
+            Bloom bloom = GetOrAddVolumeComponent<Bloom>(profile);
             bloom.threshold.Override(1.18f);
             bloom.intensity.Override(0.30f);
             bloom.scatter.Override(0.65f);
+            bloom.highQualityFiltering.Override(true);
 
-            if (!profile.TryGet(out Tonemapping tone))
-                tone = profile.Add<Tonemapping>(true);
+            Tonemapping tone = GetOrAddVolumeComponent<Tonemapping>(profile);
             tone.mode.Override(TonemappingMode.ACES);
 
-            if (!profile.TryGet(out ColorAdjustments colorAdj))
-                colorAdj = profile.Add<ColorAdjustments>(true);
+            ColorAdjustments colorAdj = GetOrAddVolumeComponent<ColorAdjustments>(profile);
             colorAdj.postExposure.Override(0.06f);
             colorAdj.contrast.Override(10f);
             colorAdj.saturation.Override(8f);
 
-            if (!profile.TryGet(out Vignette vignette))
-                vignette = profile.Add<Vignette>(true);
+            Vignette vignette = GetOrAddVolumeComponent<Vignette>(profile);
             vignette.intensity.Override(0.22f);
             vignette.smoothness.Override(0.45f);
 
             EditorUtility.SetDirty(profile);
             vol.sharedProfile = profile;
+        }
+
+        private static T GetOrAddVolumeComponent<T>(VolumeProfile profile) where T : VolumeComponent
+        {
+            if (!profile.TryGet(out T comp))
+                comp = profile.Add<T>(true);
+
+            comp.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector;
+            if (!AssetDatabase.IsSubAsset(comp))
+                AssetDatabase.AddObjectToAsset(comp, profile);
+
+            return comp;
         }
 
         // =====================================================================

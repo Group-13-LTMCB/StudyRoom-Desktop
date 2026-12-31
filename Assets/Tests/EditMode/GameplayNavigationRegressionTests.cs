@@ -567,5 +567,24 @@ namespace CozyFocus.Tests.EditMode
             Assert.That(urpAsset, Does.Contain("m_SoftShadowQuality: 2"));
             Assert.That(urpAsset, Does.Contain("m_AdditionalLightsShadowmapResolution: 1024"));
         }
+
+        [Test]
+        public void SceneVolumeProfiles_HaveSerializedComponentsWithoutNullSlots()
+        {
+            string projectRoot = System.IO.Directory.GetParent(Application.dataPath).FullName;
+
+            string dormProfile = System.IO.File.ReadAllText(System.IO.Path.Combine(projectRoot, "Assets/Art/Materials/DormRoom3D/DormRoom3D_VolumeProfile.asset"));
+            Assert.That(dormProfile, Does.Not.Contain("- {fileID: 0}"), "DormRoom3D_VolumeProfile.asset must not contain null component slots.");
+            Assert.That(dormProfile, Does.Contain("m_Name: Tonemapping"));
+            Assert.That(dormProfile, Does.Contain("m_Name: Bloom"));
+            Assert.That(dormProfile, Does.Contain("m_Name: ColorAdjustments"));
+            Assert.That(dormProfile, Does.Contain("m_Name: Vignette"));
+
+            string libProfile = System.IO.File.ReadAllText(System.IO.Path.Combine(projectRoot, "Assets/Art/Materials/LibraryRoom3D/Library3D_PostFX.asset"));
+            Assert.That(libProfile, Does.Not.Contain("- {fileID: 0}"), "Library3D_PostFX.asset must not contain null component slots.");
+            Assert.That(libProfile, Does.Contain("m_Name: Tonemapping"));
+            Assert.That(libProfile, Does.Contain("m_Name: Bloom"));
+            Assert.That(libProfile, Does.Contain("m_Name: Vignette"));
+        }
     }
 }
