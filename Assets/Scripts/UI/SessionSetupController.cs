@@ -129,13 +129,19 @@ public class SessionSetupController : MonoBehaviour
 
         _seatSource = FindFirstObjectByType<CozyFocus.Gameplay.ClickToMoveController>();
         if (_seatSource != null)
+        {
             _seatSource.OnSeatClicked += HandleSeatClicked;
+            _seatSource.OnSeatVacated += HandleSeatVacated;
+        }
     }
 
     private void OnDestroy()
     {
         if (_seatSource != null)
+        {
             _seatSource.OnSeatClicked -= HandleSeatClicked;
+            _seatSource.OnSeatVacated -= HandleSeatVacated;
+        }
 
         _clickSoundBinder.Unbind();
         UnsubscribeAudioManager();
@@ -276,6 +282,12 @@ public class SessionSetupController : MonoBehaviour
         if (IsOpen || (manager != null && (manager.IsSessionActive || manager.IsBusy)))
             return;
         Show();
+    }
+
+    private void HandleSeatVacated()
+    {
+        if (IsOpen)
+            Hide();
     }
 
     private void HandleCloseClicked()

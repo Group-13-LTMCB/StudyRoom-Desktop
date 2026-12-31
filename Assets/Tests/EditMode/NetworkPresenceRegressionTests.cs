@@ -484,5 +484,41 @@ namespace CozyFocus.Tests.EditMode
                     item.Callback(item.State);
             }
         }
+
+        [Test]
+        public void LibrarySeat_EnabledBeforePresenceManager_AutoBindsWhenManagerAwakes()
+        {
+            typeof(LibraryPresenceManager)
+                .GetMethod("ResetStatics", BindingFlags.Static | BindingFlags.NonPublic)
+                ?.Invoke(null, null);
+
+            var seatGo = new GameObject("LibrarySeat_InitOrderTest");
+            _createdObjects.Add(seatGo);
+            var hotspot = seatGo.AddComponent<CozyFocus.Gameplay.SeatHotspot>();
+            typeof(CozyFocus.Gameplay.SeatHotspot)
+                .GetField("seatId", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(hotspot, 3);
+            var seat = seatGo.AddComponent<CozyFocus.Gameplay.LibrarySeat>();
+
+            typeof(CozyFocus.Gameplay.LibrarySeat).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(seat, null);
+            typeof(CozyFocus.Gameplay.LibrarySeat).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(seat, null);
+            typeof(CozyFocus.Gameplay.LibrarySeat).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(seat, null);
+
+            LibraryPresenceManager manager = CreateManagerWithStubTransport(out _);
+
+            FieldInfo mgrField = typeof(CozyFocus.Gameplay.LibrarySeat).GetField("_manager", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(mgrField);
+            Assert.AreSame(manager, mgrField.GetValue(seat), "LibrarySeat must auto-bind via OnInstanceReady when enabled before LibraryPresenceManager.");
+
+            InvokeApplySnapshot(manager, new List<SeatPresencePayload>
+            {
+                SeatPresencePayload.CreateSeated("peer-3", "Minh Khoa", 3, 1000L)
+            });
+
+            Assert.AreEqual(CozyFocus.Gameplay.LibrarySeat.SeatVisualState.OccupiedByOther, seat.State);
+            Assert.AreEqual("Minh Khoa", seat.OccupantName);
+
+            typeof(CozyFocus.Gameplay.LibrarySeat).GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(seat, null);
+        }
     }
 }

@@ -18,9 +18,20 @@ namespace CozyFocus.Core
     /// - Chỉ Track/Untrack ở đúng 4 thời điểm: Vào phòng, Ngồi ghế, Rời ghế, Thoát phòng.
     /// - Không gửi timer, không ghi Postgres (0đ).
     /// </summary>
+    [DefaultExecutionOrder(-60)]
     public sealed class LibraryPresenceManager : MonoBehaviour
     {
         public static LibraryPresenceManager? Instance { get; private set; }
+
+        /// <summary>Phát ngay khi Instance hoàn tất Awake (tránh race khởi tạo với LibrarySeat).</summary>
+        public static event Action<LibraryPresenceManager>? OnInstanceReady;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+            OnInstanceReady = null;
+        }
 
         [Header("Realtime Channel")]
         [SerializeField] private string roomChannelName = "room:library_1";
@@ -91,6 +102,7 @@ namespace CozyFocus.Core
             ResolveLocalIdentity();
             Registry = new SeatRegistry(LocalUserId, maxCapacity);
             Registry.OnSeatsChanged += HandleRegistryChanged;
+            OnInstanceReady?.Invoke(this);
         }
 
         private void OnEnable()

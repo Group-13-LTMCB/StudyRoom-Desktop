@@ -57,6 +57,8 @@ namespace CozyFocus.Gameplay
 
         private void OnEnable()
         {
+            LibraryPresenceManager.OnInstanceReady -= HandleManagerReady;
+            LibraryPresenceManager.OnInstanceReady += HandleManagerReady;
             TryBindManager();
         }
 
@@ -68,11 +70,22 @@ namespace CozyFocus.Gameplay
 
         private void OnDisable()
         {
+            LibraryPresenceManager.OnInstanceReady -= HandleManagerReady;
             if (_manager != null)
             {
                 _manager.OnPresenceUpdated -= RefreshFromRegistry;
                 _manager = null;
             }
+        }
+
+        private void HandleManagerReady(LibraryPresenceManager readyManager)
+        {
+            if (_manager == null && readyManager != null)
+            {
+                _manager = readyManager;
+                _manager.OnPresenceUpdated += RefreshFromRegistry;
+            }
+            RefreshFromRegistry();
         }
 
         public void SetRemoteOccupant(RemoteSeatOccupant occupant)
