@@ -717,6 +717,25 @@
     padding: 0 24px;
 }
 
+.landing-root--compact .hero-title {
+    font-size: 48px;
+}
+
+.landing-root--compact .hero-kicker-pill {
+    height: 40px;
+    padding: 0 18px;
+}
+
+.landing-root--compact .hero-kicker-text {
+    font-size: 17px;
+}
+
+.landing-root--compact .hero-cta-primary {
+    width: 244px;
+    height: 62px;
+    font-size: 18.5px;
+}
+
 .landing-root--compact .cozy-modal-card {
     padding: 24px 22px 22px 22px;
 }

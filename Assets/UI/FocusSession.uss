@@ -159,8 +159,59 @@
 .hud-points-segment {
     flex-direction: row;
     align-items: center;
-    transition-property: scale;
-    transition-duration: 0.18s;
+    transition-property: scale, background-color;
+    transition-duration: 0.16s;
+}
+
+.hud-points-segment--interactive {
+    padding: 4px 8px;
+    border-radius: 14px;
+}
+
+.hud-points-segment--interactive:hover {
+    background-color: rgba(255, 248, 236, 0.16);
+}
+
+.stats-popover {
+    margin-top: 8px;
+    width: 256px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    backdrop-filter: blur(16px);
+    background-color: rgba(46, 32, 23, 0.74);
+    border-width: 1.5px;
+    border-color: rgba(255, 250, 242, 0.34);
+}
+
+.stats-popover-title {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 14px;
+    color: #FFF9F2;
+    margin: 0;
+    padding: 0;
+}
+
+.stats-popover-sub {
+    font-size: 12px;
+    color: rgba(255, 244, 228, 0.80);
+    margin: 2px 0 0 0;
+    padding: 0;
+}
+
+.stats-progress-track {
+    height: 8px;
+    border-radius: 4px;
+    background-color: rgba(255, 248, 238, 0.16);
+    overflow: hidden;
+    margin-top: 8px;
+}
+
+.stats-progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 4px;
+    background-color: #7FD192;
 }
 
 .wood-badge--punch {
@@ -221,6 +272,26 @@
     color: #FFF9F2;
 }
 
+.chair-standup-btn {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    height: 28px;
+    padding: 0 12px;
+    margin: 0 0 0 12px;
+    border-radius: 14px;
+    background-color: #6D987C;
+    border-width: 0;
+    border-bottom-width: 2px;
+    border-bottom-color: #4E755C;
+    color: #FFFDF8;
+    font-size: 12.5px;
+    -unity-text-align: middle-center;
+}
+
+.chair-standup-btn:hover {
+    background-color: #618C70;
+}
+
 /* --- 2. Timer Widget (Góc dưới phải — Kính mờ) --- */
 .timer-card {
     position: absolute;
@@ -232,6 +303,10 @@
     padding: 14px 20px;
     min-width: 194px;
     align-items: stretch;
+}
+
+.timer-card--break {
+    border-color: rgba(244, 184, 96, 0.58);
 }
 
 .timer-progress-ring {
@@ -266,6 +341,10 @@
     border-radius: 5px;
     background-color: #66BB6A;
     margin-right: 6px;
+}
+
+.green-dot--break {
+    background-color: #F4B860;
 }
 
 .timer-tag-text {
@@ -430,10 +509,10 @@
 
 .cozy-slider .unity-base-slider__dragger:hover {
     background-color: #FFFFFF;
-    border-top-color: #4CAF50;
-    border-right-color: #4CAF50;
-    border-bottom-color: #4CAF50;
-    border-left-color: #4CAF50;
+    border-top-color: #6D987C;
+    border-right-color: #6D987C;
+    border-bottom-color: #6D987C;
+    border-left-color: #6D987C;
 }
 
 /* Các nút mốc gợi ý thời gian */
@@ -461,30 +540,30 @@
 }
 
 .preset-chip:hover {
-    background-color: #E8F5E9;
-    border-top-color: #66BB6A;
-    border-right-color: #66BB6A;
-    border-bottom-color: #66BB6A;
-    border-left-color: #66BB6A;
-    color: #2E7D32;
+    background-color: #E7F0E4;
+    border-top-color: #9BC0A4;
+    border-right-color: #9BC0A4;
+    border-bottom-color: #9BC0A4;
+    border-left-color: #9BC0A4;
+    color: #2E5D3B;
 }
 
 .preset-chip--active {
-    background-color: #4CAF50;
-    color: #FFFDE7;
-    border-top-color: #2E7D32;
-    border-right-color: #2E7D32;
-    border-bottom-color: #2E7D32;
-    border-left-color: #2E7D32;
+    background-color: #6D987C;
+    color: #FFFDF8;
+    border-top-color: #4E755C;
+    border-right-color: #4E755C;
+    border-bottom-color: #4E755C;
+    border-left-color: #4E755C;
 }
 
 .preset-chip--active:hover {
-    background-color: #43A047;
+    background-color: #618C70;
     color: #FFFFFF;
-    border-top-color: #1B5E20;
-    border-right-color: #1B5E20;
-    border-bottom-color: #1B5E20;
-    border-left-color: #1B5E20;
+    border-top-color: #3E604A;
+    border-right-color: #3E604A;
+    border-bottom-color: #3E604A;
+    border-left-color: #3E604A;
 }
 
 /* Hàng nhập Session Tag & gợi ý nhanh */
@@ -524,10 +603,10 @@
 }
 
 .tag-input:focus > .unity-text-field__input {
-    border-top-color: #42A5F5;
-    border-right-color: #42A5F5;
-    border-bottom-color: #42A5F5;
-    border-left-color: #42A5F5;
+    border-top-color: #6D987C;
+    border-right-color: #6D987C;
+    border-bottom-color: #6D987C;
+    border-left-color: #6D987C;
     background-color: #FFFFFF;
 }
 
@@ -555,21 +634,21 @@
 }
 
 .quick-tag-chip:hover {
-    background-color: #E3F2FD;
-    color: #1565C0;
-    border-top-color: #90CAF9;
-    border-right-color: #90CAF9;
-    border-bottom-color: #90CAF9;
-    border-left-color: #90CAF9;
+    background-color: #E7F0E4;
+    color: #2E5D3B;
+    border-top-color: #9BC0A4;
+    border-right-color: #9BC0A4;
+    border-bottom-color: #9BC0A4;
+    border-left-color: #9BC0A4;
 }
 
 .quick-tag-chip--active {
-    background-color: #E3F2FD;
-    color: #1565C0;
-    border-top-color: #42A5F5;
-    border-right-color: #42A5F5;
-    border-bottom-color: #42A5F5;
-    border-left-color: #42A5F5;
+    background-color: #E7F0E4;
+    color: #2E5D3B;
+    border-top-color: #6D987C;
+    border-right-color: #6D987C;
+    border-bottom-color: #6D987C;
+    border-left-color: #6D987C;
 }
 
 /* Dự tính phần thưởng */
@@ -700,10 +779,39 @@
     margin-bottom: 18px;
 }
 
+.cta-break-button {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    width: 100%;
+    height: 44px;
+    margin-top: 8px;
+    background-color: #E7F0E4;
+    border-width: 1.5px;
+    border-color: #B8CEB4;
+    border-bottom-width: 3px;
+    border-bottom-color: #93B492;
+    border-radius: 14px;
+    font-size: 14.5px;
+    color: #2E5D3B;
+    -unity-text-align: middle-center;
+    transition-property: background-color, translate;
+    transition-duration: 0.12s;
+}
+
+.cta-break-button:hover {
+    background-color: #DAE7D6;
+    translate: 0 -1px;
+}
+
+.cta-break-button:active {
+    border-bottom-width: 1.5px;
+    translate: 0 1px;
+}
+
 /* --- 5. Vùng báo lỗi RPC --- */
 .error-banner {
     position: absolute;
-    top: 22px;
+    top: 78px;
     left: 50%;
     translate: -50% 0;
     flex-direction: row;

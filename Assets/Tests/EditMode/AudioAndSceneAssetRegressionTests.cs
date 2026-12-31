@@ -252,6 +252,21 @@ namespace CozyFocus.Tests.EditMode
             Assert.IsFalse(AudioManager.ShouldTreatAsSuspended(isPaused: false, hasFocus: true, runInBackground: false));
         }
 
+        [Test]
+        public void UiStylesheets_UseUnifiedSageDesignTokens_AndAvoidTopPillOverlap()
+        {
+            string focusUss = File.ReadAllText(GetRepoPath("Assets/UI/FocusSession.uss"));
+            Assert.IsFalse(focusUss.Contains("#42A5F5"), "FocusSession.uss should not retain legacy Material blue #42A5F5.");
+            Assert.IsFalse(focusUss.Contains("#E3F2FD"), "FocusSession.uss should not retain legacy Material blue #E3F2FD.");
+            Assert.IsTrue(focusUss.Contains("top: 78px;"), "ErrorBanner must sit below the top-center weather pill.");
+
+            string campusUss = File.ReadAllText(GetRepoPath("Assets/UI/CampusMapHUD.uss"));
+            Assert.IsTrue(campusUss.Contains("#6D987C"), "CampusMapHUD.uss should use unified Sage Green #6D987C.");
+
+            string sysMenuUss = File.ReadAllText(GetRepoPath("Assets/UI/SystemMenu.uss"));
+            Assert.IsTrue(sysMenuUss.Contains("#6D987C"), "SystemMenu.uss should use unified Sage Green #6D987C.");
+        }
+
         private static string GetRepoPath(string relativePath)
         {
             DirectoryInfo projectRoot = Directory.GetParent(Application.dataPath);

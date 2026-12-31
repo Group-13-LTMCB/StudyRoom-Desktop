@@ -27,24 +27,23 @@
     padding-left: 14px;
 }
 
-/* Outer Warm Wooden Frame */
+/* Outer Frosted Blur Glass Ring (unified with Login & Rename modals) */
 .campus-board-outer {
-    background-color: rgb(202, 152, 108);
-    border-width: 3px;
-    border-color: rgb(138, 92, 56);
-    border-bottom-width: 6px;
-    border-bottom-color: rgb(116, 74, 42);
-    border-radius: 26px;
+    backdrop-filter: blur(14px);
+    background-color: rgba(255, 250, 242, 0.30);
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.65);
+    border-radius: 32px;
     padding: 8px;
 }
 
-/* Inner Cream Parchment Surface */
+/* Inner Warm Cream Surface */
 .campus-board-inner {
-    background-color: rgb(253, 247, 234);
+    background-color: rgba(252, 247, 239, 0.96);
     border-width: 1.5px;
-    border-color: rgba(168, 126, 86, 0.45);
-    border-radius: 20px;
-    padding: 40px 24px 26px 24px;
+    border-color: rgba(232, 220, 202, 0.88);
+    border-radius: 24px;
+    padding: 40px 24px 24px 24px;
     align-items: center;
 }
 
@@ -61,14 +60,12 @@
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    height: 48px;
-    padding: 0 26px;
-    background-color: rgb(247, 229, 198);
-    border-width: 2.5px;
-    border-color: rgb(146, 98, 60);
-    border-bottom-width: 4px;
-    border-bottom-color: rgb(124, 80, 46);
-    border-radius: 16px;
+    height: 44px;
+    padding: 0 24px;
+    background-color: #433228;
+    border-width: 1.5px;
+    border-color: rgba(255, 250, 242, 0.38);
+    border-radius: 22px;
 }
 
 .campus-header-leaf {
@@ -78,9 +75,10 @@
 }
 
 .campus-header-title {
-    font-size: 21px;
-    -unity-font-style: bold;
-    color: rgb(74, 48, 30);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
+    font-size: 19px;
+    color: #FAF6F0;
     margin: 0;
     padding: 0;
 }
@@ -90,13 +88,12 @@
     position: absolute;
     top: 10px;
     right: 0;
-    width: 42px;
-    height: 42px;
-    border-radius: 21px;
-    background-color: rgb(252, 242, 224);
-    border-width: 2.5px;
-    border-color: rgb(146, 98, 60);
-    border-bottom-width: 4px;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background-color: rgba(252, 247, 239, 0.94);
+    border-width: 1.5px;
+    border-color: rgba(214, 198, 178, 0.85);
     padding: 0;
     align-items: center;
     justify-content: center;
@@ -104,7 +101,7 @@
 }
 
 .campus-close-btn:hover {
-    background-color: rgb(246, 228, 200);
+    background-color: #F2E8D8;
     scale: 1.07;
 }
 
@@ -128,13 +125,20 @@
     width: 204px;
     margin: 0 9px;
     padding: 12px 12px 16px 12px;
-    background-color: rgb(255, 252, 244);
+    background-color: rgba(255, 253, 249, 0.96);
     border-width: 1.5px;
-    border-color: rgba(188, 152, 114, 0.50);
+    border-color: rgba(216, 200, 180, 0.62);
     border-bottom-width: 3px;
-    border-bottom-color: rgba(168, 132, 94, 0.62);
-    border-radius: 18px;
+    border-bottom-color: rgba(196, 178, 156, 0.72);
+    border-radius: 20px;
     align-items: center;
+    transition-property: translate, border-color;
+    transition-duration: 0.14s;
+}
+
+.campus-card:hover {
+    translate: 0 -2px;
+    border-color: #6D987C;
 }
 
 .campus-card-thumb {
@@ -206,32 +210,33 @@
     color: rgb(132, 116, 102);
 }
 
-/* Primary Green "Đi đến" Button */
+/* Primary Sage Green "Đi đến" Button */
 .campus-go-btn {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/CozyRoundedBold.ttf");
+    -unity-font-style: normal;
     min-width: 112px;
     height: 36px;
     padding: 0 22px;
     margin-top: 2px;
-    background-color: rgb(104, 162, 86);
-    border-width: 1.5px;
-    border-color: rgb(74, 126, 60);
+    background-color: #6D987C;
+    border-width: 0;
     border-bottom-width: 4px;
-    border-bottom-color: rgb(60, 108, 48);
+    border-bottom-color: #4E755C;
     border-radius: 13px;
     font-size: 14.5px;
-    -unity-font-style: bold;
     color: #FFFDF8;
     -unity-text-align: middle-center;
+    transition-property: background-color, translate;
     transition-duration: 0.12s;
 }
 
 .campus-go-btn:hover {
-    background-color: rgb(92, 148, 76);
+    background-color: #618C70;
     translate: 0 -1px;
 }
 
 .campus-go-btn:active {
-    background-color: rgb(74, 126, 60);
+    background-color: #517A60;
     border-bottom-width: 2px;
     translate: 0 1px;
 }

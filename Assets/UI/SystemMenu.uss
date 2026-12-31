@@ -17,22 +17,21 @@
 }
 
 .sys-modal-card {
-    width: 408px;
-    background-color: #FBF8F1;
+    width: 416px;
+    backdrop-filter: blur(14px);
+    background-color: rgba(255, 250, 242, 0.30);
     border-width: 1.5px;
-    border-bottom-width: 3px;
-    border-color: #E2D9C8;
-    border-bottom-color: #CFC3AE;
-    border-radius: 22px;
-    padding: 8px;
+    border-color: rgba(255, 255, 255, 0.62);
+    border-radius: 30px;
+    padding: 7px;
 }
 
 .sys-inner-frame {
-    border-width: 1px;
-    border-color: #EAE2D3;
-    border-radius: 16px;
+    border-width: 1.5px;
+    border-color: rgba(232, 220, 202, 0.88);
+    border-radius: 23px;
     padding: 24px 26px 20px 26px;
-    background-color: #FCF9F2;
+    background-color: rgba(252, 247, 239, 0.96);
 }
 
 .sys-card-header {
@@ -138,21 +137,20 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    background-color: #2E6F40;
-    border-width: 1px;
-    border-bottom-width: 2.5px;
-    border-color: #245832;
-    border-bottom-color: #1B4426;
+    background-color: #6D987C;
+    border-width: 0;
+    border-bottom-width: 4px;
+    border-bottom-color: #4E755C;
 }
 
 .sys-resume-btn:hover {
-    background-color: #357E49;
+    background-color: #618C70;
     translate: 0 -1px;
 }
 
 .sys-resume-btn:active {
-    background-color: #265D35;
-    border-bottom-width: 1px;
+    background-color: #517A60;
+    border-bottom-width: 2px;
     translate: 0 1px;
 }
 
@@ -417,13 +415,13 @@
     height: 14px;
     margin-top: -7px;
     border-radius: 7px;
-    background-color: #2E6F40;
+    background-color: #6D987C;
     border-width: 1.5px;
     border-color: #FCFBF7;
 }
 
 .sys-volume-slider .unity-base-slider__dragger:hover {
-    background-color: #36804B;
+    background-color: #618C70;
 }
 
 .sys-volume-value {
