@@ -1,0 +1,22 @@
+<linker>
+    <!-- Preserve project models, core DTOs, and network payloads serialized via reflection (Newtonsoft.Json / JsonUtility / Postgrest / Realtime) -->
+    <assembly fullname="CozyFocus.Models" preserve="all" />
+    <assembly fullname="CozyFocus.Core">
+        <type fullname="CozyFocus.Core.FocusSessionManager/PostgrestError" preserve="all" />
+    </assembly>
+    <assembly fullname="CozyFocus.Network" preserve="all" />
+
+    <!-- Preserve Supabase C# SDK assemblies that rely heavily on reflection for Postgrest, Gotrue, and Realtime -->
+    <assembly fullname="Supabase" preserve="all" />
+    <assembly fullname="Supabase.Core" preserve="all" />
+    <assembly fullname="Supabase.Gotrue" preserve="all" />
+    <assembly fullname="Supabase.Postgrest" preserve="all" />
+    <assembly fullname="Supabase.Realtime" preserve="all" />
+    <assembly fullname="Supabase.Functions" preserve="all" />
+    <assembly fullname="Supabase.Storage" preserve="all" />
+
+    <!-- Preserve Websocket & JSON reflection dependencies -->
+    <assembly fullname="Websocket.Client" preserve="all" />
+    <assembly fullname="Newtonsoft.Json" preserve="all" />
+    <assembly fullname="System.Reactive" preserve="all" />
+</linker>
