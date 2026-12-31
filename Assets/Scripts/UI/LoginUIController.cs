@@ -234,33 +234,6 @@ public class LoginUIController : MonoBehaviour
         return false;
     }
 
-    private static void DrawCozyLeafLogo(MeshGenerationContext ctx)
-    {
-        Painter2D p = ctx.painter2D;
-        Color leafFill = new Color(0.49f, 0.69f, 0.43f, 1f);
-        Color leafStroke = new Color(0.28f, 0.42f, 0.25f, 1f);
-
-        p.fillColor = leafFill;
-        p.strokeColor = leafStroke;
-        p.lineWidth = 1.9f;
-        p.lineCap = LineCap.Round;
-        p.lineJoin = LineJoin.Round;
-
-        p.BeginPath();
-        p.MoveTo(new Vector2(6.5f, 23.5f));
-        p.BezierCurveTo(new Vector2(4.5f, 13.0f), new Vector2(12.0f, 5.2f), new Vector2(24.8f, 5.0f));
-        p.BezierCurveTo(new Vector2(24.2f, 17.5f), new Vector2(16.8f, 24.5f), new Vector2(6.5f, 23.5f));
-        p.ClosePath();
-        p.Fill();
-        p.Stroke();
-
-        p.lineWidth = 1.7f;
-        p.BeginPath();
-        p.MoveTo(new Vector2(4.2f, 26.2f));
-        p.QuadraticCurveTo(new Vector2(11.8f, 18.2f), new Vector2(20.5f, 9.6f));
-        p.Stroke();
-    }
-
     private void UpdateRememberMeVisual()
     {
         if (_rememberCheckBox != null)
@@ -337,7 +310,7 @@ public class LoginUIController : MonoBehaviour
     private async void HandleEnterStudyRoomClick()
     {
         if (_isBusy) return;
-        CozyUiAudio.PlayClick();
+        AudioManager.EnsureInstance()?.PlayClickSfx();
 
         // Chưa có phiên đăng nhập lưu trên máy -> Mở form Đăng ký tài khoản
         if (!AuthService.HasSavedSession())
@@ -413,7 +386,7 @@ public class LoginUIController : MonoBehaviour
     {
         if (_isBusy) return;
         _isBusy = true;
-        CozyUiAudio.PlayClick();
+        AudioManager.EnsureInstance()?.PlayClickSfx();
 
         try
         {
@@ -570,8 +543,7 @@ public class LoginUIController : MonoBehaviour
         if (_loginRoot != null)
             _loginRoot.RegisterCallback<GeometryChangedEvent>(OnRootGeometryChanged);
 
-        if (_brandLeafIcon != null)
-            _brandLeafIcon.generateVisualContent += DrawCozyLeafLogo;
+        CozyIconBinder.Bind(_brandLeafIcon, CozyIconType.Leaf, new Color(0.49f, 0.69f, 0.43f, 1f));
 
         if (_enterFocustownButton != null)
             _enterFocustownButton.clicked += HandleEnterStudyRoomClick;
@@ -636,9 +608,6 @@ public class LoginUIController : MonoBehaviour
 
         if (_loginRoot != null)
             _loginRoot.UnregisterCallback<GeometryChangedEvent>(OnRootGeometryChanged);
-
-        if (_brandLeafIcon != null)
-            _brandLeafIcon.generateVisualContent -= DrawCozyLeafLogo;
 
         if (_enterFocustownButton != null)
             _enterFocustownButton.clicked -= HandleEnterStudyRoomClick;
@@ -706,7 +675,7 @@ public class LoginUIController : MonoBehaviour
 
     private void HandleRememberMeClick()
     {
-        CozyUiAudio.PlayClick();
+        AudioManager.EnsureInstance()?.PlayClickSfx();
         _isRememberMeChecked = !_isRememberMeChecked;
         UpdateRememberMeVisual();
     }
@@ -797,7 +766,7 @@ public class LoginUIController : MonoBehaviour
 
     private void OpenAuthModal(AuthViewState initialState)
     {
-        CozyUiAudio.PlayClick();
+        AudioManager.EnsureInstance()?.PlayClickSfx();
         _authModalBackdrop?.RemoveFromClassList("hidden");
         UpdateAllPlaceholders();
         SwitchViewState(initialState, clearMessage: true);
@@ -1389,26 +1358,5 @@ public class LoginUIController : MonoBehaviour
         _statusMessageLabel?.AddToClassList("hidden");
     }
 
-    private string FormatAuthError(string rawMessage)
-    {
-        if (string.IsNullOrEmpty(rawMessage))
-            return "Không thể kết nối máy chủ xác thực.";
-
-        if (rawMessage.Contains("Invalid login credentials", StringComparison.OrdinalIgnoreCase))
-            return "Email hoặc mật khẩu không chính xác.";
-
-        if (rawMessage.Contains("Email not confirmed", StringComparison.OrdinalIgnoreCase))
-            return "Email chưa được xác nhận. Vui lòng kiểm tra mã OTP.";
-
-        if (rawMessage.Contains("User already registered", StringComparison.OrdinalIgnoreCase))
-            return "Email này đã được đăng ký trước đó. Hãy chuyển sang Đăng nhập.";
-
-        if (rawMessage.Contains("Token has expired or is invalid", StringComparison.OrdinalIgnoreCase))
-            return "Mã OTP không đúng hoặc đã hết hạn.";
-
-        if (rawMessage.Contains("rate limit", StringComparison.OrdinalIgnoreCase))
-            return "Bạn thao tác quá nhanh. Vui lòng đợi 60 giây rồi thử lại.";
-
-        return $"Lỗi: {rawMessage}";
-    }
+    private static string FormatAuthError(string rawMessage) => AuthErrorFormatter.Format(rawMessage);
 }

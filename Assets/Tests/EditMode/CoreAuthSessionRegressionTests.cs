@@ -238,6 +238,19 @@ namespace CozyFocus.Tests.EditMode
             Assert.AreEqual("Minh Khoa", StudentDisplayNameService.ResolveCurrentDisplayName("Khách"));
         }
 
+        [Test]
+        public void AuthErrorFormatter_MapsKnownSupabaseErrorsToVietnamese()
+        {
+            Assert.AreEqual("Không thể kết nối máy chủ xác thực.", AuthErrorFormatter.Format(null));
+            Assert.AreEqual("Không thể kết nối máy chủ xác thực.", AuthErrorFormatter.Format(string.Empty));
+            Assert.AreEqual("Email hoặc mật khẩu không chính xác.", AuthErrorFormatter.Format("Invalid login credentials"));
+            Assert.AreEqual("Email chưa được xác nhận. Vui lòng kiểm tra mã OTP.", AuthErrorFormatter.Format("Email not confirmed"));
+            Assert.AreEqual("Email này đã được đăng ký trước đó. Hãy chuyển sang Đăng nhập.", AuthErrorFormatter.Format("User already registered"));
+            Assert.AreEqual("Mã OTP không đúng hoặc đã hết hạn.", AuthErrorFormatter.Format("Token has expired or is invalid"));
+            Assert.AreEqual("Bạn thao tác quá nhanh. Vui lòng đợi 60 giây rồi thử lại.", AuthErrorFormatter.Format("email rate limit exceeded"));
+            Assert.AreEqual("Lỗi: Unexpected 502", AuthErrorFormatter.Format("Unexpected 502"));
+        }
+
         // ── Helpers ────────────────────────────────────────────────────────────
 
         private static PostgrestException CreatePostgrestException(int statusCode, string message)

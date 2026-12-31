@@ -39,32 +39,10 @@ namespace CozyFocus.Tests.EditMode
             }
             _createdObjects.Clear();
 
-            var cozyAudioHost = GameObject.Find("[CozyUiAudio]");
-            if (cozyAudioHost != null)
-                UnityEngine.Object.DestroyImmediate(cozyAudioHost);
-
             AudioListener.volume = _savedListenerVolume;
             SystemMenuController.ExternalEscapeInterceptor = _savedEscInterceptor;
             SystemMenuController.ClearEscapeHandlers();
-            CozyUiAudio.SetMuted(false);
             CozyFocus.Core.AuthService.ClearSavedSessionStatic();
-        }
-
-        [Test]
-        public void CozyUiAudio_SetMuted_DoesNotMutateAudioListenerVolume_AndSubsystemResetClearsMute()
-        {
-            AudioListener.volume = 0.65f;
-
-            CozyUiAudio.SetMuted(true);
-            Assert.IsTrue(CozyUiAudio.IsMuted);
-            Assert.AreEqual(0.65f, AudioListener.volume, 0.0001f);
-
-            MethodInfo reset = typeof(CozyUiAudio).GetMethod("ResetStatics", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.IsNotNull(reset, "CozyUiAudio must define SubsystemRegistration ResetStatics.");
-            reset.Invoke(null, null);
-
-            Assert.IsFalse(CozyUiAudio.IsMuted);
-            Assert.AreEqual(0.65f, AudioListener.volume, 0.0001f);
         }
 
         [Test]

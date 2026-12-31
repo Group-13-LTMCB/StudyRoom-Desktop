@@ -154,7 +154,7 @@ public class LogoutHudController : MonoBehaviour
         if (_renameModal == null || _isSaving)
             return;
 
-        CozyUiAudio.PlayClick();
+        AudioManager.EnsureInstance()?.PlayClickSfx();
         AudioManager.Instance?.PlayPopupOpenSfx();
 
         HideRenameError();
@@ -185,7 +185,7 @@ public class LogoutHudController : MonoBehaviour
     private void HandleCancelRenameClicked()
     {
         if (_isSaving) return;
-        CozyUiAudio.PlayClick();
+        AudioManager.EnsureInstance()?.PlayClickSfx();
         CloseRenameModalImmediate();
     }
 
@@ -221,7 +221,7 @@ public class LogoutHudController : MonoBehaviour
     {
         if (_isSaving) return;
 
-        CozyUiAudio.PlayClick();
+        AudioManager.EnsureInstance()?.PlayClickSfx();
         string rawInput = _renameInput != null ? _renameInput.value : string.Empty;
 
         if (!StudentDisplayNameService.TryValidateDisplayName(rawInput, out string normalized, out string validationError))
