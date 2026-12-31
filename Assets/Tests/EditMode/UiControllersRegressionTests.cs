@@ -695,6 +695,126 @@ namespace CozyFocus.Tests.EditMode
             Assert.AreEqual(0, LoginUIController.ComputeRemainingCooldownSeconds(100f, 120f));
         }
 
+        [Test]
+        public void SystemMenuController_ConsumeEscapeThisFrame_MarksCurrentFrameConsumedAndResetsOnClear()
+        {
+            SystemMenuController.ClearEscapeHandlers();
+            Assert.IsFalse(SystemMenuController.IsEscapeConsumedThisFrame);
+
+            SystemMenuController.ConsumeEscapeThisFrame();
+            Assert.IsTrue(SystemMenuController.IsEscapeConsumedThisFrame);
+
+            SystemMenuController.ClearEscapeHandlers();
+            Assert.IsFalse(SystemMenuController.IsEscapeConsumedThisFrame);
+        }
+
+        [Test]
+        public void LibraryChatController_EscapeHandler_CollapsesPanelAndShowsReconnectOnConnectFailure()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var chatUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/LibraryChat.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(chatUxml);
+
+            var go = new GameObject("LibraryChat_EscReconnectTest");
+            _createdObjects.Add(go);
+            go.SetActive(false);
+
+            var doc = go.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = chatUxml;
+
+            var chat = go.AddComponent<LibraryChatController>();
+            SetPrivateField(chat, "_standaloneTestMode", true);
+            SetPrivateField(chat, "_useMockTransport", true);
+            Func<bool, IChatTransport> factory = _ => new ControlledChatTransport(waitForManualConnect: false);
+            SetPrivateField(chat, "_transportFactory", factory);
+
+            go.SetActive(true);
+            InvokePrivateMethod(chat, "OnEnable");
+
+            MethodInfo setCollapsed = typeof(LibraryChatController).GetMethod("SetPanelCollapsed", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(setCollapsed);
+            setCollapsed.Invoke(chat, new object[] { false });
+            Assert.AreEqual(1, SystemMenuController.ActiveEscapeHandlerCount);
+
+            Assert.IsTrue(SystemMenuController.TryInvokeEscapeHandlers());
+            Assert.AreEqual(0, SystemMenuController.ActiveEscapeHandlerCount);
+
+            // Simulate error status -> reconnect button must become visible
+            MethodInfo setStatus = typeof(LibraryChatController).GetMethod("SetConnectionStatus", BindingFlags.Instance | BindingFlags.NonPublic);
+            Type statusKindEnum = typeof(LibraryChatController).GetNestedType("StatusKind", BindingFlags.NonPublic);
+            object errorKind = Enum.Parse(statusKindEnum, "Error");
+            setStatus.Invoke(chat, new object[] { "Mất kết nối chat", errorKind });
+
+            Button reconnectBtn = doc.rootVisualElement.Q<Button>("chat-reconnect-btn");
+            Assert.IsNotNull(reconnectBtn);
+            Assert.IsFalse(reconnectBtn.ClassListContains("chat-reconnect-btn--hidden"));
+
+            InvokePrivateMethod(chat, "OnDisable");
+        }
+
+        [Test]
+        public void SystemMenuController_SliderDragAboveZero_AutoUnmutesAudio_AndFooterTextReflectsRewardPolicy()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var sysUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/SystemMenu.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(sysUxml);
+
+            bool hadMuted = PlayerPrefs.HasKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.IsMutedKey);
+            int prevMuted = PlayerPrefs.GetInt(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.IsMutedKey, 0);
+            bool hadBgm = PlayerPrefs.HasKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey);
+            float prevBgm = PlayerPrefs.GetFloat(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey, 0.6f);
+
+            try
+            {
+                var audioGo = new GameObject("AudioManager_AutoUnmuteTest");
+                _createdObjects.Add(audioGo);
+                var audioMgr = audioGo.AddComponent<CozyFocus.Core.AudioManager>();
+                audioMgr.SetMuted(true);
+
+                var menuGo = new GameObject("SystemMenu_AutoUnmuteTest");
+                _createdObjects.Add(menuGo);
+                menuGo.SetActive(false);
+
+                var doc = menuGo.AddComponent<UIDocument>();
+                doc.panelSettings = panelSettings;
+                doc.visualTreeAsset = sysUxml;
+
+                var menu = menuGo.AddComponent<SystemMenuController>();
+                SetPrivateField(menu, "persistAcrossScenes", false);
+                menuGo.SetActive(true);
+                InvokePrivateMethod(menu, "Awake");
+                InvokePrivateMethod(menu, "OnEnable");
+
+                Slider bgmSlider = doc.rootVisualElement.Q<Slider>("SysBgmVolumeSlider");
+                Assert.IsNotNull(bgmSlider);
+                bgmSlider.value = 45f;
+                Assert.IsFalse(audioMgr.IsMuted, "Dragging BGM slider above 0 should automatically unmute.");
+                Assert.AreEqual(0.45f, audioMgr.BgmVolume, 0.01f);
+
+                bool hasUpdatedFooter = false;
+                doc.rootVisualElement.Query<Label>().ForEach(lbl =>
+                {
+                    Assert.IsFalse(lbl.text == "Phiên học được tự động lưu");
+                    if (lbl.text == "ĐRL được cộng khi hoàn thành phiên học")
+                        hasUpdatedFooter = true;
+                });
+                Assert.IsTrue(hasUpdatedFooter);
+
+                InvokePrivateMethod(menu, "OnDisable");
+            }
+            finally
+            {
+                if (hadMuted) PlayerPrefs.SetInt(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.IsMutedKey, prevMuted);
+                else PlayerPrefs.DeleteKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.IsMutedKey);
+                if (hadBgm) PlayerPrefs.SetFloat(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey, prevBgm);
+                else PlayerPrefs.DeleteKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey);
+                PlayerPrefs.Save();
+            }
+        }
+
         private sealed class FailingSendChatTransport : IChatTransport
         {
             public bool IsConnected { get; private set; }

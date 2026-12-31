@@ -154,8 +154,7 @@ public class LogoutHudController : MonoBehaviour
         if (_renameModal == null || _isSaving)
             return;
 
-        AudioManager.EnsureInstance()?.PlayClickSfx();
-        AudioManager.Instance?.PlayPopupOpenSfx();
+        AudioManager.EnsureInstance()?.PlayPopupOpenSfx();
 
         HideRenameError();
 
@@ -211,6 +210,7 @@ public class LogoutHudController : MonoBehaviour
         }
         else if (evt.keyCode == KeyCode.Escape)
         {
+            SystemMenuController.ConsumeEscapeThisFrame();
             evt.StopPropagation();
             if (!_isSaving)
                 CloseRenameModalImmediate();

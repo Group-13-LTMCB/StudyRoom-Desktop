@@ -30,6 +30,14 @@ namespace CozyFocus.UI
         }
 
         private static readonly List<EscapeHandlerEntry> EscapeStack = new List<EscapeHandlerEntry>();
+        private static int _escapeConsumedFrame = -1;
+
+        public static bool IsEscapeConsumedThisFrame => _escapeConsumedFrame == Time.frameCount;
+
+        public static void ConsumeEscapeThisFrame()
+        {
+            _escapeConsumedFrame = Time.frameCount;
+        }
 
         public static int ActiveEscapeHandlerCount
         {
@@ -60,6 +68,7 @@ namespace CozyFocus.UI
         public static void ClearEscapeHandlers()
         {
             EscapeStack.Clear();
+            _escapeConsumedFrame = -1;
         }
 
         public static bool TryInvokeEscapeHandlers()
@@ -127,6 +136,7 @@ namespace CozyFocus.UI
             Instance = null;
             ExternalEscapeInterceptor = null;
             EscapeStack.Clear();
+            _escapeConsumedFrame = -1;
         }
 
         private void Awake()
@@ -197,7 +207,7 @@ namespace CozyFocus.UI
             SubscribeAudioManager();
             RefreshAudioControls();
             BindEvents();
-            _clickSoundBinder.Bind(_uiDocument);
+            _clickSoundBinder.Bind(_uiDocument, "SysMuteToggleButton");
         }
 
         private static void BindIcons(VisualElement root)
@@ -231,9 +241,15 @@ namespace CozyFocus.UI
 
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
+                if (IsEscapeConsumedThisFrame)
+                    return;
+
                 // Nếu đang có popup con ở Scene hiện tại (ví dụ modal Đăng nhập) -> nhường ESC cho popup đó đóng trước
                 if (!IsMenuOpen && TryInvokeEscapeHandlers())
+                {
+                    ConsumeEscapeThisFrame();
                     return;
+                }
 
                 if (IsMenuOpen)
                 {
@@ -336,7 +352,13 @@ namespace CozyFocus.UI
         private void HandleBgmSliderChanged(ChangeEvent<float> evt)
         {
             float clamped = Mathf.Clamp(evt.newValue, 0f, 100f);
-            AudioManager.EnsureInstance()?.SetBgmVolume(clamped / 100f);
+            AudioManager mgr = AudioManager.EnsureInstance();
+            if (mgr != null)
+            {
+                if (clamped > 0f && mgr.IsMuted)
+                    mgr.SetMuted(false);
+                mgr.SetBgmVolume(clamped / 100f);
+            }
             if (_bgmVolumeValueLabel != null)
                 _bgmVolumeValueLabel.text = $"{Mathf.RoundToInt(clamped)}%";
         }
@@ -344,7 +366,13 @@ namespace CozyFocus.UI
         private void HandleSfxSliderChanged(ChangeEvent<float> evt)
         {
             float clamped = Mathf.Clamp(evt.newValue, 0f, 100f);
-            AudioManager.EnsureInstance()?.SetSfxVolume(clamped / 100f);
+            AudioManager mgr = AudioManager.EnsureInstance();
+            if (mgr != null)
+            {
+                if (clamped > 0f && mgr.IsMuted)
+                    mgr.SetMuted(false);
+                mgr.SetSfxVolume(clamped / 100f);
+            }
             if (_sfxVolumeValueLabel != null)
                 _sfxVolumeValueLabel.text = $"{Mathf.RoundToInt(clamped)}%";
         }

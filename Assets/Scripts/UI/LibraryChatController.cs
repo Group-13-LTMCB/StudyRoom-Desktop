@@ -70,6 +70,7 @@ namespace CozyFocus.UI
         private const string NameStatusDot       = "chat-status-dot";
         private const string NameStatusLabel     = "chat-status-label";
         private const string NameCharCount       = "chat-char-count";
+        private const string NameReconnectBtn    = "chat-reconnect-btn";
 
         private const string ClassBodyOpen       = "chat-body--open";
         private const string ClassBodyClosed     = "chat-body--closed";
@@ -82,6 +83,7 @@ namespace CozyFocus.UI
         private const string ClassStatusMock     = "chat-status-dot--mock";
         private const string ClassStatusError    = "chat-status-dot--error";
         private const string ClassCharWarn       = "chat-char-count--warn";
+        private const string ClassReconnectHidden = "chat-reconnect-btn--hidden";
 
         private const int    MaxMessageLength    = 200;
         private const string InputPlaceholderText = "Hãy chia sẻ những câu chuyện thú vị của bạn";
@@ -130,6 +132,8 @@ namespace CozyFocus.UI
         private VisualElement? _statusDot;
         private Label?         _statusLabel;
         private Label?         _charCountLabel;
+        private Button?        _reconnectBtn;
+        private int            _pendingConnectionState = -1;
 
         private IVisualElementScheduledItem? _openBodySchedule;
         private IVisualElementScheduledItem? _hideBodySchedule;
@@ -180,6 +184,7 @@ namespace CozyFocus.UI
 
         private void Update()
         {
+            DrainConnectionState();
             DrainIncomingQueue();
             DrainFailedSends();
 
@@ -196,6 +201,8 @@ namespace CozyFocus.UI
             FocusTimerController.OnZenModeChanged -= HandleZenModeChanged;
             LibraryPresenceManager.OnInstanceReady -= HandlePresenceManagerReady;
             UnbindPresenceManager();
+            SystemMenuController.RemoveEscapeHandler(this);
+            Interlocked.Exchange(ref _pendingConnectionState, -1);
 
             ++_connectGeneration;
             SetRootVisible(false);
@@ -282,6 +289,8 @@ namespace CozyFocus.UI
             {
                 _transport.OnMessageReceived -= OnMessageReceived;
                 _transport.OnTransportError  -= OnTransportError;
+                if (_transport is SupabaseBroadcastChatTransport sbTransport)
+                    sbTransport.OnConnectionStateChanged -= OnTransportConnectionStateChanged;
                 _transport.Dispose();
                 _transport = null;
             }
@@ -410,6 +419,8 @@ namespace CozyFocus.UI
 
                 transport.OnMessageReceived += OnMessageReceived;
                 transport.OnTransportError  += OnTransportError;
+                if (transport is SupabaseBroadcastChatTransport sbTransport)
+                    sbTransport.OnConnectionStateChanged += OnTransportConnectionStateChanged;
                 _transport = transport;
 
                 await transport.ConnectAsync(channel, ct);
@@ -455,6 +466,8 @@ namespace CozyFocus.UI
 
             transport.OnMessageReceived -= OnMessageReceived;
             transport.OnTransportError  -= OnTransportError;
+            if (transport is SupabaseBroadcastChatTransport sbTransport)
+                sbTransport.OnConnectionStateChanged -= OnTransportConnectionStateChanged;
 
             try
             {
@@ -485,6 +498,22 @@ namespace CozyFocus.UI
         {
             // Chỉ log — không throw. UI không bị vỡ.
             Debug.LogWarning($"[LibraryChatController] Transport error: {description}");
+        }
+
+        private void OnTransportConnectionStateChanged(bool connected)
+        {
+            Interlocked.Exchange(ref _pendingConnectionState, connected ? 1 : 0);
+        }
+
+        private void DrainConnectionState()
+        {
+            int state = Interlocked.Exchange(ref _pendingConnectionState, -1);
+            if (state < 0 || _isRoomFullLocked) return;
+
+            if (state == 1)
+                SetConnectionStatus("Trực tuyến", StatusKind.Live);
+            else
+                SetConnectionStatus("Đang kết nối lại...", StatusKind.Error);
         }
 
         // ── Main-thread message drain ────────────────────────────────────────
@@ -570,6 +599,14 @@ namespace CozyFocus.UI
                 _statusDot.EnableInClassList(ClassStatusMock, kind == StatusKind.Mock);
                 _statusDot.EnableInClassList(ClassStatusError, kind == StatusKind.Error);
             }
+
+            _reconnectBtn?.EnableInClassList(ClassReconnectHidden, kind != StatusKind.Error || _isRoomFullLocked);
+        }
+
+        private void OnReconnectClicked()
+        {
+            if (_isRoomFullLocked || !isActiveAndEnabled) return;
+            _ = ConnectTransportAsync();
         }
 
         private void OnInputValueChanged(ChangeEvent<string> evt)
@@ -666,6 +703,7 @@ namespace CozyFocus.UI
             _statusDot      = root.Q<VisualElement>(NameStatusDot);
             _statusLabel    = root.Q<Label>(NameStatusLabel);
             _charCountLabel = root.Q<Label>(NameCharCount);
+            _reconnectBtn   = root.Q<Button>(NameReconnectBtn);
 
             if (_chatPanel == null || _chatBody == null || _toggleBtn == null
                 || _messageList == null || _inputField == null || _sendBtn == null)
@@ -709,6 +747,12 @@ namespace CozyFocus.UI
             _sendBtn.clicked -= OnSendClicked;
             _sendBtn.clicked += OnSendClicked;
 
+            if (_reconnectBtn != null)
+            {
+                _reconnectBtn.clicked -= OnReconnectClicked;
+                _reconnectBtn.clicked += OnReconnectClicked;
+            }
+
             // Gửi bằng Enter (TrickleDown để bắt sự kiện trước các phần tử con)
             _inputField.UnregisterValueChangedCallback(OnInputValueChanged);
             _inputField.RegisterValueChangedCallback(OnInputValueChanged);
@@ -725,6 +769,7 @@ namespace CozyFocus.UI
             if (_toggleBtn != null)   _toggleBtn.clicked -= OnToggleClicked;
             if (_rosterBtn != null)   _rosterBtn.clicked -= OnRosterClicked;
             if (_sendBtn != null)     _sendBtn.clicked   -= OnSendClicked;
+            if (_reconnectBtn != null) _reconnectBtn.clicked -= OnReconnectClicked;
             if (_inputField != null)
             {
                 _inputField.UnregisterValueChangedCallback(OnInputValueChanged);
@@ -787,6 +832,7 @@ namespace CozyFocus.UI
 
             if (collapsed)
             {
+                SystemMenuController.RemoveEscapeHandler(this);
                 _chatBody.RemoveFromClassList(ClassBodyOpen);
                 _chatBody.AddToClassList(ClassBodyClosed);
                 _chatBody.pickingMode = PickingMode.Ignore;
@@ -808,6 +854,7 @@ namespace CozyFocus.UI
             }
             else
             {
+                SystemMenuController.PushEscapeHandler(this, HandleEscapeKey);
                 if (_chatBody.resolvedStyle.display == DisplayStyle.None)
                 {
                     _chatBody.RemoveFromClassList(ClassBodyOpen);
@@ -854,6 +901,31 @@ namespace CozyFocus.UI
 
         private void OnSendClicked() => TrySendMessage();
 
+        private bool IsInputFieldFocused()
+        {
+            if (_inputField == null) return false;
+            Focusable? focused = _inputField.focusController?.focusedElement;
+            if (focused == _inputField) return true;
+            return focused is VisualElement ve && ve.GetFirstAncestorOfType<TextField>() == _inputField;
+        }
+
+        private bool HandleEscapeKey()
+        {
+            if (IsInputFieldFocused())
+            {
+                _inputField?.Blur();
+                return true;
+            }
+
+            if (_isPanelExpanded)
+            {
+                SetPanelCollapsed(true);
+                return true;
+            }
+
+            return false;
+        }
+
         private void OnInputKeyDown(KeyDownEvent evt)
         {
             if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter)
@@ -864,6 +936,7 @@ namespace CozyFocus.UI
             else if (evt.keyCode == KeyCode.Escape)
             {
                 _inputField?.Blur();
+                SystemMenuController.ConsumeEscapeThisFrame();
                 evt.StopPropagation();
             }
         }

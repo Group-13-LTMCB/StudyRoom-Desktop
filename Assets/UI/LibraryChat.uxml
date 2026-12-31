@@ -40,7 +40,10 @@
                         <ui:VisualElement name="chat-status-dot" class="chat-status-dot chat-status-dot--mock" picking-mode="Ignore" />
                         <ui:Label name="chat-status-label" text="Đang kết nối..." class="chat-status-label" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:Label name="chat-char-count" text="0/200" class="chat-char-count" picking-mode="Ignore" />
+                    <ui:VisualElement class="chat-status-right" picking-mode="Ignore">
+                        <ui:Button name="chat-reconnect-btn" text="Thử lại" class="chat-reconnect-btn chat-reconnect-btn--hidden" />
+                        <ui:Label name="chat-char-count" text="0/200" class="chat-char-count" picking-mode="Ignore" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
 
                 <!-- Scrollable message list -->

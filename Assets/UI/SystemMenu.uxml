@@ -90,7 +90,7 @@
                 <!-- Footer tối giản -->
                 <ui:VisualElement picking-mode="Ignore" class="sys-footer-row">
                     <ui:VisualElement name="SysFooterLeafIcon" picking-mode="Ignore" class="sys-footer-leaf" style="width: 12px; height: 12px; flex-shrink: 0;" />
-                    <ui:Label text="Phiên học được tự động lưu" picking-mode="Ignore" class="sys-footer-text" />
+                    <ui:Label text="ĐRL được cộng khi hoàn thành phiên học" picking-mode="Ignore" class="sys-footer-text" />
                 </ui:VisualElement>
 
             </ui:VisualElement>

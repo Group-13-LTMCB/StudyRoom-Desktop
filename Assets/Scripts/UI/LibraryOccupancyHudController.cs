@@ -149,6 +149,16 @@ namespace CozyFocus.UI
                 return;
             }
 
+            if (_presenceManager != null && _presenceManager.IsRoomFullBlocked)
+            {
+                if (_isRosterOpen)
+                {
+                    _isHeldByTab = false;
+                    SetRosterVisible(false, pinned: false);
+                }
+                return;
+            }
+
             if (!kb.tabKey.wasPressedThisFrame && !kb.tabKey.isPressed && !kb.escapeKey.wasPressedThisFrame && !_isHeldByTab)
                 return;
 
@@ -165,8 +175,13 @@ namespace CozyFocus.UI
 
             if (_isPinnedByClick)
             {
-                if (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+                if (kb.tabKey.wasPressedThisFrame)
                 {
+                    SetRosterVisible(false, pinned: false);
+                }
+                else if (kb.escapeKey.wasPressedThisFrame && SystemMenuController.Instance == null)
+                {
+                    SystemMenuController.ConsumeEscapeThisFrame();
                     SetRosterVisible(false, pinned: false);
                 }
                 return;
@@ -371,6 +386,12 @@ namespace CozyFocus.UI
         {
             if (_handledRoomFull) return;
             _handledRoomFull = true;
+
+            if (_isRosterOpen)
+            {
+                _isHeldByTab = false;
+                SetRosterVisible(false, pinned: false);
+            }
 
             int max = _presenceManager?.Registry != null ? _presenceManager.Registry.MaxCapacity : SeatRegistry.DefaultMaxCapacity;
             RefreshOccupancy();
