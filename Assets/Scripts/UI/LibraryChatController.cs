@@ -163,6 +163,8 @@ namespace CozyFocus.UI
             LibraryPresenceManager.OnInstanceReady -= HandlePresenceManagerReady;
             LibraryPresenceManager.OnInstanceReady += HandlePresenceManagerReady;
             BindPresenceManager(LibraryPresenceManager.Instance);
+            FocusTimerController.OnZenModeChanged -= HandleZenModeChanged;
+            FocusTimerController.OnZenModeChanged += HandleZenModeChanged;
 
             if (_subscribedPresenceManager != null && _subscribedPresenceManager.IsRoomFullBlocked)
                 HandleRoomFull();
@@ -185,6 +187,7 @@ namespace CozyFocus.UI
 
         private void OnDisable()
         {
+            FocusTimerController.OnZenModeChanged -= HandleZenModeChanged;
             LibraryPresenceManager.OnInstanceReady -= HandlePresenceManagerReady;
             UnbindPresenceManager();
 
@@ -247,6 +250,19 @@ namespace CozyFocus.UI
             _inputField?.SetEnabled(false);
             _sendBtn?.SetEnabled(false);
             SetConnectionStatus("Phòng đã đầy (20/20)", StatusKind.Error);
+        }
+
+        private void HandleZenModeChanged(bool zenEnabled)
+        {
+            if (zenEnabled)
+            {
+                SetPanelCollapsed(true);
+                SetRootVisible(false);
+            }
+            else if (ShouldActivate())
+            {
+                SetRootVisible(true);
+            }
         }
 
         private void OnDestroy()

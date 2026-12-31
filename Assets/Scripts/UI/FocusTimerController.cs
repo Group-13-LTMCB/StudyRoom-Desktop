@@ -41,6 +41,15 @@ public class FocusTimerController : MonoBehaviour
 
     private const float ProgressRepaintThreshold = 0.002f;
 
+    /// <summary>Phát khi người chơi bật/tắt Zen Mode để các HUD phụ (DormAtmosphere, LibraryChat) đồng bộ ẩn/hiện.</summary>
+    public static event Action<bool> OnZenModeChanged;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        OnZenModeChanged = null;
+    }
+
     private static readonly Color TrackRingColor = new Color(1f, 0.97f, 0.88f, 0.16f);
     private static readonly Color ActiveRingColor = new Color(0.40f, 0.73f, 0.42f, 1f); // #66BB6A
 
@@ -56,6 +65,8 @@ public class FocusTimerController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (_isZenMode)
+            SetZenMode(false);
         ReleasePlayerInputLock();
         SystemMenuController.RemoveEscapeHandler(this);
         _clickSoundBinder.Unbind();
@@ -266,6 +277,8 @@ public class FocusTimerController : MonoBehaviour
             _profileHudContainer?.RemoveFromClassList("hidden");
             _trainingPointsHud?.RemoveFromClassList("hidden");
         }
+
+        OnZenModeChanged?.Invoke(enabled);
     }
 
     private void OpenCancelConfirmModal()

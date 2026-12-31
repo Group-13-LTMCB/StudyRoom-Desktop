@@ -26,6 +26,23 @@
                 <ui:VisualElement name="ExitMainSection" class="sys-menu-actions">
                     <ui:Label name="ExitMenuNoticeLabel" text="" class="sys-menu-notice sys-hidden" />
 
+                    <ui:VisualElement name="SysAudioSection" class="sys-audio-box">
+                        <ui:VisualElement class="sys-audio-header">
+                            <ui:Label text="Âm thanh" picking-mode="Ignore" class="sys-audio-title" />
+                            <ui:Button name="SysMuteToggleButton" text="Tắt tiếng" class="sys-mute-pill" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="sys-volume-row">
+                            <ui:Label text="Nhạc nền" picking-mode="Ignore" class="sys-volume-label" />
+                            <ui:Slider name="SysBgmVolumeSlider" low-value="0" high-value="100" value="60" class="sys-volume-slider" />
+                            <ui:Label name="SysBgmVolumeValue" text="60%" picking-mode="Ignore" class="sys-volume-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="sys-volume-row sys-volume-row--last">
+                            <ui:Label text="Hiệu ứng" picking-mode="Ignore" class="sys-volume-label" />
+                            <ui:Slider name="SysSfxVolumeSlider" low-value="0" high-value="100" value="85" class="sys-volume-slider" />
+                            <ui:Label name="SysSfxVolumeValue" text="85%" picking-mode="Ignore" class="sys-volume-value" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
                     <ui:Button name="ExitResumeButton" class="sys-menu-btn sys-resume-btn">
                         <ui:VisualElement picking-mode="Ignore" class="sys-btn-left">
                             <ui:VisualElement name="SysResumeIcon" picking-mode="Ignore" class="sys-btn-icon sys-btn-icon--light" style="width: 16px; height: 16px; flex-shrink: 0;" />

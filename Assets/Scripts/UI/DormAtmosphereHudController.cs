@@ -111,6 +111,9 @@ namespace CozyFocus.UI
                 _audioManager.OnMuteChanged -= HandleMuteChanged;
                 _audioManager.OnMuteChanged += HandleMuteChanged;
             }
+
+            FocusTimerController.OnZenModeChanged -= HandleZenModeChanged;
+            FocusTimerController.OnZenModeChanged += HandleZenModeChanged;
         }
 
         private void Unsubscribe()
@@ -125,6 +128,21 @@ namespace CozyFocus.UI
             {
                 _audioManager.OnMuteChanged -= HandleMuteChanged;
             }
+
+            FocusTimerController.OnZenModeChanged -= HandleZenModeChanged;
+            SetZenHidden(false);
+        }
+
+        private void HandleZenModeChanged(bool zenEnabled)
+        {
+            SetZenHidden(zenEnabled);
+        }
+
+        private void SetZenHidden(bool hidden)
+        {
+            VisualElement? root = _uiDocument != null ? _uiDocument.rootVisualElement : null;
+            if (root == null) return;
+            root.style.display = hidden ? DisplayStyle.None : StyleKeyword.Null;
         }
 
         private void OnLampButtonClicked()

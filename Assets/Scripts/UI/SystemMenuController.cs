@@ -110,6 +110,13 @@ namespace CozyFocus.UI
         private Button _exitKeepSessionAndQuitButton;
         private Button _exitCancelQuitButton;
 
+        private Slider _bgmVolumeSlider;
+        private Slider _sfxVolumeSlider;
+        private Label _bgmVolumeValueLabel;
+        private Label _sfxVolumeValueLabel;
+        private Button _muteToggleButton;
+        private AudioManager _subscribedAudioManager;
+
         private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
         private ClickToMoveController _lockedPlayerController;
         private bool _isBusy;
@@ -180,7 +187,15 @@ namespace CozyFocus.UI
             _exitKeepSessionAndQuitButton = root.Q<Button>("ExitKeepSessionAndQuitButton");
             _exitCancelQuitButton = root.Q<Button>("ExitCancelQuitButton");
 
+            _bgmVolumeSlider = root.Q<Slider>("SysBgmVolumeSlider");
+            _sfxVolumeSlider = root.Q<Slider>("SysSfxVolumeSlider");
+            _bgmVolumeValueLabel = root.Q<Label>("SysBgmVolumeValue");
+            _sfxVolumeValueLabel = root.Q<Label>("SysSfxVolumeValue");
+            _muteToggleButton = root.Q<Button>("SysMuteToggleButton");
+
             BindIcons(root);
+            SubscribeAudioManager();
+            RefreshAudioControls();
             BindEvents();
             _clickSoundBinder.Bind(_uiDocument);
         }
@@ -197,6 +212,7 @@ namespace CozyFocus.UI
 
         private void OnDisable()
         {
+            UnsubscribeAudioManager();
             ReleasePlayerInputLock();
             _clickSoundBinder.Unbind();
             UnbindEvents();
@@ -257,6 +273,12 @@ namespace CozyFocus.UI
 
             if (_exitCancelQuitButton != null)
                 _exitCancelQuitButton.clicked += HandleCancelQuitClicked;
+
+            if (_muteToggleButton != null)
+                _muteToggleButton.clicked += HandleMuteToggleClicked;
+
+            _bgmVolumeSlider?.RegisterValueChangedCallback(HandleBgmSliderChanged);
+            _sfxVolumeSlider?.RegisterValueChangedCallback(HandleSfxSliderChanged);
         }
 
         private void UnbindEvents()
@@ -281,6 +303,85 @@ namespace CozyFocus.UI
 
             if (_exitCancelQuitButton != null)
                 _exitCancelQuitButton.clicked -= HandleCancelQuitClicked;
+
+            if (_muteToggleButton != null)
+                _muteToggleButton.clicked -= HandleMuteToggleClicked;
+
+            _bgmVolumeSlider?.UnregisterValueChangedCallback(HandleBgmSliderChanged);
+            _sfxVolumeSlider?.UnregisterValueChangedCallback(HandleSfxSliderChanged);
+        }
+
+        private void SubscribeAudioManager()
+        {
+            AudioManager current = AudioManager.Instance ?? AudioManager.EnsureInstance();
+            if (current == null || _subscribedAudioManager == current) return;
+
+            UnsubscribeAudioManager();
+            _subscribedAudioManager = current;
+            _subscribedAudioManager.OnMuteChanged += HandleAudioStateChanged;
+            _subscribedAudioManager.OnVolumeChanged += HandleAudioVolumeChanged;
+        }
+
+        private void UnsubscribeAudioManager()
+        {
+            if (_subscribedAudioManager == null) return;
+            _subscribedAudioManager.OnMuteChanged -= HandleAudioStateChanged;
+            _subscribedAudioManager.OnVolumeChanged -= HandleAudioVolumeChanged;
+            _subscribedAudioManager = null;
+        }
+
+        private void HandleAudioStateChanged(bool _) => RefreshAudioControls();
+        private void HandleAudioVolumeChanged(float _, float __) => RefreshAudioControls();
+
+        private void HandleBgmSliderChanged(ChangeEvent<float> evt)
+        {
+            float clamped = Mathf.Clamp(evt.newValue, 0f, 100f);
+            AudioManager.EnsureInstance()?.SetBgmVolume(clamped / 100f);
+            if (_bgmVolumeValueLabel != null)
+                _bgmVolumeValueLabel.text = $"{Mathf.RoundToInt(clamped)}%";
+        }
+
+        private void HandleSfxSliderChanged(ChangeEvent<float> evt)
+        {
+            float clamped = Mathf.Clamp(evt.newValue, 0f, 100f);
+            AudioManager.EnsureInstance()?.SetSfxVolume(clamped / 100f);
+            if (_sfxVolumeValueLabel != null)
+                _sfxVolumeValueLabel.text = $"{Mathf.RoundToInt(clamped)}%";
+        }
+
+        private void HandleMuteToggleClicked()
+        {
+            AudioManager mgr = AudioManager.EnsureInstance();
+            if (mgr == null) return;
+            SubscribeAudioManager();
+            bool muted = mgr.ToggleMute();
+            if (!muted)
+                mgr.PlayClickSfx();
+            RefreshAudioControls();
+        }
+
+        private void RefreshAudioControls()
+        {
+            AudioManager mgr = AudioManager.Instance ?? _subscribedAudioManager;
+            if (mgr == null) return;
+
+            int bgmPct = Mathf.RoundToInt(Mathf.Clamp01(mgr.BgmVolume) * 100f);
+            int sfxPct = Mathf.RoundToInt(Mathf.Clamp01(mgr.SfxVolume) * 100f);
+            bool muted = mgr.IsMuted;
+
+            _bgmVolumeSlider?.SetValueWithoutNotify(bgmPct);
+            _sfxVolumeSlider?.SetValueWithoutNotify(sfxPct);
+
+            if (_bgmVolumeValueLabel != null)
+                _bgmVolumeValueLabel.text = $"{bgmPct}%";
+            if (_sfxVolumeValueLabel != null)
+                _sfxVolumeValueLabel.text = $"{sfxPct}%";
+
+            if (_muteToggleButton != null)
+            {
+                _muteToggleButton.text = muted ? "Đang tắt tiếng" : "Tắt tiếng";
+                _muteToggleButton.EnableInClassList("sys-mute-pill--muted", muted);
+            }
         }
 
         private void HandleBackdropClicked(ClickEvent evt)
@@ -364,6 +465,7 @@ namespace CozyFocus.UI
 
             _exitQuitConfirmSection?.AddToClassList("sys-hidden");
             _exitMainSection?.RemoveFromClassList("sys-hidden");
+            RefreshAudioControls();
 
             bool onLoginScene = string.Equals(SceneManager.GetActiveScene().name, "LoginScene", StringComparison.OrdinalIgnoreCase);
             bool showLogoutToLogin = !onLoginScene || AuthService.HasActiveOrSavedSession();
