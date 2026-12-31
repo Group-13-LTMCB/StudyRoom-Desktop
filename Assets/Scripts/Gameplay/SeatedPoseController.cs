@@ -36,6 +36,7 @@ namespace CozyFocus.Gameplay
         private bool _bonesResolved;
         private AnimatorCullingMode _savedCullingMode;
         private bool _overrodeCullingMode;
+        private Renderer[] _cachedRenderers = System.Array.Empty<Renderer>();
 
         private void Awake()
         {
@@ -43,12 +44,13 @@ namespace CozyFocus.Gameplay
                 playerController = GetComponent<ClickToMoveController>();
             if (targetAnimator == null)
                 targetAnimator = GetComponentInChildren<Animator>(true);
+            _cachedRenderers = GetComponentsInChildren<Renderer>(true);
         }
 
         private void OnEnable()
         {
             if (alwaysSeated)
-                EnsureAlwaysAnimateCulling();
+                EnsureActiveCulling();
         }
 
         private void OnDisable()
@@ -56,7 +58,22 @@ namespace CozyFocus.Gameplay
             RestoreCullingMode();
         }
 
-        private bool EnsureAlwaysAnimateCulling()
+        private bool IsVisibleForRemoteCulling()
+        {
+            if (!alwaysSeated || !Application.isPlaying || _cachedRenderers == null || _cachedRenderers.Length == 0)
+                return true;
+
+            for (int i = 0; i < _cachedRenderers.Length; i++)
+            {
+                Renderer r = _cachedRenderers[i];
+                if (r != null && r.isVisible)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private bool EnsureActiveCulling()
         {
             if (targetAnimator == null)
                 targetAnimator = GetComponentInChildren<Animator>(true);
@@ -69,9 +86,14 @@ namespace CozyFocus.Gameplay
                 _overrodeCullingMode = true;
             }
 
-            if (targetAnimator.cullingMode != AnimatorCullingMode.AlwaysAnimate)
+            // Remote seated avatars only need transform updates when visible to the camera.
+            AnimatorCullingMode desiredMode = (alwaysSeated && _cachedRenderers != null && _cachedRenderers.Length > 0)
+                ? AnimatorCullingMode.CullUpdateTransforms
+                : AnimatorCullingMode.AlwaysAnimate;
+
+            if (targetAnimator.cullingMode != desiredMode)
             {
-                targetAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                targetAnimator.cullingMode = desiredMode;
                 return false; // Wait until next frame so Animator evaluates transforms cleanly
             }
 
@@ -118,7 +140,10 @@ namespace CozyFocus.Gameplay
                 return;
             }
 
-            if (!EnsureAlwaysAnimateCulling())
+            if (!EnsureActiveCulling())
+                return;
+
+            if (alwaysSeated && !IsVisibleForRemoteCulling())
                 return;
 
             ResolveBones();

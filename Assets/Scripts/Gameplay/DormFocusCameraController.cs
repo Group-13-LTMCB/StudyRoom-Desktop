@@ -29,9 +29,11 @@ namespace CozyFocus.Gameplay
         public event Action<bool> OnFocusModeChanged;
 
         private bool _returningToRoam;
+        private bool _isSettledInFocus;
         private bool _lastSeatedState;
         private Vector3 _savedRoamPos;
         private Quaternion _savedRoamRot;
+        private Quaternion _cachedFocusRotation;
 
         private void Awake()
         {
@@ -40,6 +42,8 @@ namespace CozyFocus.Gameplay
                 cameraFollow = targetCamera.GetComponent<CameraFollow>();
             if (playerController == null)
                 playerController = FindFirstObjectByType<ClickToMoveController>();
+
+            _cachedFocusRotation = Quaternion.LookRotation((focusLookTarget - focusPosition).normalized, Vector3.up);
         }
 
         private void OnEnable()
@@ -58,6 +62,7 @@ namespace CozyFocus.Gameplay
 
             IsFocusMode = false;
             _returningToRoam = false;
+            _isSettledInFocus = false;
             if (cameraFollow != null)
                 cameraFollow.SetFollowEnabled(true);
         }
@@ -83,10 +88,23 @@ namespace CozyFocus.Gameplay
 
             if (IsFocusMode)
             {
-                Quaternion targetRot = Quaternion.LookRotation((focusLookTarget - focusPosition).normalized, Vector3.up);
+                if (_isSettledInFocus)
+                    return;
+
                 targetCamera.transform.position = Vector3.Lerp(targetCamera.transform.position, focusPosition, t);
-                targetCamera.transform.rotation = Quaternion.Slerp(targetCamera.transform.rotation, targetRot, t);
+                targetCamera.transform.rotation = Quaternion.Slerp(targetCamera.transform.rotation, _cachedFocusRotation, t);
                 targetCamera.fieldOfView = Mathf.Lerp(targetCamera.fieldOfView, focusFov, t);
+
+                bool closePos = Vector3.SqrMagnitude(targetCamera.transform.position - focusPosition) < 0.0004f;
+                bool closeRot = Quaternion.Angle(targetCamera.transform.rotation, _cachedFocusRotation) < 0.15f;
+                bool closeFov = Mathf.Abs(targetCamera.fieldOfView - focusFov) < 0.05f;
+                if (closePos && closeRot && closeFov)
+                {
+                    targetCamera.transform.position = focusPosition;
+                    targetCamera.transform.rotation = _cachedFocusRotation;
+                    targetCamera.fieldOfView = focusFov;
+                    _isSettledInFocus = true;
+                }
             }
             else if (_returningToRoam)
             {
@@ -123,17 +141,21 @@ namespace CozyFocus.Gameplay
 
             if (active)
             {
-                if (targetCamera != null)
+                // Preserve the original free-roam pose when re-sitting mid-transition (prevents skewed return angle).
+                if (targetCamera != null && !_returningToRoam)
                 {
                     _savedRoamPos = targetCamera.transform.position;
                     _savedRoamRot = targetCamera.transform.rotation;
                 }
+                _cachedFocusRotation = Quaternion.LookRotation((focusLookTarget - focusPosition).normalized, Vector3.up);
                 _returningToRoam = false;
+                _isSettledInFocus = false;
                 if (cameraFollow != null)
                     cameraFollow.SetFollowEnabled(false);
             }
             else
             {
+                _isSettledInFocus = false;
                 if (targetCamera != null)
                 {
                     _returningToRoam = true;

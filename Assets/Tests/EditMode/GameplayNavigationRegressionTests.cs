@@ -481,5 +481,65 @@ namespace CozyFocus.Tests.EditMode
             controller.StandUp();
             Assert.That(controller.IsSeated, Is.False);
         }
+
+        // ── Bước 5: Idle CPU stop & Dorm camera rapid re-sit fix ──
+
+        [Test]
+        public void DormAtmosphereController_TransitionConvergesAndStopsUpdating()
+        {
+            GameObject atmoGo = TrackGo("DormAtmo_Converge");
+            var atmo = atmoGo.AddComponent<DormAtmosphereController>();
+            SetPrivateField(atmo, "transitionSpeed", 5000f);
+
+            InvokePrivate(atmo, "Start");
+            Assert.That(atmo.IsTransitioning, Is.False);
+
+            atmo.SetMood(DormMood.NightRain);
+            Assert.That(atmo.IsTransitioning, Is.True);
+
+            for (int i = 0; i < 40 && atmo.IsTransitioning; i++)
+                InvokePrivate(atmo, "Update");
+
+            Assert.That(atmo.IsTransitioning, Is.False, "DormAtmosphereController should stop updating once converged.");
+        }
+
+        [Test]
+        public void DormFocusCameraController_RapidReSitDuringReturnBlend_PreservesOriginalRoamPose()
+        {
+            GameObject camGo = TrackGo("Cam_ReSit");
+            var cam = camGo.AddComponent<Camera>();
+            var camFollow = camGo.AddComponent<CameraFollow>();
+            Vector3 originalRoamPos = new Vector3(0f, 10f, -8f);
+            camGo.transform.position = originalRoamPos;
+            camGo.transform.rotation = Quaternion.Euler(45f, 0f, 0f);
+
+            GameObject focusGo = TrackGo("FocusCam_ReSit");
+            var focusCtrl = focusGo.AddComponent<DormFocusCameraController>();
+            SetPrivateField(focusCtrl, "targetCamera", cam);
+            SetPrivateField(focusCtrl, "cameraFollow", camFollow);
+
+            focusCtrl.SetFocusMode(true);
+            focusCtrl.SetFocusMode(false);
+            Assert.That(GetPrivateField<bool>(focusCtrl, "_returningToRoam"), Is.True);
+
+            // Simulate user sitting back down while camera is halfway through returning to roam
+            camGo.transform.position = new Vector3(1f, 5f, -2f);
+            focusCtrl.SetFocusMode(true);
+
+            Assert.That(GetPrivateField<Vector3>(focusCtrl, "_savedRoamPos"), Is.EqualTo(originalRoamPos));
+        }
+
+        [Test]
+        public void CameraFollow_CachesFixedRotation_AcrossLateUpdates()
+        {
+            GameObject camGo = TrackGo("Cam_Cache");
+            var camFollow = camGo.AddComponent<CameraFollow>();
+            InvokePrivate(camFollow, "Start");
+
+            Quaternion expected = CameraFollow.ComputeFixedRotation(50f, 0f);
+            Assert.That(Quaternion.Angle(camGo.transform.rotation, expected), Is.LessThan(0.001f));
+            Assert.That(GetPrivateField<float>(camFollow, "_cachedPitch"), Is.EqualTo(50f));
+            Assert.That(GetPrivateField<float>(camFollow, "_cachedYaw"), Is.EqualTo(0f));
+        }
     }
 }

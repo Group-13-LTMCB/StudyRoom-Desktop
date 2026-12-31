@@ -30,6 +30,9 @@ namespace CozyFocus.Gameplay
 
         private Vector3 _velocity;
         private bool _followEnabled = true;
+        private Quaternion _cachedFixedRotation;
+        private float _cachedPitch = float.NaN;
+        private float _cachedYaw = float.NaN;
 
         public Transform Target => target;
         public bool FollowEnabled => _followEnabled;
@@ -142,7 +145,14 @@ namespace CozyFocus.Gameplay
 
         private void ApplyFixedRotation()
         {
-            transform.rotation = ComputeFixedRotation(pitchAngle, yawAngle);
+            if (pitchAngle != _cachedPitch || yawAngle != _cachedYaw)
+            {
+                _cachedPitch = pitchAngle;
+                _cachedYaw = yawAngle;
+                _cachedFixedRotation = ComputeFixedRotation(pitchAngle, yawAngle);
+            }
+
+            transform.rotation = _cachedFixedRotation;
         }
 
         private void TryResolvePlayerTarget()

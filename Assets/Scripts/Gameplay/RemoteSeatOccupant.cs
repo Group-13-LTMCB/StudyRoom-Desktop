@@ -21,6 +21,8 @@ namespace CozyFocus.Gameplay
         private Vector3 _baseScale = Vector3.one;
         private float _animTimer;
         private bool _animatingIn;
+        private Camera? _cachedMainCamera;
+        private Vector3 _lastCameraPos = new Vector3(float.NaN, float.NaN, float.NaN);
 
         private void Awake()
         {
@@ -53,6 +55,7 @@ namespace CozyFocus.Gameplay
                 gameObject.SetActive(true);
                 _animTimer = 0f;
                 _animatingIn = true;
+                _lastCameraPos = new Vector3(float.NaN, float.NaN, float.NaN);
                 if (avatarRoot != null)
                     avatarRoot.localScale = _baseScale * 0.88f;
             }
@@ -80,12 +83,23 @@ namespace CozyFocus.Gameplay
                 if (t >= 1f) _animatingIn = false;
             }
 
-            if (nameplatePivot != null && Camera.main != null)
+            if (nameplatePivot != null)
             {
-                Vector3 toCam = nameplatePivot.position - Camera.main.transform.position;
-                toCam.y = 0f;
-                if (toCam.sqrMagnitude > 0.0001f)
-                    nameplatePivot.rotation = Quaternion.LookRotation(toCam.normalized, Vector3.up);
+                if (_cachedMainCamera == null || !_cachedMainCamera.isActiveAndEnabled)
+                    _cachedMainCamera = Camera.main;
+
+                if (_cachedMainCamera != null)
+                {
+                    Vector3 camPos = _cachedMainCamera.transform.position;
+                    if (float.IsNaN(_lastCameraPos.x) || (camPos - _lastCameraPos).sqrMagnitude > 0.0004f)
+                    {
+                        _lastCameraPos = camPos;
+                        Vector3 toCam = nameplatePivot.position - camPos;
+                        toCam.y = 0f;
+                        if (toCam.sqrMagnitude > 0.0001f)
+                            nameplatePivot.rotation = Quaternion.LookRotation(toCam.normalized, Vector3.up);
+                    }
+                }
             }
         }
     }

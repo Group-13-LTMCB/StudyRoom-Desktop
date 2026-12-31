@@ -39,6 +39,7 @@ namespace CozyFocus.Gameplay
 
         public DormMood CurrentMood { get; private set; }
         public bool IsLampOn { get; private set; } = true;
+        public bool IsTransitioning => _isTransitioning;
 
         public event Action<DormMood> OnMoodChanged;
         public event Action<bool> OnLampChanged;
@@ -79,6 +80,7 @@ namespace CozyFocus.Gameplay
         private float _curBulbEmission;
         private Color _curWindowBase;
         private Color _curWindowEmission;
+        private bool _isTransitioning;
 
         private static readonly int PropBaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int PropEmissionColor = Shader.PropertyToID("_EmissionColor");
@@ -151,6 +153,9 @@ namespace CozyFocus.Gameplay
 
         private void Update()
         {
+            if (!_isTransitioning)
+                return;
+
             float t = 1f - Mathf.Exp(-transitionSpeed * Time.deltaTime);
 
             if (sunLight != null)
@@ -224,12 +229,135 @@ namespace CozyFocus.Gameplay
             {
                 _bulbMatInstance.SetColor(PropEmissionColor, WarmBulbColor * _curBulbEmission);
             }
+
+            if (HasConvergedToTarget(targetLampInt, targetFairyInt, targetBulbEm))
+            {
+                SnapCurrentValuesToTarget(targetLampInt, targetFairyInt, targetBulbEm);
+                _isTransitioning = false;
+            }
+        }
+
+        private bool HasConvergedToTarget(float targetLampInt, float targetFairyInt, float targetBulbEm)
+        {
+            if (Mathf.Abs(_curDeskLampIntensity - targetLampInt) > 0.002f) return false;
+            if (Mathf.Abs(_curDeskLampRange - _currentTarget.DeskLampRange) > 0.002f) return false;
+            if (Mathf.Abs(_curFairyIntensity - targetFairyInt) > 0.002f) return false;
+            if (Mathf.Abs(_curBulbEmission - targetBulbEm) > 0.002f) return false;
+
+            if (sunLight != null)
+            {
+                if (Mathf.Abs(_curSunIntensity - _currentTarget.SunIntensity) > 0.002f) return false;
+                if (Quaternion.Angle(sunLight.transform.rotation, _currentTarget.SunRotation) > 0.1f) return false;
+                if (!ColorsClose(sunLight.color, _currentTarget.SunColor)) return false;
+            }
+
+            if (fillLight != null)
+            {
+                if (Mathf.Abs(_curFillIntensity - _currentTarget.FillIntensity) > 0.002f) return false;
+                if (!ColorsClose(fillLight.color, _currentTarget.FillColor)) return false;
+            }
+
+            if (windowSpotLight != null)
+            {
+                if (Mathf.Abs(_curWindowSpotIntensity - _currentTarget.WindowSpotIntensity) > 0.002f) return false;
+                if (!ColorsClose(windowSpotLight.color, _currentTarget.WindowSpotColor)) return false;
+            }
+
+            if (!ColorsClose(RenderSettings.ambientSkyColor, _currentTarget.AmbientSky)) return false;
+            if (!ColorsClose(RenderSettings.ambientEquatorColor, _currentTarget.AmbientEquator)) return false;
+            if (!ColorsClose(RenderSettings.ambientGroundColor, _currentTarget.AmbientGround)) return false;
+
+            if (targetCamera != null && !ColorsClose(targetCamera.backgroundColor, _currentTarget.CameraBg)) return false;
+
+            if (_windowMatInstance != null)
+            {
+                if (!ColorsClose(_curWindowBase, _currentTarget.WindowBase)) return false;
+                if (!ColorsClose(_curWindowEmission, _currentTarget.WindowEmission)) return false;
+            }
+
+            return true;
+        }
+
+        private void SnapCurrentValuesToTarget(float targetLampInt, float targetFairyInt, float targetBulbEm)
+        {
+            if (sunLight != null)
+            {
+                sunLight.transform.rotation = _currentTarget.SunRotation;
+                sunLight.color = _currentTarget.SunColor;
+                _curSunIntensity = _currentTarget.SunIntensity;
+                sunLight.intensity = _curSunIntensity;
+            }
+
+            if (fillLight != null)
+            {
+                fillLight.color = _currentTarget.FillColor;
+                _curFillIntensity = _currentTarget.FillIntensity;
+                fillLight.intensity = _curFillIntensity;
+            }
+
+            if (windowSpotLight != null)
+            {
+                windowSpotLight.color = _currentTarget.WindowSpotColor;
+                _curWindowSpotIntensity = _currentTarget.WindowSpotIntensity;
+                windowSpotLight.intensity = _curWindowSpotIntensity;
+                windowSpotLight.enabled = _curWindowSpotIntensity > 0.01f;
+            }
+
+            RenderSettings.ambientSkyColor = _currentTarget.AmbientSky;
+            RenderSettings.ambientEquatorColor = _currentTarget.AmbientEquator;
+            RenderSettings.ambientGroundColor = _currentTarget.AmbientGround;
+
+            if (targetCamera != null)
+                targetCamera.backgroundColor = _currentTarget.CameraBg;
+
+            _curWindowBase = _currentTarget.WindowBase;
+            _curWindowEmission = _currentTarget.WindowEmission;
+            if (_windowMatInstance != null)
+            {
+                if (_windowMatInstance.HasProperty(PropBaseColor))
+                    _windowMatInstance.SetColor(PropBaseColor, _curWindowBase);
+                if (_windowMatInstance.HasProperty(PropEmissionColor))
+                    _windowMatInstance.SetColor(PropEmissionColor, _curWindowEmission);
+            }
+
+            _curDeskLampIntensity = targetLampInt;
+            _curDeskLampRange = _currentTarget.DeskLampRange;
+            _curFairyIntensity = targetFairyInt;
+            _curBulbEmission = targetBulbEm;
+
+            if (deskLampLight != null)
+            {
+                deskLampLight.intensity = _curDeskLampIntensity;
+                deskLampLight.range = _curDeskLampRange;
+                deskLampLight.enabled = _curDeskLampIntensity > 0.01f;
+            }
+
+            for (int i = 0; i < fairyLights.Count; i++)
+            {
+                Light fl = fairyLights[i];
+                if (fl == null) continue;
+                fl.intensity = _curFairyIntensity;
+                fl.enabled = _curFairyIntensity > 0.01f;
+            }
+
+            if (_bulbMatInstance != null && _bulbMatInstance.HasProperty(PropEmissionColor))
+                _bulbMatInstance.SetColor(PropEmissionColor, WarmBulbColor * _curBulbEmission);
+        }
+
+        private static bool ColorsClose(Color a, Color b)
+        {
+            float dr = a.r - b.r;
+            float dg = a.g - b.g;
+            float db = a.b - b.b;
+            float da = a.a - b.a;
+            return (dr * dr + dg * dg + db * db + da * da) < 0.0001f;
         }
 
         public void SetMood(DormMood mood)
         {
             CurrentMood = mood;
             _currentTarget = GetPreset(mood);
+            _isTransitioning = true;
 
             // Auto-turn on lamps when entering NightRain so the room immediately feels warm & cozy
             if (mood == DormMood.NightRain && !IsLampOn)
@@ -257,6 +385,7 @@ namespace CozyFocus.Gameplay
         {
             if (IsLampOn == on) return;
             IsLampOn = on;
+            _isTransitioning = true;
             OnLampChanged?.Invoke(IsLampOn);
         }
 
@@ -274,6 +403,7 @@ namespace CozyFocus.Gameplay
         private void ApplyMoodImmediate(DormMood mood)
         {
             _currentTarget = GetPreset(mood);
+            _isTransitioning = false;
 
             if (sunLight != null)
             {
