@@ -31,11 +31,15 @@ public class FocusTimerController : MonoBehaviour
 
     private float _totalDurationSeconds;
     private float _currentProgress = 1f;
+    private int _lastDisplayedTotalSeconds = -1;
+    private float _lastPaintedProgress = -1f;
     private bool _isZenMode;
     private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
     private ClickToMoveController _playerController;
     private bool _lockedPlayerInput;
     private Func<bool> _canStandUpGuard;
+
+    private const float ProgressRepaintThreshold = 0.002f;
 
     private static readonly Color TrackRingColor = new Color(1f, 0.97f, 0.88f, 0.16f);
     private static readonly Color ActiveRingColor = new Color(0.40f, 0.73f, 0.42f, 1f); // #66BB6A
@@ -191,19 +195,30 @@ public class FocusTimerController : MonoBehaviour
 
     private void HandleTimerTick(float remainingSeconds)
     {
-        if (_timerLabel != null)
+        int totalSeconds = Mathf.Max(0, Mathf.CeilToInt(remainingSeconds));
+        if (_timerLabel != null && totalSeconds != _lastDisplayedTotalSeconds)
         {
-            int totalSeconds = Mathf.Max(0, Mathf.CeilToInt(remainingSeconds));
+            _lastDisplayedTotalSeconds = totalSeconds;
             int minutes = totalSeconds / 60;
             int seconds = totalSeconds % 60;
             _timerLabel.text = $"{minutes:00}:{seconds:00}";
         }
 
-        _currentProgress = _totalDurationSeconds > 0f
+        float newProgress = _totalDurationSeconds > 0f
             ? Mathf.Clamp01(remainingSeconds / _totalDurationSeconds)
             : 0f;
 
-        _timerProgressRing?.MarkDirtyRepaint();
+        _currentProgress = newProgress;
+
+        bool shouldRepaint = _lastPaintedProgress < 0f
+            || Mathf.Abs(newProgress - _lastPaintedProgress) >= ProgressRepaintThreshold
+            || (newProgress <= 0f && _lastPaintedProgress > 0f);
+
+        if (shouldRepaint)
+        {
+            _lastPaintedProgress = newProgress;
+            _timerProgressRing?.MarkDirtyRepaint();
+        }
     }
 
     private void HandleRewardClaimed(ClaimRewardResult result)
@@ -432,6 +447,17 @@ public class FocusTimerController : MonoBehaviour
         return false;
     }
 
-    private void ShowTimer() => _timerWidget?.RemoveFromClassList("hidden");
-    private void HideTimer() => _timerWidget?.AddToClassList("hidden");
+    private void ShowTimer()
+    {
+        _lastDisplayedTotalSeconds = -1;
+        _lastPaintedProgress = -1f;
+        _timerWidget?.RemoveFromClassList("hidden");
+    }
+
+    private void HideTimer()
+    {
+        _lastDisplayedTotalSeconds = -1;
+        _lastPaintedProgress = -1f;
+        _timerWidget?.AddToClassList("hidden");
+    }
 }

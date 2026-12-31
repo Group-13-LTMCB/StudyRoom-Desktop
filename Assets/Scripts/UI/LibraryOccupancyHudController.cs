@@ -45,6 +45,11 @@ namespace CozyFocus.UI
         private float _nextHoverCheckTime;
         private bool _handledRoomFull;
         private bool _lockedPlayerInput;
+        private UIDocument[] _cachedUiDocuments = System.Array.Empty<UIDocument>();
+        private float _nextUiDocsRefreshTime;
+        private Camera? _cachedMainCamera;
+        private Vector2 _lastHoverMousePos = new Vector2(float.NaN, float.NaN);
+        private bool _wasTooltipShowing;
 
         public bool IsRosterOpen => _isRosterOpen;
 
@@ -180,9 +185,20 @@ namespace CozyFocus.UI
             }
         }
 
-        private static bool IsAnyTextInputFocused()
+        private UIDocument[] GetCachedUiDocuments()
         {
-            UIDocument[] docs = FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude);
+            if (Time.unscaledTime >= _nextUiDocsRefreshTime || _cachedUiDocuments == null || _cachedUiDocuments.Length == 0)
+            {
+                _nextUiDocsRefreshTime = Time.unscaledTime + 0.5f;
+                _cachedUiDocuments = FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude);
+            }
+
+            return _cachedUiDocuments ?? System.Array.Empty<UIDocument>();
+        }
+
+        private bool IsAnyTextInputFocused()
+        {
+            UIDocument[] docs = GetCachedUiDocuments();
             for (int i = 0; i < docs.Length; i++)
             {
                 VisualElement? r = docs[i] != null ? docs[i].rootVisualElement : null;
@@ -192,6 +208,34 @@ namespace CozyFocus.UI
                 if (focused is VisualElement ve && ve.GetFirstAncestorOfType<TextField>() != null)
                     return true;
             }
+            return false;
+        }
+
+        private bool IsPointerOverBlockingUi(Vector2 screenPos)
+        {
+            UIDocument[] docs = GetCachedUiDocuments();
+            Vector2 topOriginScreenPos = new Vector2(screenPos.x, Screen.height - screenPos.y);
+
+            for (int i = 0; i < docs.Length; i++)
+            {
+                UIDocument doc = docs[i];
+                if (doc == null || !doc.gameObject.activeInHierarchy || !doc.enabled)
+                    continue;
+
+                VisualElement? root = doc.rootVisualElement;
+                if (root == null || root.panel == null)
+                    continue;
+
+                if (root.resolvedStyle.display == DisplayStyle.None
+                    || root.resolvedStyle.visibility != Visibility.Visible)
+                    continue;
+
+                Vector2 panelPos = RuntimePanelUtils.ScreenToPanel(root.panel, topOriginScreenPos);
+                VisualElement? picked = root.panel.Pick(panelPos);
+                if (picked != null && picked != root && ClickToMoveController.IsBlockingUiElement(picked, root))
+                    return true;
+            }
+
             return false;
         }
 
@@ -354,6 +398,7 @@ namespace CozyFocus.UI
 
             _occupancyPill?.EnableInClassList("occupancy-pill--full", isFull);
             _campusMapHud?.SetLibraryOccupancy(count, max);
+            _lastHoverMousePos = new Vector2(float.NaN, float.NaN);
 
             if (_isRosterOpen)
                 RefreshRosterRows();
@@ -447,28 +492,46 @@ namespace CozyFocus.UI
         {
             if (_tooltip == null || _tooltipLabel == null) return;
 
-            if (SystemMenuController.Instance != null && SystemMenuController.Instance.IsMenuOpen)
+            if ((SystemMenuController.Instance != null && SystemMenuController.Instance.IsMenuOpen)
+                || (_playerController != null && _playerController.IsInputLocked))
             {
-                _tooltip.AddToClassList("hidden");
+                HideSeatTooltip();
                 return;
             }
 
-            Camera? cam = Camera.main;
+            if (_cachedMainCamera == null || !_cachedMainCamera.isActiveAndEnabled)
+                _cachedMainCamera = Camera.main;
+
             Mouse? mouse = Mouse.current;
-            if (cam == null || mouse == null)
+            if (_cachedMainCamera == null || mouse == null)
             {
-                _tooltip.AddToClassList("hidden");
+                HideSeatTooltip();
                 return;
             }
 
             Vector2 screenPos = mouse.position.ReadValue();
             if (screenPos.x < 0f || screenPos.x > Screen.width || screenPos.y < 0f || screenPos.y > Screen.height)
             {
-                _tooltip.AddToClassList("hidden");
+                HideSeatTooltip();
                 return;
             }
 
-            Ray ray = cam.ScreenPointToRay(screenPos);
+            if (IsPointerOverBlockingUi(screenPos))
+            {
+                HideSeatTooltip();
+                return;
+            }
+
+            if (!float.IsNaN(_lastHoverMousePos.x)
+                && (screenPos - _lastHoverMousePos).sqrMagnitude < 1.0f
+                && !_wasTooltipShowing)
+            {
+                return;
+            }
+
+            _lastHoverMousePos = screenPos;
+
+            Ray ray = _cachedMainCamera.ScreenPointToRay(screenPos);
             if (Physics.Raycast(ray, out RaycastHit hit, 100f, seatHoverMask, QueryTriggerInteraction.Ignore))
             {
                 LibrarySeat? seat = hit.collider != null ? hit.collider.GetComponentInParent<LibrarySeat>() : null;
@@ -476,6 +539,7 @@ namespace CozyFocus.UI
                 {
                     _tooltipLabel.text = $"{seat.OccupantName} đang học";
                     _tooltip.RemoveFromClassList("hidden");
+                    _wasTooltipShowing = true;
 
                     Vector2 panelPos = _tooltip.panel != null
                         ? RuntimePanelUtils.ScreenToPanel(_tooltip.panel, new Vector2(screenPos.x, Screen.height - screenPos.y))
@@ -506,7 +570,13 @@ namespace CozyFocus.UI
                 }
             }
 
-            _tooltip.AddToClassList("hidden");
+            HideSeatTooltip();
+        }
+
+        private void HideSeatTooltip()
+        {
+            _wasTooltipShowing = false;
+            _tooltip?.AddToClassList("hidden");
         }
     }
 }

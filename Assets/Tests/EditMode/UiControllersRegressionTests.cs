@@ -552,6 +552,52 @@ namespace CozyFocus.Tests.EditMode
             InvokePrivateMethod(chat, "OnDisable");
         }
 
+        [Test]
+        public void FocusTimerController_HandleTimerTick_ThrottlesTextAndProgressRingUpdates()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var focusUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/FocusSessionHUD.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(focusUxml);
+
+            var go = new GameObject("FocusTimer_ThrottleTest");
+            _createdObjects.Add(go);
+            go.SetActive(false);
+
+            var doc = go.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = focusUxml;
+
+            var timer = go.AddComponent<FocusTimerController>();
+            go.SetActive(true);
+            InvokePrivateMethod(timer, "Awake");
+            InvokePrivateMethod(timer, "Start");
+
+            SetPrivateField(timer, "_totalDurationSeconds", 1500f);
+            Label timerLabel = doc.rootVisualElement.Q<Label>("TimerLabel");
+            Assert.IsNotNull(timerLabel);
+
+            MethodInfo tickMethod = typeof(FocusTimerController).GetMethod("HandleTimerTick", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo lastSecField = typeof(FocusTimerController).GetField("_lastDisplayedTotalSeconds", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo lastProgField = typeof(FocusTimerController).GetField("_lastPaintedProgress", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            tickMethod.Invoke(timer, new object[] { 1500f });
+            Assert.AreEqual("25:00", timerLabel.text);
+            Assert.AreEqual(1500, (int)lastSecField.GetValue(timer));
+            Assert.AreEqual(1f, (float)lastProgField.GetValue(timer), 0.0001f);
+
+            // Sub-second tick with < 0.002 progress delta must skip redundant text & ring repaint
+            tickMethod.Invoke(timer, new object[] { 1499.9f });
+            Assert.AreEqual(1500, (int)lastSecField.GetValue(timer));
+            Assert.AreEqual(1f, (float)lastProgField.GetValue(timer), 0.0001f);
+
+            // Tick crossing both 1-second boundary and >= 0.002 progress threshold updates both
+            tickMethod.Invoke(timer, new object[] { 1496.5f });
+            Assert.AreEqual("24:57", timerLabel.text);
+            Assert.AreEqual(1497, (int)lastSecField.GetValue(timer));
+            Assert.AreEqual(1496.5f / 1500f, (float)lastProgField.GetValue(timer), 0.0001f);
+        }
+
         private sealed class FailingSendChatTransport : IChatTransport
         {
             public bool IsConnected { get; private set; }
