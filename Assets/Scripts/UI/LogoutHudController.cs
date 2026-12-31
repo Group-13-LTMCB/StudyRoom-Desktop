@@ -22,6 +22,7 @@ public class LogoutHudController : MonoBehaviour
     private Button _cancelRenameButton;
     private Button _confirmRenameButton;
 
+    private readonly CozyRuntimeTooltipBinder _tooltipBinder = new CozyRuntimeTooltipBinder();
     private ClickToMoveController _playerController;
     private bool _lockedPlayerInput;
     private bool _isSaving;
@@ -123,10 +124,13 @@ public class LogoutHudController : MonoBehaviour
             _renameInput.RegisterCallback<KeyDownEvent>(HandleRenameInputKeyDown, TrickleDown.TrickleDown);
             UpdateRenamePlaceholder(_renameInput.value);
         }
+
+        _tooltipBinder.Bind(_uiDocument);
     }
 
     private void UnbindUI()
     {
+        _tooltipBinder.Unbind();
         if (_usernameEditButton != null)
             _usernameEditButton.clicked -= OpenRenameModal;
 

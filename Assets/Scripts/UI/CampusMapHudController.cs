@@ -412,26 +412,27 @@ namespace CozyFocus.UI
             _isMandatoryExit = false;
             SetNavigationButtonsEnabled(false);
             SystemMenuController.RemoveEscapeHandler(this);
-
-            if (LibraryPresenceManager.Instance != null)
-            {
-                try
-                {
-                    Task leaveTask = LibraryPresenceManager.LeaveActiveRoomAsync();
-                    await Task.WhenAny(leaveTask, Task.Delay(1500));
-                }
-                catch (System.Exception ex)
-                {
-                    Debug.LogWarning($"[CampusMapHudController] LeaveActiveRoomAsync warning: {ex.Message}");
-                }
-            }
-
-            if (this == null)
-                return;
-
             SpawnPoint.SetPendingSpawn(spawnId);
-            AsyncOperation? op = SceneManager.LoadSceneAsync(trimmedScene);
-            if (op == null)
+
+            bool transitioned = await SceneTransitionOverlay.TransitionToSceneAsync(
+                trimmedScene,
+                beforeLoadAsync: async () =>
+                {
+                    if (LibraryPresenceManager.Instance != null)
+                    {
+                        try
+                        {
+                            Task leaveTask = LibraryPresenceManager.LeaveActiveRoomAsync();
+                            await Task.WhenAny(leaveTask, Task.Delay(1500));
+                        }
+                        catch (System.Exception ex)
+                        {
+                            Debug.LogWarning($"[CampusMapHudController] LeaveActiveRoomAsync warning: {ex.Message}");
+                        }
+                    }
+                });
+
+            if (!transitioned && this != null)
             {
                 _isTransitioning = false;
                 SetNavigationButtonsEnabled(true);

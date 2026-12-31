@@ -30,6 +30,7 @@ namespace CozyFocus.UI
         private Button? _moodButton;
         private Button? _musicButton;
         private bool _isMusicMuted;
+        private readonly CozyRuntimeTooltipBinder _tooltipBinder = new();
 
         private static readonly Color IconBrown = new Color(1.0f, 0.976f, 0.945f, 0.96f);
         private static readonly Color IconMutedBrown = new Color(1.0f, 0.97f, 0.93f, 0.48f);
@@ -82,10 +83,13 @@ namespace CozyFocus.UI
             if (_lampIcon != null) _lampIcon.generateVisualContent += DrawAngledDeskLampIcon;
             if (_weatherIcon != null) _weatherIcon.generateVisualContent += DrawRainCloudIcon;
             if (_musicIcon != null) _musicIcon.generateVisualContent += DrawMusicNoteIcon;
+
+            _tooltipBinder.Bind(_uiDocument);
         }
 
         private void UnbindUi()
         {
+            _tooltipBinder.Unbind();
             if (_lampButton != null) _lampButton.clicked -= OnLampButtonClicked;
             if (_moodButton != null) _moodButton.clicked -= OnMoodButtonClicked;
             if (_musicButton != null) _musicButton.clicked -= OnMusicButtonClicked;
@@ -185,6 +189,9 @@ namespace CozyFocus.UI
             if (_statusLabel != null)
                 _statusLabel.text = DormAtmosphereController.GetMoodDisplayName(mood);
 
+            if (_moodButton != null)
+                _moodButton.tooltip = $"Thời tiết: {DormAtmosphereController.GetMoodDisplayName(mood)} (bấm để đổi)";
+
             _moodIcon?.MarkDirtyRepaint();
             _weatherIcon?.MarkDirtyRepaint();
         }
@@ -195,6 +202,7 @@ namespace CozyFocus.UI
             {
                 _lampButton.EnableInClassList("dorm-circle-btn--active", isOn);
                 _lampButton.EnableInClassList("dorm-circle-btn--off", !isOn);
+                _lampButton.tooltip = isOn ? "Tắt đèn bàn" : "Bật đèn bàn";
             }
 
             _lampIcon?.MarkDirtyRepaint();

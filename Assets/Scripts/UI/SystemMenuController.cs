@@ -543,7 +543,7 @@ namespace CozyFocus.UI
                 ReleasePlayerInputLock();
                 if (!string.Equals(SceneManager.GetActiveScene().name, "LoginScene", StringComparison.OrdinalIgnoreCase))
                 {
-                    SceneManager.LoadScene("LoginScene");
+                    _ = SceneTransitionOverlay.TransitionToSceneAsync("LoginScene");
                 }
                 else
                 {
