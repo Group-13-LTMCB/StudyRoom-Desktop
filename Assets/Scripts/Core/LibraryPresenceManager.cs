@@ -64,9 +64,12 @@ namespace CozyFocus.Core
         /// <summary>Phát khi phòng đã đạt 20/20 lúc mới bước vào.</summary>
         public event Action? OnRoomFull;
 
+        private const int InitialPresenceSyncWaitMs = 450;
+
         private ISeatPresenceTransport? _transport;
         private readonly ConcurrentQueue<IReadOnlyList<SeatPresencePayload>> _pendingSnapshots = new();
         private CancellationTokenSource? _cts;
+        private TaskCompletionSource<IReadOnlyList<SeatPresencePayload>>? _initialSyncTcs;
 
         private bool _hasPendingSnapshot;
         private float _nextApplyTime;
@@ -300,6 +303,7 @@ namespace CozyFocus.Core
             _localClaimedSeatId = null;
             _lastTrackedPayload = null;
             Interlocked.Exchange(ref _retrackRequested, 0);
+            Interlocked.Exchange(ref _initialSyncTcs, null)?.TrySetCanceled();
             DrainPendingSnapshots();
 
             ISeatPresenceTransport? transport = _transport;
@@ -354,11 +358,36 @@ namespace CozyFocus.Core
 
                 try
                 {
+                    var initialSyncTcs = new TaskCompletionSource<IReadOnlyList<SeatPresencePayload>>(
+                        TaskCreationOptions.RunContinuationsAsynchronously);
+                    Volatile.Write(ref _initialSyncTcs, initialSyncTcs);
+
                     await transport.JoinAsync(roomChannelName, LocalUserId, ct);
+                    if (ct.IsCancellationRequested || this == null || !isActiveAndEnabled || _isLeaving)
+                    {
+                        Interlocked.CompareExchange(ref _initialSyncTcs, null, initialSyncTcs);
+                        await CleanupSpecificTransportAsync(transport);
+                        return;
+                    }
+
+                    // Kiểm tra sĩ số từ snapshot presence_state ban đầu trước khi Track(idle) để không đẩy phòng lên 21/20
+                    Task completed = await Task.WhenAny(initialSyncTcs.Task, Task.Delay(InitialPresenceSyncWaitMs, ct));
+                    Interlocked.CompareExchange(ref _initialSyncTcs, null, initialSyncTcs);
+
                     if (ct.IsCancellationRequested || this == null || !isActiveAndEnabled || _isLeaving)
                     {
                         await CleanupSpecificTransportAsync(transport);
                         return;
+                    }
+
+                    if (completed == initialSyncTcs.Task && initialSyncTcs.Task.Status == TaskStatus.RanToCompletion)
+                    {
+                        IReadOnlyList<SeatPresencePayload> initialSnap = initialSyncTcs.Task.Result;
+                        if (IsSnapshotAtCapacity(initialSnap, LocalUserId, Registry.MaxCapacity))
+                        {
+                            ApplySnapshotOnMainThread(initialSnap);
+                            return;
+                        }
                     }
 
                     _initialCapacityCheckDeadline = Time.unscaledTime + 3f;
@@ -563,8 +592,41 @@ namespace CozyFocus.Core
             return merged;
         }
 
+        /// <summary>Kiểm tra snapshot ban đầu đã đạt sức chứa tối đa (không tính chính localUserId) hay chưa.</summary>
+        public static bool IsSnapshotAtCapacity(
+            IReadOnlyList<SeatPresencePayload>? snapshot,
+            string localUserId,
+            int maxCapacity)
+        {
+            if (snapshot == null || snapshot.Count == 0)
+                return false;
+
+            int cap = maxCapacity > 0 ? maxCapacity : SeatRegistry.DefaultMaxCapacity;
+            var otherUsers = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                SeatPresencePayload? p = snapshot[i];
+                if (p == null || string.IsNullOrWhiteSpace(p.UserId))
+                    continue;
+
+                string uid = p.UserId.Trim();
+                if (!string.IsNullOrEmpty(localUserId) && string.Equals(uid, localUserId, StringComparison.Ordinal))
+                    continue;
+
+                otherUsers.Add(uid);
+                if (otherUsers.Count >= cap)
+                    return true;
+            }
+
+            return false;
+        }
+
         private void HandlePresenceSyncFromWorker(IReadOnlyList<SeatPresencePayload> snapshot)
         {
+            TaskCompletionSource<IReadOnlyList<SeatPresencePayload>>? syncTcs =
+                Interlocked.Exchange(ref _initialSyncTcs, null);
+            syncTcs?.TrySetResult(snapshot);
+
             _pendingSnapshots.Enqueue(snapshot);
         }
 
@@ -609,6 +671,7 @@ namespace CozyFocus.Core
 
             DrainPendingSnapshots();
             Interlocked.Exchange(ref _retrackRequested, 0);
+            Interlocked.Exchange(ref _initialSyncTcs, null)?.TrySetCanceled();
             IsUsingMockTransport = false;
             _checkedInitialCapacity = false;
             _isRoomFullBlocked = false;

@@ -520,5 +520,135 @@ namespace CozyFocus.Tests.EditMode
 
             typeof(CozyFocus.Gameplay.LibrarySeat).GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(seat, null);
         }
+
+        [Test]
+        public void LibraryPresenceManager_IsSnapshotAtCapacity_CountsUniqueOtherUsersAccurately()
+        {
+            var peers = new List<SeatPresencePayload>();
+            for (int i = 1; i <= 19; i++)
+                peers.Add(SeatPresencePayload.CreateSeated($"peer-{i:00}", $"SV {i}", i, 1000L + i));
+
+            // Duplicate entry for peer-01 and local user must NOT push count to 20
+            peers.Add(SeatPresencePayload.CreateSeated("peer-01", "SV 1", 1, 2000L));
+            peers.Add(SeatPresencePayload.CreateIdle("local-me", "Me"));
+
+            Assert.IsFalse(LibraryPresenceManager.IsSnapshotAtCapacity(peers, "local-me", 20));
+
+            peers.Add(SeatPresencePayload.CreateSeated("peer-20", "SV 20", 20, 3000L));
+            Assert.IsTrue(LibraryPresenceManager.IsSnapshotAtCapacity(peers, "local-me", 20));
+        }
+
+        [Test]
+        public void LibraryPresenceManager_PreTrackRoomFull_SkipsTrackIdleAndBlocksEntry()
+        {
+            var go = new GameObject("PresencePreTrackFullTest");
+            go.SetActive(false);
+            _createdObjects.Add(go);
+
+            var manager = go.AddComponent<LibraryPresenceManager>();
+            var so = new SerializedObject(manager);
+            so.FindProperty("forceMockTransport").boolValue = true;
+            so.FindProperty("fallbackToMockWhenOffline").boolValue = false;
+            so.FindProperty("syncDebounceSeconds").floatValue = 0f;
+            so.FindProperty("seatClaimCooldownSeconds").floatValue = 0f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            go.SetActive(true);
+            InvokePrivateMethod(manager, "Awake");
+
+            var stub = new StubSeatPresenceTransport();
+            var fullPeers = new List<SeatPresencePayload>(20);
+            for (int i = 1; i <= 20; i++)
+                fullPeers.Add(SeatPresencePayload.CreateSeated($"peer-{i:00}", $"SV {i}", i, 1000L + i));
+
+            int roomFullCount = 0;
+            manager.OnRoomFull += () => roomFullCount++;
+
+            // Simulate pre-track capacity check directly via ConnectAndTrackIdleAsync flow helpers:
+            var tcs = new TaskCompletionSource<IReadOnlyList<SeatPresencePayload>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            typeof(LibraryPresenceManager)
+                .GetField("_initialSyncTcs", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(manager, tcs);
+            typeof(LibraryPresenceManager)
+                .GetField("_transport", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(manager, stub);
+
+            InvokePrivateMethodWithArgs(manager, "HandlePresenceSyncFromWorker", new object[] { fullPeers });
+
+            Assert.IsTrue(tcs.Task.IsCompleted);
+            Assert.IsTrue(LibraryPresenceManager.IsSnapshotAtCapacity(tcs.Task.Result, manager.LocalUserId, manager.Registry.MaxCapacity));
+
+            InvokeApplySnapshot(manager, tcs.Task.Result);
+            Assert.AreEqual(0, stub.TrackedPayloads.Count, "Local client must not Track(idle) when initial snapshot is already full.");
+            Assert.IsTrue(manager.IsRoomFullBlocked);
+            Assert.AreEqual(1, roomFullCount);
+        }
+
+        [Test]
+        public void SupabaseBroadcastChatTransport_HandleBroadcast_ParsesEnvelopeAndSkipsEmptyContent()
+        {
+            var received = new List<ChatMessage>();
+            var transport = new SupabaseBroadcastChatTransport(() => null);
+            transport.OnMessageReceived += msg => received.Add(msg);
+
+            var realtimeClient = new Supabase.Realtime.Client("wss://invalid.localhost/realtime/v1");
+            var socket = new RealtimeSocket("wss://invalid.localhost/realtime/v1", new ClientOptions());
+            typeof(Supabase.Realtime.Client)
+                .GetProperty("Socket", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .SetValue(realtimeClient, socket);
+            RealtimeChannel channel = realtimeClient.Channel("room:test_" + Guid.NewGuid().ToString("N"));
+            RealtimeBroadcast<BaseBroadcast<ChatBroadcastPayload>> dummyBroadcast =
+                channel.Register<BaseBroadcast<ChatBroadcastPayload>>(broadcastSelf: true, broadcastAck: false);
+            typeof(SupabaseBroadcastChatTransport)
+                .GetField("_broadcast", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(transport, dummyBroadcast);
+
+            MethodInfo handleMethod = typeof(SupabaseBroadcastChatTransport).GetMethod(
+                "HandleBroadcast",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(handleMethod);
+
+            var validEnvelope = new BaseBroadcast<ChatBroadcastPayload>
+            {
+                Event = "new_chat_message",
+                Payload = new ChatBroadcastPayload
+                {
+                    MessageId = "msg-1",
+                    SenderId = "u-1",
+                    StudentName = "Minh Khoa",
+                    Content = "Chào cả phòng!",
+                    SentAtUtc = 1700000000L
+                }
+            };
+            handleMethod.Invoke(transport, new object[] { dummyBroadcast, validEnvelope });
+
+            var emptyEnvelope = new BaseBroadcast<ChatBroadcastPayload>
+            {
+                Event = "new_chat_message",
+                Payload = new ChatBroadcastPayload
+                {
+                    MessageId = "msg-2",
+                    SenderId = "u-2",
+                    StudentName = "Ai đó",
+                    Content = "   ",
+                    SentAtUtc = 1700000001L
+                }
+            };
+            handleMethod.Invoke(transport, new object[] { dummyBroadcast, emptyEnvelope });
+
+            Assert.AreEqual(1, received.Count);
+            Assert.AreEqual("msg-1", received[0].MessageId);
+            Assert.AreEqual("Minh Khoa", received[0].StudentName);
+            Assert.AreEqual("Chào cả phòng!", received[0].Content);
+
+            transport.Dispose();
+        }
+
+        private static void InvokePrivateMethodWithArgs(object target, string methodName, object[] args)
+        {
+            MethodInfo m = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(m);
+            m.Invoke(target, args);
+        }
     }
 }

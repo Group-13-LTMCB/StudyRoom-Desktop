@@ -37,6 +37,9 @@ namespace CozyFocus.Network
         /// <summary>Phát khi channel tự kết nối lại thành công sau khi từng bị ngắt.</summary>
         public event Action? OnResubscribed;
 
+        /// <summary>Phát khi channel chuyển sang trạng thái Closed hoặc Errored sau khi đã từng tham gia.</summary>
+        public event Action? OnDisconnected;
+
         private IRealtimeClient<RealtimeSocket, RealtimeChannel>? _realtimeClient;
         private int _refCount;
         private volatile bool _hasJoinedOnce;
@@ -283,8 +286,11 @@ namespace CozyFocus.Network
         {
             if (state == Constants.ChannelState.Closed || state == Constants.ChannelState.Errored)
             {
-                if (_hasJoinedOnce)
+                if (_hasJoinedOnce && !_wasDisconnectedAfterJoin)
+                {
                     _wasDisconnectedAfterJoin = true;
+                    OnDisconnected?.Invoke();
+                }
             }
             else if (state == Constants.ChannelState.Joined)
             {

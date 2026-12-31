@@ -54,6 +54,7 @@ namespace CozyFocus.Network
 
         public event Action<ChatMessage>? OnMessageReceived;
         public event Action<string>?      OnTransportError;
+        public event Action<bool>?        OnConnectionStateChanged;
 
         // ─────────────────────────── ctor ────────────────────────────
 
@@ -123,6 +124,8 @@ namespace CozyFocus.Network
                     throw new InvalidOperationException("[SupabaseBroadcastChatTransport] Broadcast was not registered on shared channel.");
 
                 broadcast.AddBroadcastEventHandler(HandleBroadcast);
+                acquired.OnResubscribed += HandleChannelResubscribed;
+                acquired.OnDisconnected += HandleChannelDisconnected;
 
                 lock (_stateLock)
                 {
@@ -144,6 +147,8 @@ namespace CozyFocus.Network
                 if (aborted)
                 {
                     broadcast.RemoveBroadcastEventHandler(HandleBroadcast);
+                    acquired.OnResubscribed -= HandleChannelResubscribed;
+                    acquired.OnDisconnected -= HandleChannelDisconnected;
                     await acquired.ReleaseAsync().ConfigureAwait(false);
                     acquired = null;
                     return;
@@ -202,7 +207,7 @@ namespace CozyFocus.Network
                 string err = $"[SupabaseBroadcastChatTransport] Broadcast send returned false for message {message.MessageId}.";
                 Debug.LogWarning(err);
                 OnTransportError?.Invoke(err);
-                return;
+                throw new InvalidOperationException(err);
             }
 
             Debug.Log($"[SupabaseBroadcastChatTransport] Broadcast sent → {message.FormatDisplayLine()}");
@@ -231,7 +236,11 @@ namespace CozyFocus.Network
             {
                 broadcast?.RemoveBroadcastEventHandler(HandleBroadcast);
                 if (shared != null)
+                {
+                    shared.OnResubscribed -= HandleChannelResubscribed;
+                    shared.OnDisconnected -= HandleChannelDisconnected;
                     await shared.ReleaseAsync().ConfigureAwait(false);
+                }
             }
             catch (Exception ex)
             {
@@ -267,7 +276,12 @@ namespace CozyFocus.Network
             try
             {
                 broadcast?.RemoveBroadcastEventHandler(HandleBroadcast);
-                shared?.Release();
+                if (shared != null)
+                {
+                    shared.OnResubscribed -= HandleChannelResubscribed;
+                    shared.OnDisconnected -= HandleChannelDisconnected;
+                    shared.Release();
+                }
             }
             catch (Exception ex)
             {
@@ -276,6 +290,19 @@ namespace CozyFocus.Network
 
             OnMessageReceived = null;
             OnTransportError  = null;
+            OnConnectionStateChanged = null;
+        }
+
+        private void HandleChannelResubscribed()
+        {
+            if (!_disposed)
+                OnConnectionStateChanged?.Invoke(true);
+        }
+
+        private void HandleChannelDisconnected()
+        {
+            if (!_disposed)
+                OnConnectionStateChanged?.Invoke(false);
         }
 
         // ─────────────────────────── Broadcast handler ───────────────
