@@ -32,7 +32,7 @@
             <!-- ── Body (messages + input) — bung lên phía trên nút Chat ── -->
             <ui:VisualElement name="chat-body"
                               picking-mode="Ignore"
-                              class="chat-body chat-body--closed">
+                              class="chat-body chat-body--closed ui-blocks-click">
 
                 <!-- Scrollable message list -->
                 <ui:ScrollView name="chat-message-list"
@@ -76,7 +76,7 @@
             <!-- ── Header: Frosted Blur Glass Dock [ Chat | [TAB] Phòng học ] ── -->
             <ui:VisualElement name="chat-header"
                               picking-mode="Position"
-                              class="chat-header">
+                              class="chat-header ui-blocks-click">
                 <ui:Button name="chat-toggle-btn"
                            text=""
                            class="chat-toggle-btn">

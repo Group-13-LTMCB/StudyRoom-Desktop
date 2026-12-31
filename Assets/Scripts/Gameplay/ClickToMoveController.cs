@@ -62,6 +62,8 @@ namespace CozyFocus.Gameplay
         private Vector3 _standingVisualBaseLocalPos;
         private float _bobTimer;
 
+        public const string UiBlocksClickClass = "ui-blocks-click";
+
         private static readonly int HashIsSeated = Animator.StringToHash("IsSeated");
         private static readonly int HashIsStudying = Animator.StringToHash("IsStudying");
         private static readonly int HashIsMoving = Animator.StringToHash("IsMoving");
@@ -583,7 +585,7 @@ namespace CozyFocus.Gameplay
             return false;
         }
 
-        private static bool IsBlockingUiElement(VisualElement picked, VisualElement documentRoot)
+        public static bool IsBlockingUiElement(VisualElement picked, VisualElement documentRoot)
         {
             VisualElement current = picked;
             while (current != null && current != documentRoot)
@@ -592,18 +594,12 @@ namespace CozyFocus.Gameplay
                     || current.resolvedStyle.visibility != Visibility.Visible)
                     return false;
 
-                if (current is Button || current is TextField || current is SliderInt || current is Slider || current is Scroller)
+                if (current is Button || current is TextField || current is SliderInt || current is Slider
+                    || current is Scroller || current is Toggle || current is DropdownField)
                     return true;
 
-                string n = current.name;
-                if (!string.IsNullOrEmpty(n) && (
-                    n == "chat-header" || n == "chat-body" || n == "TimerWidget" || n == "dorm-control-bar"
-                    || n == "TabRosterBackdrop" || n == "TabRosterCard"
-                    || n == "SessionSetupModal" || n == "CancelSessionModal" || n == "CompletionModal" || n == "ErrorBanner"
-                    || n == "CampusMapBackdrop" || n == "ExitMenuBackdrop"))
-                {
+                if (current.ClassListContains(UiBlocksClickClass))
                     return true;
-                }
 
                 current = current.parent;
             }
@@ -635,53 +631,6 @@ namespace CozyFocus.Gameplay
             panelPos = RuntimePanelUtils.ScreenToPanel(root.panel, topOriginScreenPos);
             picked = root.panel.Pick(panelPos);
             return true;
-        }
-
-        private static bool IsPickedElementWithinVisibleButton(VisualElement picked, Vector2 panelPos)
-        {
-            VisualElement current = picked;
-            while (current != null)
-            {
-                if (current is Button button)
-                    return IsPointerOverInteractiveElement(button, panelPos, picked);
-                current = current.parent;
-            }
-
-            return false;
-        }
-
-        private static bool IsPointerOverInteractiveElement(
-            VisualElement element,
-            Vector2 panelPos,
-            VisualElement picked)
-        {
-            if (element == null)
-                return false;
-
-            if (element.pickingMode == PickingMode.Ignore)
-                return false;
-
-            if (element.resolvedStyle.display == DisplayStyle.None
-                || element.resolvedStyle.visibility != Visibility.Visible)
-                return false;
-
-            Rect bounds = element.worldBound;
-            if (bounds.width > 0f && bounds.height > 0f && bounds.Contains(panelPos))
-                return true;
-
-            return picked != null && IsVisualElementDescendant(picked, element);
-        }
-
-        private static bool IsVisualElementDescendant(VisualElement element, VisualElement ancestor)
-        {
-            VisualElement current = element;
-            while (current != null)
-            {
-                if (current == ancestor)
-                    return true;
-                current = current.parent;
-            }
-            return false;
         }
     }
 }

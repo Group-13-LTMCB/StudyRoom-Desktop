@@ -4,8 +4,8 @@
     <ui:VisualElement name="LibraryPresenceRoot" class="presence-root" picking-mode="Ignore">
 
         <!-- Centered [TAB] Frosted Blur Glass Room Roster -->
-        <ui:VisualElement name="TabRosterBackdrop" class="roster-backdrop hidden">
-            <ui:VisualElement name="TabRosterCard" class="roster-glass-card">
+        <ui:VisualElement name="TabRosterBackdrop" class="roster-backdrop hidden ui-blocks-click">
+            <ui:VisualElement name="TabRosterCard" class="roster-glass-card ui-blocks-click">
                 <ui:VisualElement class="roster-header-row" picking-mode="Ignore">
                     <ui:Label text="Thư viện Trung tâm" class="roster-title" picking-mode="Ignore" />
                     <ui:VisualElement name="OccupancyPill" class="roster-count-pill" picking-mode="Ignore">

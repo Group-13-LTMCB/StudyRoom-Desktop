@@ -10,7 +10,7 @@
         </ui:VisualElement>
 
         <!-- Bottom-right 3 circular icon buttons matching concept art: Desk Lamp / Rain Cloud / Music Note -->
-        <ui:VisualElement name="dorm-control-bar" class="dorm-control-bar">
+        <ui:VisualElement name="dorm-control-bar" class="dorm-control-bar ui-blocks-click">
             <ui:Button name="btn-toggle-lamp" tooltip="Bật / Tắt đèn bàn" class="dorm-circle-btn">
                 <ui:VisualElement name="icon-lamp" class="dorm-circle-icon" picking-mode="Ignore" />
             </ui:Button>

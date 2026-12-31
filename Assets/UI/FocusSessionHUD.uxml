@@ -27,7 +27,7 @@
         </ui:VisualElement>
 
         <!-- 2. Góc dưới bên phải: Timer Widget với vòng viền tiến trình -->
-        <ui:VisualElement name="TimerWidget" class="timer-card bottom-right hidden">
+        <ui:VisualElement name="TimerWidget" class="timer-card bottom-right hidden ui-blocks-click">
             <ui:VisualElement name="TimerProgressRing" class="timer-progress-ring" picking-mode="Ignore" />
             <ui:VisualElement class="timer-header-row">
                 <ui:VisualElement class="timer-status-row" picking-mode="Ignore">
@@ -47,7 +47,7 @@
         </ui:VisualElement>
 
         <!-- 3. Popup Cài đặt phiên học -->
-        <ui:VisualElement name="SessionSetupModal" class="modal-overlay hidden">
+        <ui:VisualElement name="SessionSetupModal" class="modal-overlay hidden ui-blocks-click">
             <ui:VisualElement class="cream-modal-card setup-modal-card">
                 <ui:Label text="Thiết lập phiên học" class="modal-title" />
                 <ui:VisualElement class="duration-display-row">
@@ -97,7 +97,7 @@
         </ui:VisualElement>
 
         <!-- 3.5. Popup Xác nhận dừng phiên sớm -->
-        <ui:VisualElement name="CancelSessionModal" class="modal-overlay hidden">
+        <ui:VisualElement name="CancelSessionModal" class="modal-overlay hidden ui-blocks-click">
             <ui:VisualElement class="cream-modal-card compact-modal-card">
                 <ui:Label text="Dừng phiên học sớm?" class="modal-title" />
                 <ui:Label text="Nếu thoát giữa chừng, bạn sẽ chưa nhận được Điểm rèn luyện cho phiên này." class="modal-subtitle-text" />
@@ -109,7 +109,7 @@
         </ui:VisualElement>
 
         <!-- 4. Popup Hoàn thành & Nhận điểm -->
-        <ui:VisualElement name="CompletionModal" class="modal-overlay hidden">
+        <ui:VisualElement name="CompletionModal" class="modal-overlay hidden ui-blocks-click">
             <ui:VisualElement class="cream-modal-card">
                 <ui:VisualElement class="completion-emblem-circle">
                     <ui:VisualElement name="CompletionFlameIcon" picking-mode="Ignore" class="completion-flame-icon" />
@@ -123,7 +123,7 @@
         </ui:VisualElement>
 
         <!-- 4.5. Popup Đổi tên hiển thị (Frosted Blur Glass) -->
-        <ui:VisualElement name="RenameProfileModal" class="modal-overlay hidden">
+        <ui:VisualElement name="RenameProfileModal" class="modal-overlay hidden ui-blocks-click">
             <ui:VisualElement class="rename-glass-outer-ring">
                 <ui:VisualElement class="cream-modal-card rename-modal-card">
                     <ui:Button name="CloseRenameModalButton" text="" tooltip="Đóng" class="rename-modal-close-btn">
@@ -151,7 +151,7 @@
         </ui:VisualElement>
 
         <!-- 5. Vùng báo lỗi RPC thất bại -->
-        <ui:VisualElement name="ErrorBanner" class="error-banner hidden">
+        <ui:VisualElement name="ErrorBanner" class="error-banner hidden ui-blocks-click">
             <ui:Label name="ErrorMessageLabel" text="Lỗi kết nối máy chủ." class="error-text" />
             <ui:Button name="RetryClaimButton" text="Thử lại" class="error-retry-btn" />
             <ui:Button name="CloseErrorButton" text="" class="error-close-btn">

@@ -380,5 +380,55 @@ namespace CozyFocus.Tests.EditMode
             Assert.DoesNotThrow(() => InvokePrivate(pose, "LateUpdate"));
             Assert.That(Quaternion.Angle(spine.transform.rotation, initialRot), Is.LessThan(0.001f));
         }
+
+        // ── Bước 2: Declarative .ui-blocks-click class & UXML tagging ──
+
+        [Test]
+        public void ClickToMoveController_UiBlocksClickClass_BlocksWorldRaycast_AndAllModalsTaggedInUxml()
+        {
+            var root = new UnityEngine.UIElements.VisualElement();
+            var blockingContainer = new UnityEngine.UIElements.VisualElement();
+            blockingContainer.AddToClassList(ClickToMoveController.UiBlocksClickClass);
+            var blockingChild = new UnityEngine.UIElements.Label("Modal text");
+            blockingContainer.Add(blockingChild);
+            root.Add(blockingContainer);
+
+            var plainContainer = new UnityEngine.UIElements.VisualElement();
+            var plainChild = new UnityEngine.UIElements.Label("Background hint");
+            plainContainer.Add(plainChild);
+            root.Add(plainContainer);
+
+            Assert.That(ClickToMoveController.IsBlockingUiElement(blockingChild, root), Is.True);
+            Assert.That(ClickToMoveController.IsBlockingUiElement(plainChild, root), Is.False);
+
+            string projectRoot = System.IO.Directory.GetParent(Application.dataPath).FullName;
+            var expectedTagged = new Dictionary<string, string[]>
+            {
+                { "Assets/UI/FocusSessionHUD.uxml", new[] { "TimerWidget", "SessionSetupModal", "CancelSessionModal", "CompletionModal", "RenameProfileModal", "ErrorBanner" } },
+                { "Assets/UI/CampusMapHUD.uxml", new[] { "CampusMapBackdrop" } },
+                { "Assets/UI/LibraryOccupancyHUD.uxml", new[] { "TabRosterBackdrop", "TabRosterCard" } },
+                { "Assets/UI/SystemMenu.uxml", new[] { "ExitMenuBackdrop" } },
+                { "Assets/UI/LibraryChat.uxml", new[] { "chat-body", "chat-header" } },
+                { "Assets/UI/DormAtmosphereHUD.uxml", new[] { "dorm-control-bar" } }
+            };
+
+            foreach (var pair in expectedTagged)
+            {
+                string xml = System.IO.File.ReadAllText(System.IO.Path.Combine(projectRoot, pair.Key));
+                var doc = new System.Xml.XmlDocument();
+                Assert.DoesNotThrow(() => doc.LoadXml(xml), $"{pair.Key} must remain valid XML.");
+
+                foreach (string elementName in pair.Value)
+                {
+                    var node = doc.SelectSingleNode($"//*[@name='{elementName}']");
+                    Assert.That(node, Is.Not.Null, $"Element '{elementName}' not found in {pair.Key}.");
+                    string classAttr = node.Attributes?["class"]?.Value ?? string.Empty;
+                    Assert.That(
+                        classAttr.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries),
+                        Does.Contain(ClickToMoveController.UiBlocksClickClass),
+                        $"Element '{elementName}' in {pair.Key} must carry class '{ClickToMoveController.UiBlocksClickClass}'.");
+                }
+            }
+        }
     }
 }

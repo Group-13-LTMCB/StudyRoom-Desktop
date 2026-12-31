@@ -1,7 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
     <Style src="SystemMenu.uss" />
 
-    <ui:VisualElement name="ExitMenuBackdrop" class="sys-modal-backdrop sys-hidden">
+    <ui:VisualElement name="ExitMenuBackdrop" class="sys-modal-backdrop sys-hidden ui-blocks-click">
         <ui:VisualElement name="ExitMenuCard" class="sys-modal-card">
             <ui:VisualElement class="sys-inner-frame">
 

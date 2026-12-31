@@ -1,7 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
     <Style src="CampusMapHUD.uss" />
 
-    <ui:VisualElement name="CampusMapBackdrop" class="campus-backdrop hidden">
+    <ui:VisualElement name="CampusMapBackdrop" class="campus-backdrop hidden ui-blocks-click">
         <ui:VisualElement class="campus-modal-anchor">
 
             <!-- Main Wooden-Rimmed Cream Board -->
