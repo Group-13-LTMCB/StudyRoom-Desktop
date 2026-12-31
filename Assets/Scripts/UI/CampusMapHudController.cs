@@ -1,4 +1,5 @@
 #nullable enable
+using System.Threading.Tasks;
 using CozyFocus.Core;
 using CozyFocus.Gameplay;
 using UnityEngine;
@@ -62,6 +63,8 @@ namespace CozyFocus.UI
         private bool _hasLastOccupancy;
         private int _lastOccupiedCount;
         private int _lastMaxSeats = 20;
+        private string? _pendingCancelTargetScene;
+        private float _pendingCancelExpiresAt;
 
         private static readonly Color WoodBrown = new Color(0.32f, 0.21f, 0.14f, 1f);
         private static readonly Color LeafTan = new Color(0.72f, 0.56f, 0.39f, 1f);
@@ -167,6 +170,7 @@ namespace CozyFocus.UI
             AudioManager.EnsureInstance()?.PlayClickSfx();
             _isOpen = true;
             _openedAtUnscaledTime = Time.unscaledTime;
+            _pendingCancelTargetScene = null;
             _noticeBanner?.AddToClassList("hidden");
             RefreshCardStates();
             _backdrop.RemoveFromClassList("hidden");
@@ -184,6 +188,7 @@ namespace CozyFocus.UI
             AudioManager.EnsureInstance()?.PlayClickSfx();
             _isOpen = false;
             _closedAtUnscaledTime = Time.unscaledTime;
+            _pendingCancelTargetScene = null;
             _backdrop.AddToClassList("hidden");
             _noticeBanner?.AddToClassList("hidden");
 
@@ -298,6 +303,8 @@ namespace CozyFocus.UI
         private void HandleGoDorm()
         {
             AudioManager.EnsureInstance()?.PlayClickSfx();
+            if (!ConfirmActiveSessionLeaveIfNeeded(dormSceneName, allowKeepActiveSession: false))
+                return;
             NavigateToScene(dormSceneName, "from_library");
         }
 
@@ -325,6 +332,9 @@ namespace CozyFocus.UI
             if (result != DoorTraverseResult.Allowed)
                 return;
 
+            if (!ConfirmActiveSessionLeaveIfNeeded(librarySceneName, allowKeepActiveSession: gateLibraryByActiveSession))
+                return;
+
             NavigateToScene(librarySceneName, "from_dorm");
         }
 
@@ -332,24 +342,91 @@ namespace CozyFocus.UI
         {
             if (!campUnlocked) return;
             AudioManager.EnsureInstance()?.PlayClickSfx();
+            if (!ConfirmActiveSessionLeaveIfNeeded(campSceneName, allowKeepActiveSession: false))
+                return;
             NavigateToScene(campSceneName, SpawnPoint.DefaultSpawnId);
+        }
+
+        private bool ConfirmActiveSessionLeaveIfNeeded(string targetSceneName, bool allowKeepActiveSession)
+        {
+            if (allowKeepActiveSession)
+                return true;
+
+            FocusSessionManager? fsm = FocusSessionManager.Instance;
+            if (fsm == null || !fsm.IsSessionActive)
+                return true;
+
+            if (string.Equals(_pendingCancelTargetScene, targetSceneName, System.StringComparison.OrdinalIgnoreCase)
+                && Time.unscaledTime <= _pendingCancelExpiresAt)
+            {
+                _pendingCancelTargetScene = null;
+                fsm.CancelLocalSession();
+                return true;
+            }
+
+            _pendingCancelTargetScene = targetSceneName;
+            _pendingCancelExpiresAt = Time.unscaledTime + 6f;
+
+            int totalSecs = Mathf.Max(0, Mathf.CeilToInt(fsm.RemainingSeconds));
+            int mins = totalSecs / 60;
+            int secs = totalSecs % 60;
+            ShowNotice($"Đang có phiên học còn {mins:00}:{secs:00}. Bấm 'Đi đến' lần nữa để dừng phiên và chuyển phòng.");
+            return false;
         }
 
         private void NavigateToScene(string sceneName, string spawnId)
         {
+            _ = NavigateToSceneAsync(sceneName, spawnId);
+        }
+
+        private async Task NavigateToSceneAsync(string sceneName, string spawnId)
+        {
             if (_isTransitioning || string.IsNullOrWhiteSpace(sceneName))
                 return;
 
-            if (!Application.CanStreamedLevelBeLoaded(sceneName))
+            string trimmedScene = sceneName.Trim();
+            if (!Application.CanStreamedLevelBeLoaded(trimmedScene))
             {
-                ShowNotice($"Chưa tìm thấy scene '{sceneName}' trong Build Settings.");
+                ShowNotice($"Chưa tìm thấy scene '{trimmedScene}' trong Build Settings.");
                 return;
             }
 
             _isTransitioning = true;
+            SetNavigationButtonsEnabled(false);
             SystemMenuController.RemoveEscapeHandler(this);
+
+            if (LibraryPresenceManager.Instance != null)
+            {
+                try
+                {
+                    Task leaveTask = LibraryPresenceManager.LeaveActiveRoomAsync();
+                    await Task.WhenAny(leaveTask, Task.Delay(1500));
+                }
+                catch (System.Exception ex)
+                {
+                    Debug.LogWarning($"[CampusMapHudController] LeaveActiveRoomAsync warning: {ex.Message}");
+                }
+            }
+
+            if (this == null)
+                return;
+
             SpawnPoint.SetPendingSpawn(spawnId);
-            SceneManager.LoadSceneAsync(sceneName.Trim());
+            AsyncOperation? op = SceneManager.LoadSceneAsync(trimmedScene);
+            if (op == null)
+            {
+                _isTransitioning = false;
+                SetNavigationButtonsEnabled(true);
+                SpawnPoint.ClearPendingSpawn();
+                ShowNotice($"Không thể chuyển sang scene '{trimmedScene}'.");
+            }
+        }
+
+        private void SetNavigationButtonsEnabled(bool enabled)
+        {
+            _btnGoDorm?.SetEnabled(enabled);
+            _btnGoLibrary?.SetEnabled(enabled);
+            _btnGoCamp?.SetEnabled(enabled);
         }
 
         private void ShowNotice(string message)

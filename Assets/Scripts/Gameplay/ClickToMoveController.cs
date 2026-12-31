@@ -96,6 +96,12 @@ namespace CozyFocus.Gameplay
         /// <summary>Hàm kiểm tra ghế có được phép ngồi không (gắn bởi LibraryPresencePlayerBridge).</summary>
         public System.Func<int, bool> SeatCanClaimGuard { get; set; }
 
+        /// <summary>Kiểm tra có được phép đứng dậy khi người chơi chủ động click đi chỗ khác không (vd: đang chạy Pomodoro).</summary>
+        public System.Func<bool> CanStandUpGuard { get; set; }
+
+        /// <summary>Phát khi người chơi muốn đứng dậy nhưng bị chặn bởi CanStandUpGuard.</summary>
+        public event System.Action OnStandUpBlocked;
+
         /// <summary>Phát khi người chơi rời khỏi ghế đang ngồi.</summary>
         public event System.Action OnSeatVacated;
 
@@ -218,7 +224,11 @@ namespace CozyFocus.Gameplay
                 }
 
                 if (_isSeated && CurrentSeatId != clickedId)
+                {
+                    if (!TryCheckStandUpAllowed())
+                        return;
                     StandUp();
+                }
 
                 _pendingSeatId = clickedId;
                 seatedPosition = seatHotspot.SitPosition;
@@ -245,6 +255,8 @@ namespace CozyFocus.Gameplay
 
             if (NavMesh.SamplePosition(hit.point, out NavMeshHit navHit, navSampleRadius, NavMesh.AllAreas))
             {
+                if (_isSeated && !TryCheckStandUpAllowed())
+                    return;
                 MoveToPoint(navHit.position);
             }
         }
@@ -282,9 +294,39 @@ namespace CozyFocus.Gameplay
         public void ToggleSitOrStand()
         {
             if (_isSeated)
+            {
+                if (!TryCheckStandUpAllowed())
+                    return;
                 StandUp();
+            }
             else
+            {
                 WalkBackAndSit();
+            }
+        }
+
+        private bool TryCheckStandUpAllowed()
+        {
+            if (!_isSeated || CanStandUpGuard == null)
+                return true;
+            if (CanStandUpGuard.Invoke())
+                return true;
+            OnStandUpBlocked?.Invoke();
+            return false;
+        }
+
+        private bool TryCommitSeatedArrival()
+        {
+            if (_pendingSeatId.HasValue && SeatCanClaimGuard != null && !SeatCanClaimGuard.Invoke(_pendingSeatId.Value))
+            {
+                int rejectedSeatId = _pendingSeatId.Value;
+                CancelPendingNavigation();
+                OnSeatRejected?.Invoke(rejectedSeatId);
+                return false;
+            }
+
+            ApplySeatedState(true);
+            return true;
         }
 
         public void StandUp()
@@ -521,7 +563,7 @@ namespace CozyFocus.Gameplay
                             clickMarker.Hide();
 
                         if (_returningToSit)
-                            ApplySeatedState(true);
+                            TryCommitSeatedArrival();
                     }
                     else
                     {

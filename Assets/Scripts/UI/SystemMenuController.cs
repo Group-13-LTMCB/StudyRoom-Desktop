@@ -352,7 +352,16 @@ namespace CozyFocus.UI
             if (_exitMenuSubtitleLabel != null)
                 _exitMenuSubtitleLabel.text = "Nhấn ESC hoặc Trở lại để tiếp tục";
 
-            _exitMenuNoticeLabel?.AddToClassList("sys-hidden");
+            if (TryGetActiveSessionCountdown(out string remaining) && _exitMenuNoticeLabel != null)
+            {
+                _exitMenuNoticeLabel.text = $"Đang trong phiên học (còn {remaining}) — đăng xuất hoặc thoát sẽ hủy phiên hiện tại.";
+                _exitMenuNoticeLabel.RemoveFromClassList("sys-hidden");
+            }
+            else
+            {
+                _exitMenuNoticeLabel?.AddToClassList("sys-hidden");
+            }
+
             _exitQuitConfirmSection?.AddToClassList("sys-hidden");
             _exitMainSection?.RemoveFromClassList("sys-hidden");
 
@@ -421,11 +430,28 @@ namespace CozyFocus.UI
             }
         }
 
+        private static bool TryGetActiveSessionCountdown(out string formattedRemaining)
+        {
+            FocusSessionManager fsm = FocusSessionManager.Instance;
+            if (fsm != null && fsm.IsSessionActive)
+            {
+                int totalSecs = Mathf.Max(0, Mathf.CeilToInt(fsm.RemainingSeconds));
+                formattedRemaining = $"{totalSecs / 60:00}:{totalSecs % 60:00}";
+                return true;
+            }
+
+            formattedRemaining = string.Empty;
+            return false;
+        }
+
         private void HandleQuitClick()
         {
             if (_isBusy) return;
 
-            if (!AuthService.HasActiveOrSavedSession())
+            bool hasSession = TryGetActiveSessionCountdown(out string remaining);
+            bool hasAccount = AuthService.HasActiveOrSavedSession();
+
+            if (!hasAccount && !hasSession)
             {
                 QuitApplication();
                 return;
@@ -436,13 +462,35 @@ namespace CozyFocus.UI
             if (_exitMenuTitleLabel != null)
                 _exitMenuTitleLabel.text = "Xác nhận thoát";
             if (_exitMenuSubtitleLabel != null)
-                _exitMenuSubtitleLabel.text = "Bạn đang đăng nhập trên thiết bị này";
+                _exitMenuSubtitleLabel.text = hasSession
+                    ? $"Đang có phiên học còn {remaining} chưa hoàn thành"
+                    : "Bạn đang đăng nhập trên thiết bị này";
 
-            if (_exitQuitConfirmText != null)
+            if (hasAccount)
             {
-                _exitQuitConfirmText.text = string.IsNullOrEmpty(email)
+                _exitSignOutAndQuitButton?.RemoveFromClassList("sys-hidden");
+                if (_exitKeepSessionAndQuitButton != null)
+                    _exitKeepSessionAndQuitButton.text = "Không, giữ tài khoản & Thoát";
+
+                string accountPrompt = string.IsNullOrEmpty(email)
                     ? "Tài khoản hiện vẫn chưa đăng xuất. Bạn có muốn đăng xuất trước khi thoát chương trình không?"
                     : $"Tài khoản {email} hiện vẫn chưa đăng xuất. Bạn có muốn đăng xuất trước khi thoát chương trình không?";
+
+                if (_exitQuitConfirmText != null)
+                {
+                    _exitQuitConfirmText.text = hasSession
+                        ? $"Bạn đang có phiên học còn {remaining} — thoát ngay sẽ mất Điểm rèn luyện phiên này.\n\n{accountPrompt}"
+                        : accountPrompt;
+                }
+            }
+            else
+            {
+                _exitSignOutAndQuitButton?.AddToClassList("sys-hidden");
+                if (_exitKeepSessionAndQuitButton != null)
+                    _exitKeepSessionAndQuitButton.text = "Dừng phiên & Thoát";
+
+                if (_exitQuitConfirmText != null)
+                    _exitQuitConfirmText.text = $"Bạn đang có phiên học còn {remaining} chưa hoàn thành. Thoát ngay sẽ hủy phiên và không nhận được Điểm rèn luyện. Bạn chắc chắn muốn thoát?";
             }
 
             _exitMainSection?.AddToClassList("sys-hidden");
@@ -463,6 +511,9 @@ namespace CozyFocus.UI
             try
             {
                 await LibraryPresenceManager.LeaveActiveRoomAsync();
+
+                if (FocusSessionManager.Instance != null && FocusSessionManager.Instance.IsSessionActive)
+                    FocusSessionManager.Instance.CancelLocalSession();
 
                 if (FocusSessionService.GetRegisteredClient() != null)
                 {
@@ -487,6 +538,9 @@ namespace CozyFocus.UI
             try
             {
                 await LibraryPresenceManager.LeaveActiveRoomAsync();
+
+                if (FocusSessionManager.Instance != null && FocusSessionManager.Instance.IsSessionActive)
+                    FocusSessionManager.Instance.CancelLocalSession();
 
                 if (FocusSessionService.GetRegisteredClient() != null)
                 {

@@ -430,5 +430,56 @@ namespace CozyFocus.Tests.EditMode
                 }
             }
         }
+
+        // ── Bước 3: Mid-walk seat claim conflict & active Pomodoro stand-up guard ──
+
+        [Test]
+        public void ClickToMoveController_MidWalkSeatTaken_RejectsAndDoesNotSitOrFireSeatClicked()
+        {
+            GameObject go = TrackGo("Player_MidWalkConflict");
+            go.AddComponent<NavMeshAgent>();
+            var controller = go.AddComponent<ClickToMoveController>();
+            InvokePrivate(controller, "Awake");
+            InvokePrivate(controller, "ApplySeatedState", false);
+
+            bool seatClicked = false;
+            int rejectedSeatId = -1;
+            controller.OnSeatClicked += () => seatClicked = true;
+            controller.OnSeatRejected += id => rejectedSeatId = id;
+            controller.SeatCanClaimGuard = _ => false;
+
+            SetPrivateField(controller, "_pendingSeatId", 5);
+            SetPrivateField(controller, "_returningToSit", true);
+            SetPrivateField(controller, "_onSeatedCallback", (Action)(() => seatClicked = true));
+
+            InvokePrivate(controller, "TryCommitSeatedArrival");
+
+            Assert.That(controller.IsSeated, Is.False);
+            Assert.That(seatClicked, Is.False, "Must not open SessionSetupModal when seat was taken mid-walk.");
+            Assert.That(rejectedSeatId, Is.EqualTo(5));
+            Assert.That(GetPrivateField<int?>(controller, "_pendingSeatId"), Is.Null);
+        }
+
+        [Test]
+        public void ClickToMoveController_ToggleSitOrStand_WhenBlockedByGuard_StaysSeatedAndFiresBlockedEvent()
+        {
+            GameObject go = TrackGo("Player_StandUpGuard");
+            go.AddComponent<NavMeshAgent>();
+            var controller = go.AddComponent<ClickToMoveController>();
+            InvokePrivate(controller, "Awake");
+            InvokePrivate(controller, "ApplySeatedState", true);
+
+            bool blockedFired = false;
+            controller.CanStandUpGuard = () => false;
+            controller.OnStandUpBlocked += () => blockedFired = true;
+
+            controller.ToggleSitOrStand();
+            Assert.That(controller.IsSeated, Is.True, "Player must stay seated when CanStandUpGuard blocks stand-up.");
+            Assert.That(blockedFired, Is.True);
+
+            // Force-vacate / cancel-session calling StandUp() directly must still succeed unconditionally.
+            controller.StandUp();
+            Assert.That(controller.IsSeated, Is.False);
+        }
     }
 }

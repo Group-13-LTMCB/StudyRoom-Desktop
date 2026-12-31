@@ -35,6 +35,7 @@ public class FocusTimerController : MonoBehaviour
     private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
     private ClickToMoveController _playerController;
     private bool _lockedPlayerInput;
+    private Func<bool> _canStandUpGuard;
 
     private static readonly Color TrackRingColor = new Color(1f, 0.97f, 0.88f, 0.16f);
     private static readonly Color ActiveRingColor = new Color(0.40f, 0.73f, 0.42f, 1f); // #66BB6A
@@ -98,6 +99,15 @@ public class FocusTimerController : MonoBehaviour
 
         BindClickSounds();
 
+        if (_playerController == null)
+            _playerController = FindFirstObjectByType<ClickToMoveController>();
+        if (_playerController != null)
+        {
+            _canStandUpGuard = CanPlayerStandUp;
+            _playerController.CanStandUpGuard = _canStandUpGuard;
+            _playerController.OnStandUpBlocked += HandleStandUpBlocked;
+        }
+
         if (FocusSessionManager.Instance != null)
         {
             FocusSessionManager.Instance.OnSessionStarted += HandleSessionStarted;
@@ -143,6 +153,13 @@ public class FocusTimerController : MonoBehaviour
             _keepStudyingButton.clicked -= CloseCancelConfirmModal;
         if (_confirmCancelButton != null)
             _confirmCancelButton.clicked -= ConfirmCancelSession;
+
+        if (_playerController != null)
+        {
+            if (_playerController.CanStandUpGuard == _canStandUpGuard)
+                _playerController.CanStandUpGuard = null;
+            _playerController.OnStandUpBlocked -= HandleStandUpBlocked;
+        }
 
         if (FocusSessionManager.Instance != null)
         {
@@ -286,6 +303,19 @@ public class FocusTimerController : MonoBehaviour
     {
         CloseCancelConfirmModal();
         FocusSessionManager.Instance?.CancelLocalSession();
+        if (_playerController != null && _playerController.IsSeated)
+            _playerController.StandUp();
+    }
+
+    private static bool CanPlayerStandUp()
+    {
+        return FocusSessionManager.Instance == null || !FocusSessionManager.Instance.IsSessionActive;
+    }
+
+    private void HandleStandUpBlocked()
+    {
+        if (!IsCancelModalOpen)
+            OpenCancelConfirmModal();
     }
 
     private void OnGenerateProgressRing(MeshGenerationContext mgc)
