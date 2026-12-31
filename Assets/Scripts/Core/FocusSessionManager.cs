@@ -16,6 +16,7 @@ namespace CozyFocus.Core
     {
         public const int MinDurationMinutes = 1;
         public const int MaxDurationMinutes = 90;
+        public const int DefaultDailyGoalMinutes = 120;
         private const float SupabaseReadyTimeoutSeconds = 6f;
 
         public static FocusSessionManager Instance { get; private set; }
@@ -30,6 +31,8 @@ namespace CozyFocus.Core
         public DateTime StartUtc { get; private set; }
         public DateTime EndUtc { get; private set; }
         public bool CanRetryClaim { get; private set; }
+        public int TodayFocusMinutes { get; private set; }
+        public int TodayCompletedSessions { get; private set; }
 
         public event Action OnSessionStartPending;
         public event Action<string, int, DateTime, DateTime> OnSessionStarted;
@@ -38,6 +41,7 @@ namespace CozyFocus.Core
         public event Action<ClaimRewardResult> OnRewardClaimed;
         public event Action OnSessionCancelled;
         public event Action<int> OnInitialPointsLoaded;
+        public event Action<int, int> OnTodayStatsLoaded;
 
         private bool _claimInFlight;
         private double _sessionEndRealtimeSeconds;
@@ -223,6 +227,9 @@ namespace CozyFocus.Core
                     throw new InvalidOperationException($"Phản hồi claim_focus_reward không hợp lệ: {response?.Content}");
 
                 ClearSession(resetTag: false);
+                TodayFocusMinutes += Mathf.Max(0, result.PointsEarned);
+                TodayCompletedSessions += 1;
+                OnTodayStatsLoaded?.Invoke(TodayFocusMinutes, TodayCompletedSessions);
                 OnRewardClaimed?.Invoke(result);
                 if (!IsSessionActive)
                     CurrentSessionTag = "Study";
@@ -298,6 +305,24 @@ namespace CozyFocus.Core
             {
                 Debug.LogWarning($"[FocusSessionManager] Không tải được Điểm rèn luyện: {ex.Message}");
             }
+
+            try
+            {
+                var sessionsResp = await client.From<FocusSessionModel>()
+                    .Filter("user_id", Supabase.Postgrest.Constants.Operator.Equals, userId)
+                    .Filter("status", Supabase.Postgrest.Constants.Operator.Equals, "completed")
+                    .Get();
+                if (this == null) return;
+
+                var stats = AggregateTodaySessions(sessionsResp?.Models, DateTime.Now);
+                TodayFocusMinutes = stats.totalMinutes;
+                TodayCompletedSessions = stats.sessionCount;
+                OnTodayStatsLoaded?.Invoke(TodayFocusMinutes, TodayCompletedSessions);
+            }
+            catch (Exception statsEx)
+            {
+                Debug.LogWarning($"[FocusSessionManager] Không tải được thống kê phiên học hôm nay: {statsEx.Message}");
+            }
         }
 
         private void ClearSession(bool resetTag = true)
@@ -328,6 +353,34 @@ namespace CozyFocus.Core
 
         public static float ComputeRemainingSecondsMonotonic(double endRealtimeSeconds, double nowRealtimeSeconds)
             => Mathf.Max(0f, (float)(endRealtimeSeconds - nowRealtimeSeconds));
+
+        public static (int totalMinutes, int sessionCount) AggregateTodaySessions(
+            IEnumerable<FocusSessionModel> sessions,
+            DateTime localDate)
+        {
+            if (sessions == null)
+                return (0, 0);
+
+            int totalMinutes = 0;
+            int sessionCount = 0;
+            DateTime targetDate = localDate.Date;
+
+            foreach (FocusSessionModel s in sessions)
+            {
+                if (s == null) continue;
+                if (!string.Equals(s.Status, "completed", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                DateTime refUtc = s.CompletedAt ?? s.StartedAt;
+                if (refUtc.ToLocalTime().Date != targetDate)
+                    continue;
+
+                totalMinutes += Mathf.Max(0, s.DurationMinutes);
+                sessionCount++;
+            }
+
+            return (totalMinutes, sessionCount);
+        }
 
         /// <summary>RPC trả về UUID dạng chuỗi JSON, ví dụ <c>"3f2b..."</c>.</summary>
         public static bool TryParseSessionId(string rpcContent, out string sessionId)

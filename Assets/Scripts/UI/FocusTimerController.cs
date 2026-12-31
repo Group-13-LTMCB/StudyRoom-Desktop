@@ -4,13 +4,17 @@ using CozyFocus.Gameplay;
 using CozyFocus.Models;
 using CozyFocus.UI;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 [RequireComponent(typeof(UIDocument))]
 public class FocusTimerController : MonoBehaviour
 {
+    public const int DefaultBreakDurationSeconds = 5 * 60;
+
     private UIDocument _uiDocument;
     private VisualElement _timerWidget;
+    private VisualElement _timerStatusDot;
     private Label _timerTagLabel;
     private Label _timerLabel;
     private VisualElement _timerProgressRing;
@@ -24,6 +28,8 @@ public class FocusTimerController : MonoBehaviour
     private VisualElement _profileHudContainer;
     private VisualElement _trainingPointsHud;
     private VisualElement _chairHintPill;
+    private Label _chairHintLabel;
+    private Button _standUpButton;
 
     private VisualElement _cancelSessionModal;
     private Button _keepStudyingButton;
@@ -34,12 +40,24 @@ public class FocusTimerController : MonoBehaviour
     private int _lastDisplayedTotalSeconds = -1;
     private float _lastPaintedProgress = -1f;
     private bool _isZenMode;
+    private bool _isBreakActive;
+    private double _breakEndRealtimeSeconds;
+    private float _sceneHintExpiresAt;
+    private bool _hasSatOnce;
+    private int _lastChairHintMode = -1;
     private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
+    private readonly CozyRuntimeTooltipBinder _tooltipBinder = new CozyRuntimeTooltipBinder();
     private ClickToMoveController _playerController;
     private bool _lockedPlayerInput;
     private Func<bool> _canStandUpGuard;
 
+    public bool IsBreakActive => _isBreakActive;
+
     private const float ProgressRepaintThreshold = 0.002f;
+
+    private static readonly Color TrackRingColor = new Color(1f, 0.97f, 0.88f, 0.16f);
+    private static readonly Color ActiveRingColor = new Color(0.40f, 0.73f, 0.42f, 1f); // #66BB6A
+    private static readonly Color BreakRingColor = new Color(0.957f, 0.722f, 0.376f, 1f); // #F4B860
 
     /// <summary>Phát khi người chơi bật/tắt Zen Mode để các HUD phụ (DormAtmosphere, LibraryChat) đồng bộ ẩn/hiện.</summary>
     public static event Action<bool> OnZenModeChanged;
@@ -49,9 +67,6 @@ public class FocusTimerController : MonoBehaviour
     {
         OnZenModeChanged = null;
     }
-
-    private static readonly Color TrackRingColor = new Color(1f, 0.97f, 0.88f, 0.16f);
-    private static readonly Color ActiveRingColor = new Color(0.40f, 0.73f, 0.42f, 1f); // #66BB6A
 
     private void Awake()
     {
@@ -70,6 +85,7 @@ public class FocusTimerController : MonoBehaviour
         ReleasePlayerInputLock();
         SystemMenuController.RemoveEscapeHandler(this);
         _clickSoundBinder.Unbind();
+        _tooltipBinder.Unbind();
     }
 
     private void Start()
@@ -78,6 +94,7 @@ public class FocusTimerController : MonoBehaviour
         if (root == null) return;
 
         _timerWidget = root.Q<VisualElement>("TimerWidget");
+        _timerStatusDot = _timerWidget?.Q<VisualElement>(className: "green-dot");
         _timerTagLabel = root.Q<Label>("TimerTagLabel");
         _timerLabel = root.Q<Label>("TimerLabel");
         _timerProgressRing = root.Q<VisualElement>("TimerProgressRing");
@@ -91,6 +108,8 @@ public class FocusTimerController : MonoBehaviour
         _profileHudContainer = root.Q<VisualElement>("ProfileHudContainer");
         _trainingPointsHud = root.Q<VisualElement>("TrainingPointsHUD");
         _chairHintPill = root.Q<VisualElement>("ChairHintPill");
+        _chairHintLabel = root.Q<Label>("ChairHintLabel");
+        _standUpButton = root.Q<Button>("StandUpButton");
 
         _cancelSessionModal = root.Q<VisualElement>("CancelSessionModal");
         _keepStudyingButton = root.Q<Button>("KeepStudyingButton");
@@ -99,6 +118,7 @@ public class FocusTimerController : MonoBehaviour
         Color cream = new Color(1f, 0.973f, 0.882f, 1f);
         CozyIconBinder.Bind(_zenModeIcon, CozyIconType.Expand, cream);
         CozyIconBinder.Bind(_stopSessionIcon, CozyIconType.Stop, cream);
+        CozyIconBinder.Bind(root.Q<VisualElement>("ChairHintIcon"), CozyIconType.Chair, cream);
 
         if (_timerProgressRing != null)
             _timerProgressRing.generateVisualContent += OnGenerateProgressRing;
@@ -111,8 +131,13 @@ public class FocusTimerController : MonoBehaviour
             _keepStudyingButton.clicked += CloseCancelConfirmModal;
         if (_confirmCancelButton != null)
             _confirmCancelButton.clicked += ConfirmCancelSession;
+        if (_standUpButton != null)
+            _standUpButton.clicked += HandleStandUpButtonClicked;
 
         BindClickSounds();
+        _tooltipBinder.Bind(_uiDocument);
+        _sceneHintExpiresAt = Time.unscaledTime + 8f;
+        _lastChairHintMode = -1;
 
         if (_playerController == null)
             _playerController = FindFirstObjectByType<ClickToMoveController>();
@@ -139,6 +164,7 @@ public class FocusTimerController : MonoBehaviour
                         ? "Study"
                         : FocusSessionManager.Instance.CurrentSessionTag;
                 }
+                _playerController?.SetFocusStudyMode(true);
                 ShowTimer();
                 HandleTimerTick(FocusSessionManager.Instance.RemainingSeconds);
             }
@@ -153,9 +179,27 @@ public class FocusTimerController : MonoBehaviour
         }
     }
 
+    private void Update()
+    {
+        if (_isBreakActive)
+        {
+            float rem = FocusSessionManager.ComputeRemainingSecondsMonotonic(_breakEndRealtimeSeconds, Time.realtimeSinceStartupAsDouble);
+            HandleTimerTick(rem);
+            if (rem <= 0f)
+            {
+                StopBreakTimer(hideWidget: true);
+                AudioManager.Instance?.PlayCompleteDingSfx();
+                LibraryOccupancyHudController.Instance?.ShowToast("Hết giờ nghỉ giải lao! Sẵn sàng cho phiên học tiếp theo nhé.");
+            }
+        }
+
+        UpdateChairHintAndSpaceShortcut();
+    }
+
     private void OnDestroy()
     {
         _clickSoundBinder.Unbind();
+        _tooltipBinder.Unbind();
 
         if (_timerProgressRing != null)
             _timerProgressRing.generateVisualContent -= OnGenerateProgressRing;
@@ -168,9 +212,12 @@ public class FocusTimerController : MonoBehaviour
             _keepStudyingButton.clicked -= CloseCancelConfirmModal;
         if (_confirmCancelButton != null)
             _confirmCancelButton.clicked -= ConfirmCancelSession;
+        if (_standUpButton != null)
+            _standUpButton.clicked -= HandleStandUpButtonClicked;
 
         if (_playerController != null)
         {
+            _playerController.SetFocusStudyMode(false);
             if (_playerController.CanStandUpGuard == _canStandUpGuard)
                 _playerController.CanStandUpGuard = null;
             _playerController.OnStandUpBlocked -= HandleStandUpBlocked;
@@ -187,6 +234,7 @@ public class FocusTimerController : MonoBehaviour
 
     private void HandleSessionStarted(string sessionId, int durationMinutes, DateTime startUtc, DateTime endUtc)
     {
+        StopBreakTimer(hideWidget: false);
         _totalDurationSeconds = Mathf.Max(1f, durationMinutes * 60f);
 
         if (_timerTagLabel != null)
@@ -199,7 +247,9 @@ public class FocusTimerController : MonoBehaviour
             _timerTagLabel.text = tagText;
         }
 
+        _playerController?.SetFocusStudyMode(true);
         _chairHintPill?.AddToClassList("hidden");
+        _lastChairHintMode = 0;
         ShowTimer();
         HandleTimerTick(_totalDurationSeconds);
     }
@@ -234,6 +284,7 @@ public class FocusTimerController : MonoBehaviour
 
     private void HandleRewardClaimed(ClaimRewardResult result)
     {
+        _playerController?.SetFocusStudyMode(false);
         CloseCancelConfirmModal();
         SetZenMode(false);
         HideTimer();
@@ -241,9 +292,119 @@ public class FocusTimerController : MonoBehaviour
 
     private void HandleSessionCancelled()
     {
+        _playerController?.SetFocusStudyMode(false);
         CloseCancelConfirmModal();
         SetZenMode(false);
         HideTimer();
+    }
+
+    public void StartBreakTimer(int durationSeconds = DefaultBreakDurationSeconds)
+    {
+        int clampedSeconds = Mathf.Max(60, durationSeconds);
+        _isBreakActive = true;
+        _totalDurationSeconds = clampedSeconds;
+        _breakEndRealtimeSeconds = Time.realtimeSinceStartupAsDouble + clampedSeconds;
+
+        if (_timerTagLabel != null)
+            _timerTagLabel.text = "Nghỉ giải lao";
+
+        _timerWidget?.AddToClassList("timer-card--break");
+        _timerStatusDot?.AddToClassList("green-dot--break");
+        _chairHintPill?.AddToClassList("hidden");
+        _lastChairHintMode = 0;
+
+        ShowTimer();
+        HandleTimerTick(clampedSeconds);
+    }
+
+    public void StopBreakTimer(bool hideWidget = true)
+    {
+        _isBreakActive = false;
+        _breakEndRealtimeSeconds = 0d;
+        _timerWidget?.RemoveFromClassList("timer-card--break");
+        _timerStatusDot?.RemoveFromClassList("green-dot--break");
+
+        if (hideWidget)
+            HideTimer();
+    }
+
+    private void HandleStandUpButtonClicked()
+    {
+        AudioManager.Instance?.PlayClickSfx();
+        _playerController?.ToggleSitOrStand();
+    }
+
+    private void UpdateChairHintAndSpaceShortcut()
+    {
+        if (_chairHintPill == null) return;
+
+        bool sessionActive = FocusSessionManager.Instance != null && FocusSessionManager.Instance.IsSessionActive;
+        bool menuOpen = SystemMenuController.Instance != null && SystemMenuController.Instance.IsMenuOpen;
+        bool blocked = _isZenMode
+            || _isBreakActive
+            || sessionActive
+            || menuOpen
+            || _playerController == null
+            || _playerController.IsInputLocked;
+
+        int mode = 0;
+        if (!blocked)
+        {
+            if (_playerController.IsSeated)
+            {
+                _hasSatOnce = true;
+                mode = 1;
+
+                Keyboard kb = Keyboard.current;
+                if (kb != null && kb.spaceKey.wasPressedThisFrame && !IsAnyTextFieldFocused())
+                    _playerController.ToggleSitOrStand();
+            }
+            else if (!_hasSatOnce && Time.unscaledTime < _sceneHintExpiresAt)
+            {
+                mode = 2;
+            }
+        }
+
+        if (mode == _lastChairHintMode) return;
+        _lastChairHintMode = mode;
+
+        if (mode == 0)
+        {
+            _chairHintPill.AddToClassList("hidden");
+            _chairHintPill.pickingMode = PickingMode.Ignore;
+            _standUpButton?.AddToClassList("hidden");
+        }
+        else if (mode == 1)
+        {
+            if (_chairHintLabel != null)
+                _chairHintLabel.text = "Đang ngồi · Nhấn ra sàn hoặc [Space] để đứng dậy";
+            _standUpButton?.RemoveFromClassList("hidden");
+            _chairHintPill.RemoveFromClassList("hidden");
+            _chairHintPill.pickingMode = PickingMode.Ignore;
+        }
+        else
+        {
+            if (_chairHintLabel != null)
+                _chairHintLabel.text = "Nhấn vào ghế để học · Nhấn cửa để mở Bản đồ";
+            _standUpButton?.AddToClassList("hidden");
+            _chairHintPill.RemoveFromClassList("hidden");
+            _chairHintPill.pickingMode = PickingMode.Ignore;
+        }
+    }
+
+    private bool IsAnyTextFieldFocused()
+    {
+        UIDocument[] docs = FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude);
+        for (int i = 0; i < docs.Length; i++)
+        {
+            VisualElement root = docs[i] != null ? docs[i].rootVisualElement : null;
+            Focusable focused = root?.focusController?.focusedElement;
+            if (focused is TextField)
+                return true;
+            if (focused is VisualElement ve && ve.GetFirstAncestorOfType<TextField>() != null)
+                return true;
+        }
+        return false;
     }
 
     private void BindClickSounds()
@@ -283,6 +444,12 @@ public class FocusTimerController : MonoBehaviour
 
     private void OpenCancelConfirmModal()
     {
+        if (_isBreakActive)
+        {
+            StopBreakTimer(hideWidget: true);
+            return;
+        }
+
         _cancelSessionModal?.RemoveFromClassList("hidden");
         AcquirePlayerInputLock();
         SystemMenuController.PushEscapeHandler(this, HandleEscapeKey);
@@ -371,10 +538,10 @@ public class FocusTimerController : MonoBehaviour
         painter.strokeColor = TrackRingColor;
         StrokeRoundedRectProgress(painter, left, top, right, bottom, r, 1f);
 
-        // 2. Vẽ viền tiến trình xanh lá theo % thời gian còn lại
+        // 2. Vẽ viền tiến trình xanh lá (hoặc vàng ấm khi nghỉ giải lao) theo % thời gian còn lại
         if (_currentProgress > 0.001f)
         {
-            painter.strokeColor = ActiveRingColor;
+            painter.strokeColor = _isBreakActive ? BreakRingColor : ActiveRingColor;
             StrokeRoundedRectProgress(painter, left, top, right, bottom, r, _currentProgress);
         }
     }

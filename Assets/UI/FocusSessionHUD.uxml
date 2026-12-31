@@ -12,10 +12,17 @@
                     <ui:VisualElement name="UsernameEditIcon" picking-mode="Ignore" class="hud-username-edit-icon" />
                 </ui:Button>
                 <ui:VisualElement picking-mode="Ignore" class="hud-glass-divider" />
-                <ui:VisualElement name="TrainingPointsHUD" class="hud-points-segment" picking-mode="Ignore">
+                <ui:VisualElement name="TrainingPointsHUD" picking-mode="Position" tooltip="Xem thống kê tập trung hôm nay" class="hud-points-segment hud-points-segment--interactive">
                     <ui:VisualElement name="MedalIcon" picking-mode="Ignore" class="badge-icon-vec" />
                     <ui:Label name="TrainingPointsLabel" text="0" picking-mode="Ignore" class="hud-points-value" />
                     <ui:Label text="ĐRL" picking-mode="Ignore" class="hud-points-unit" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="TodayStatsPopover" class="stats-popover hidden ui-blocks-click">
+                <ui:Label name="TodayStatsSummaryLabel" text="Hôm nay: 0 / 120 phút" picking-mode="Ignore" class="stats-popover-title" />
+                <ui:Label name="TodaySessionsCountLabel" text="0 phiên hoàn thành" picking-mode="Ignore" class="stats-popover-sub" />
+                <ui:VisualElement picking-mode="Ignore" class="stats-progress-track">
+                    <ui:VisualElement name="TodayStatsProgressFill" picking-mode="Ignore" class="stats-progress-fill" />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
@@ -24,6 +31,7 @@
         <ui:VisualElement name="ChairHintPill" picking-mode="Ignore" class="chair-hint-pill hidden">
             <ui:VisualElement name="ChairHintIcon" picking-mode="Ignore" class="chair-hint-icon" />
             <ui:Label name="ChairHintLabel" text="Nhấn vào ghế trống để bắt đầu phiên học" picking-mode="Ignore" class="chair-hint-text" />
+            <ui:Button name="StandUpButton" text="Đứng dậy" class="chair-standup-btn hidden" />
         </ui:VisualElement>
 
         <!-- 2. Góc dưới bên phải: Timer Widget với vòng viền tiến trình -->
@@ -35,10 +43,10 @@
                     <ui:Label name="TimerTagLabel" text="Study" picking-mode="Ignore" class="timer-tag-text" />
                 </ui:VisualElement>
                 <ui:VisualElement class="timer-actions-row">
-                    <ui:Button name="ZenModeButton" text="" class="timer-mini-btn">
+                    <ui:Button name="ZenModeButton" text="" tooltip="Chế độ tập trung tối giản (Zen)" class="timer-mini-btn">
                         <ui:VisualElement name="ZenModeIcon" picking-mode="Ignore" class="timer-mini-icon" />
                     </ui:Button>
-                    <ui:Button name="StopSessionButton" text="" class="timer-mini-btn timer-mini-btn--stop">
+                    <ui:Button name="StopSessionButton" text="" tooltip="Dừng phiên học" class="timer-mini-btn timer-mini-btn--stop">
                         <ui:VisualElement name="StopSessionIcon" picking-mode="Ignore" class="timer-mini-icon" />
                     </ui:Button>
                 </ui:VisualElement>
@@ -119,6 +127,7 @@
                 <ui:Label name="EarnedPointsLabel" text="+25 Điểm rèn luyện" class="completion-reward-text" />
                 <ui:Label name="TotalPointsAfterLabel" text="Tổng tích lũy: 25 ĐRL" class="completion-total-text" />
                 <ui:Button name="ContinueButton" text="Tiếp tục" class="cta-blue-button" />
+                <ui:Button name="StartBreakButton" text="Nghỉ giải lao 5 phút" class="cta-break-button" />
             </ui:VisualElement>
         </ui:VisualElement>
 

@@ -104,5 +104,26 @@ namespace CozyFocus.Tests.EditMode
         {
             Assert.AreEqual("Bad Gateway", FocusSessionManager.ExtractServerMessage("Bad Gateway"));
         }
+
+        [Test]
+        public void AggregateTodaySessions_CountsOnlyTodayCompletedSessions()
+        {
+            DateTime todayLocal = new DateTime(2026, 12, 31, 14, 0, 0, DateTimeKind.Local);
+            DateTime todayUtc = todayLocal.ToUniversalTime();
+            DateTime yesterdayUtc = todayLocal.AddDays(-1).ToUniversalTime();
+
+            var sessions = new[]
+            {
+                new FocusSessionModel { Status = "completed", DurationMinutes = 25, CompletedAt = todayUtc, StartedAt = todayUtc.AddMinutes(-25) },
+                new FocusSessionModel { Status = "completed", DurationMinutes = 45, CompletedAt = null, StartedAt = todayUtc.AddHours(-1) },
+                new FocusSessionModel { Status = "cancelled", DurationMinutes = 60, CompletedAt = todayUtc, StartedAt = todayUtc.AddMinutes(-60) },
+                new FocusSessionModel { Status = "in_progress", DurationMinutes = 15, CompletedAt = null, StartedAt = todayUtc },
+                new FocusSessionModel { Status = "completed", DurationMinutes = 90, CompletedAt = yesterdayUtc, StartedAt = yesterdayUtc.AddMinutes(-90) }
+            };
+
+            var stats = FocusSessionManager.AggregateTodaySessions(sessions, todayLocal);
+            Assert.AreEqual(70, stats.totalMinutes);
+            Assert.AreEqual(2, stats.sessionCount);
+        }
     }
 }

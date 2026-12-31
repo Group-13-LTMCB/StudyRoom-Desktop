@@ -15,6 +15,7 @@ public class RewardPopupController : MonoBehaviour
     private Label _earnedPointsLabel;
     private Label _totalPointsAfterLabel;
     private Button _continueButton;
+    private Button _startBreakButton;
     private SessionSetupController _setupController;
     private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
     private ClickToMoveController _playerController;
@@ -49,6 +50,7 @@ public class RewardPopupController : MonoBehaviour
         _earnedPointsLabel = root.Q<Label>("EarnedPointsLabel");
         _totalPointsAfterLabel = root.Q<Label>("TotalPointsAfterLabel");
         _continueButton = root.Q<Button>("ContinueButton");
+        _startBreakButton = root.Q<Button>("StartBreakButton");
         _setupController = GetComponent<SessionSetupController>();
 
         CozyIconBinder.Bind(
@@ -61,6 +63,8 @@ public class RewardPopupController : MonoBehaviour
 
         if (_continueButton != null)
             _continueButton.clicked += HandleContinueClicked;
+        if (_startBreakButton != null)
+            _startBreakButton.clicked += HandleStartBreakClicked;
 
         BindClickSounds();
 
@@ -74,6 +78,8 @@ public class RewardPopupController : MonoBehaviour
 
         if (_continueButton != null)
             _continueButton.clicked -= HandleContinueClicked;
+        if (_startBreakButton != null)
+            _startBreakButton.clicked -= HandleStartBreakClicked;
 
         if (FocusSessionManager.Instance != null)
             FocusSessionManager.Instance.OnRewardClaimed -= HandleRewardClaimed;
@@ -115,6 +121,13 @@ public class RewardPopupController : MonoBehaviour
     private void HandleContinueClicked()
     {
         Hide();
+        OnFlowCompleted?.Invoke();
+    }
+
+    private void HandleStartBreakClicked()
+    {
+        Hide();
+        GetComponent<FocusTimerController>()?.StartBreakTimer();
         OnFlowCompleted?.Invoke();
     }
 
