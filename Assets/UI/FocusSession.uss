@@ -771,10 +771,13 @@
     background-color: rgba(255, 250, 242, 0.28);
     border-width: 1.5px;
     border-color: rgba(255, 255, 255, 0.62);
+    align-items: stretch;
+    justify-content: center;
 }
 
 .rename-modal-card {
     width: 100%;
+    max-width: 100%;
     padding: 26px 26px 22px 26px;
     align-items: stretch;
 }
