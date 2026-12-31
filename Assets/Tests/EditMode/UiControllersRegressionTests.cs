@@ -598,6 +598,125 @@ namespace CozyFocus.Tests.EditMode
             Assert.AreEqual(1496.5f / 1500f, (float)lastProgField.GetValue(timer), 0.0001f);
         }
 
+        [Test]
+        public void FocusTimerController_ZenMode_NotifiesSubscribersAndResetsOnDisable()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var focusUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/FocusSessionHUD.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(focusUxml);
+
+            var events = new List<bool>();
+            Action<bool> handler = val => events.Add(val);
+            FocusTimerController.OnZenModeChanged += handler;
+
+            try
+            {
+                var go = new GameObject("FocusTimer_ZenTest");
+                _createdObjects.Add(go);
+                go.SetActive(false);
+
+                var doc = go.AddComponent<UIDocument>();
+                doc.panelSettings = panelSettings;
+                doc.visualTreeAsset = focusUxml;
+
+                var timer = go.AddComponent<FocusTimerController>();
+                go.SetActive(true);
+                InvokePrivateMethod(timer, "Awake");
+                InvokePrivateMethod(timer, "Start");
+
+                MethodInfo setZen = typeof(FocusTimerController).GetMethod("SetZenMode", BindingFlags.Instance | BindingFlags.NonPublic);
+                setZen.Invoke(timer, new object[] { true });
+                InvokePrivateMethod(timer, "OnDisable");
+
+                CollectionAssert.AreEqual(new[] { true, false }, events);
+            }
+            finally
+            {
+                FocusTimerController.OnZenModeChanged -= handler;
+            }
+        }
+
+        [Test]
+        public void SystemMenuController_AudioSliders_SyncWithAudioManagerVolumeAndMute()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var sysUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/SystemMenu.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(sysUxml);
+
+            bool hadMuted = PlayerPrefs.HasKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.IsMutedKey);
+            int prevMuted = PlayerPrefs.GetInt(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.IsMutedKey, 0);
+            bool hadBgm = PlayerPrefs.HasKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey);
+            float prevBgm = PlayerPrefs.GetFloat(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey, 0.6f);
+            bool hadSfx = PlayerPrefs.HasKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.SfxVolumeKey);
+            float prevSfx = PlayerPrefs.GetFloat(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.SfxVolumeKey, 0.85f);
+
+            try
+            {
+                var audioGo = new GameObject("AudioManager_MenuTest");
+                _createdObjects.Add(audioGo);
+                var audioMgr = audioGo.AddComponent<CozyFocus.Core.AudioManager>();
+                audioMgr.SetMuted(false);
+                audioMgr.SetBgmVolume(0.5f);
+                audioMgr.SetSfxVolume(0.8f);
+
+                var menuGo = new GameObject("SystemMenu_AudioTest");
+                _createdObjects.Add(menuGo);
+                menuGo.SetActive(false);
+
+                var doc = menuGo.AddComponent<UIDocument>();
+                doc.panelSettings = panelSettings;
+                doc.visualTreeAsset = sysUxml;
+
+                var menu = menuGo.AddComponent<SystemMenuController>();
+                SetPrivateField(menu, "persistAcrossScenes", false);
+                menuGo.SetActive(true);
+                InvokePrivateMethod(menu, "Awake");
+                InvokePrivateMethod(menu, "OnEnable");
+
+                Slider bgmSlider = doc.rootVisualElement.Q<Slider>("SysBgmVolumeSlider");
+                Slider sfxSlider = doc.rootVisualElement.Q<Slider>("SysSfxVolumeSlider");
+                Button muteBtn = doc.rootVisualElement.Q<Button>("SysMuteToggleButton");
+                Assert.IsNotNull(bgmSlider);
+                Assert.IsNotNull(sfxSlider);
+                Assert.IsNotNull(muteBtn);
+
+                Assert.AreEqual(50f, bgmSlider.value, 0.5f);
+                Assert.AreEqual(80f, sfxSlider.value, 0.5f);
+
+                bgmSlider.value = 30f;
+                sfxSlider.value = 40f;
+                Assert.AreEqual(0.30f, audioMgr.BgmVolume, 0.01f);
+                Assert.AreEqual(0.40f, audioMgr.SfxVolume, 0.01f);
+
+                InvokeButtonClicked(muteBtn);
+                Assert.IsTrue(audioMgr.IsMuted);
+                Assert.AreEqual("Đang tắt tiếng", muteBtn.text);
+
+                InvokePrivateMethod(menu, "OnDisable");
+            }
+            finally
+            {
+                if (hadMuted) PlayerPrefs.SetInt(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.IsMutedKey, prevMuted);
+                else PlayerPrefs.DeleteKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.IsMutedKey);
+                if (hadBgm) PlayerPrefs.SetFloat(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey, prevBgm);
+                else PlayerPrefs.DeleteKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.BgmVolumeKey);
+                if (hadSfx) PlayerPrefs.SetFloat(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.SfxVolumeKey, prevSfx);
+                else PlayerPrefs.DeleteKey(CozyFocus.Audio.PlayerPrefsAudioSettingsStorage.SfxVolumeKey);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [Test]
+        public void LoginUIController_OtpResendCooldown_ComputesRemainingSecondsCorrectly()
+        {
+            Assert.AreEqual(60, LoginUIController.ComputeRemainingCooldownSeconds(100f, 40f));
+            Assert.AreEqual(1, LoginUIController.ComputeRemainingCooldownSeconds(100f, 99.1f));
+            Assert.AreEqual(0, LoginUIController.ComputeRemainingCooldownSeconds(100f, 100f));
+            Assert.AreEqual(0, LoginUIController.ComputeRemainingCooldownSeconds(100f, 120f));
+        }
+
         private sealed class FailingSendChatTransport : IChatTransport
         {
             public bool IsConnected { get; private set; }

@@ -44,6 +44,7 @@ namespace CozyFocus.UI
         private VisualElement? _badgeDorm;
         private VisualElement? _badgeLibrary;
         private VisualElement? _badgeCamp;
+        private VisualElement? _cardCamp;
         private Button? _btnGoDorm;
         private Button? _btnGoLibrary;
         private Button? _btnGoCamp;
@@ -113,6 +114,7 @@ namespace CozyFocus.UI
             _badgeDorm = root.Q<VisualElement>("BadgeDorm");
             _badgeLibrary = root.Q<VisualElement>("BadgeLibrary");
             _badgeCamp = root.Q<VisualElement>("BadgeCamp");
+            _cardCamp = root.Q<VisualElement>("CardCamp");
 
             _btnGoDorm = root.Q<Button>("BtnGoDorm");
             _btnGoLibrary = root.Q<Button>("BtnGoLibrary");
@@ -295,6 +297,7 @@ namespace CozyFocus.UI
             _btnGoLibrary?.EnableInClassList("hidden", inLibrary);
 
             // Camp card
+            _cardCamp?.EnableInClassList("hidden", !campUnlocked);
             if (_campStatusLabel != null)
                 _campStatusLabel.text = inCamp ? "Đang ở đây" : (campUnlocked ? "Ngoài trời" : "Sắp mở");
             UpdateBadgeVisual(_badgeCamp, _campStatusLabel, isHere: inCamp, isLocked: !campUnlocked);

@@ -104,6 +104,18 @@ public class LoginUIController : MonoBehaviour
     private bool _isEmailAlreadyRegistered;
     private IVisualElementScheduledItem _emailCheckDebounce;
 
+    public const float OtpResendCooldownSeconds = 60f;
+    private float _signUpResendReadyAt = -1f;
+    private float _resetResendReadyAt = -1f;
+    private int _lastSignUpCooldownSec = -1;
+    private int _lastResetCooldownSec = -1;
+
+    public static int ComputeRemainingCooldownSeconds(float readyAtUnscaledTime, float nowUnscaledTime)
+    {
+        float diff = readyAtUnscaledTime - nowUnscaledTime;
+        return diff > 0f ? Mathf.CeilToInt(diff) : 0;
+    }
+
     private void Awake()
     {
         _uiDocument = GetComponent<UIDocument>();
@@ -508,6 +520,8 @@ public class LoginUIController : MonoBehaviour
 
     private void Update()
     {
+        UpdateOtpResendCooldownUi();
+
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
 
@@ -1048,6 +1062,7 @@ public class LoginUIController : MonoBehaviour
                 }
 
                 SwitchViewState(AuthViewState.VerifySignUpOtp, clearMessage: false);
+                StartSignUpOtpCooldown();
                 string otpMsg = emailStatus == EmailRegistrationStatus.Unconfirmed
                     ? "Email này đang chờ xác minh. Đã gửi lại mã OTP mới về email của bạn!"
                     : "Đã gửi mã xác minh về email của bạn!";
@@ -1173,9 +1188,51 @@ public class LoginUIController : MonoBehaviour
         SceneManager.LoadScene(targetScene);
     }
 
+    private void StartSignUpOtpCooldown()
+    {
+        _signUpResendReadyAt = Time.unscaledTime + OtpResendCooldownSeconds;
+        _lastSignUpCooldownSec = -1;
+        UpdateOtpResendCooldownUi(force: true);
+    }
+
+    private void StartResetOtpCooldown()
+    {
+        _resetResendReadyAt = Time.unscaledTime + OtpResendCooldownSeconds;
+        _lastResetCooldownSec = -1;
+        UpdateOtpResendCooldownUi(force: true);
+    }
+
+    private void UpdateOtpResendCooldownUi(bool force = false)
+    {
+        float now = Time.unscaledTime;
+
+        if (_resendSignUpOtpButton != null)
+        {
+            int rem = ComputeRemainingCooldownSeconds(_signUpResendReadyAt, now);
+            if (force || rem != _lastSignUpCooldownSec)
+            {
+                _lastSignUpCooldownSec = rem;
+                _resendSignUpOtpButton.text = rem > 0 ? $"Gửi lại mã ({rem}s)" : "Gửi lại mã";
+                _resendSignUpOtpButton.SetEnabled(rem <= 0 && !_isBusy);
+            }
+        }
+
+        if (_resendResetOtpButton != null)
+        {
+            int rem = ComputeRemainingCooldownSeconds(_resetResendReadyAt, now);
+            if (force || rem != _lastResetCooldownSec)
+            {
+                _lastResetCooldownSec = rem;
+                _resendResetOtpButton.text = rem > 0 ? $"Gửi lại mã ({rem}s)" : "Gửi lại mã";
+                _resendResetOtpButton.SetEnabled(rem <= 0 && !_isBusy);
+            }
+        }
+    }
+
     private async void HandleResendSignUpOtp()
     {
         if (_isBusy || string.IsNullOrEmpty(_pendingEmail) || string.IsNullOrEmpty(_pendingPassword)) return;
+        if (ComputeRemainingCooldownSeconds(_signUpResendReadyAt, Time.unscaledTime) > 0) return;
 
         SetBusy(true, _resendSignUpOtpButton, "Đang gửi...");
         try
@@ -1186,6 +1243,7 @@ public class LoginUIController : MonoBehaviour
                 _pendingPassword,
                 checkDuplicateBeforeSignUp: false,
                 displayName: _pendingDisplayName);
+            StartSignUpOtpCooldown();
             ShowMessage("Đã gửi lại mã xác minh mới!", isSuccess: true);
         }
         catch (Exception ex)
@@ -1195,6 +1253,7 @@ public class LoginUIController : MonoBehaviour
         finally
         {
             SetBusy(false, _resendSignUpOtpButton, "Gửi lại mã");
+            UpdateOtpResendCooldownUi(force: true);
         }
     }
 
@@ -1220,6 +1279,7 @@ public class LoginUIController : MonoBehaviour
 
             SetBusy(false, _sendResetOtpButton, "Gửi mã khôi phục");
             SwitchViewState(AuthViewState.ResetPasswordOtp, clearMessage: false);
+            StartResetOtpCooldown();
             ShowMessage("Đã gửi mã khôi phục về email!", isSuccess: true);
         }
         catch (Exception ex)
@@ -1280,12 +1340,14 @@ public class LoginUIController : MonoBehaviour
     private async void HandleResendResetOtp()
     {
         if (_isBusy || string.IsNullOrEmpty(_pendingEmail)) return;
+        if (ComputeRemainingCooldownSeconds(_resetResendReadyAt, Time.unscaledTime) > 0) return;
 
         SetBusy(true, _resendResetOtpButton, "Đang gửi...");
         try
         {
             var authService = new AuthService();
             await authService.SendPasswordResetOtpAsync(_pendingEmail);
+            StartResetOtpCooldown();
             ShowMessage("Đã gửi lại mã khôi phục mới!", isSuccess: true);
         }
         catch (Exception ex)
@@ -1295,6 +1357,7 @@ public class LoginUIController : MonoBehaviour
         finally
         {
             SetBusy(false, _resendResetOtpButton, "Gửi lại mã");
+            UpdateOtpResendCooldownUi(force: true);
         }
     }
 
