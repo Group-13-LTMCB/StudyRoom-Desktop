@@ -4,8 +4,11 @@ references/
 specs/
 AGENTS.md
 Assets/Resources/Config/AppConfig.json
+Assets/Resources/Config/AppConfig.json.meta
 
 # Unity temporary & cache directories
+Assets/_Recovery/
+Assets/_Recovery.meta
 [Ll]ibrary/
 [Tt]emp/
 /[Oo]bj/
