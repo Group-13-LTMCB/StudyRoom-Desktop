@@ -45,6 +45,14 @@ namespace CozyFocus.Tests.EditMode
             Assert.AreEqual(0f, FocusSessionManager.ComputeRemainingSeconds(end, end.AddMinutes(3)));
         }
 
+        [Test]
+        public void ComputeRemainingSecondsMonotonic_CountsDownAndNeverNegative()
+        {
+            Assert.AreEqual(1500f, FocusSessionManager.ComputeRemainingSecondsMonotonic(2000d, 500d), 0.001f);
+            Assert.AreEqual(0.5f, FocusSessionManager.ComputeRemainingSecondsMonotonic(2000d, 1999.5d), 0.001f);
+            Assert.AreEqual(0f, FocusSessionManager.ComputeRemainingSecondsMonotonic(2000d, 2045d), 0.001f);
+        }
+
         [TestCase("\"3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b\"")]
         [TestCase("3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b")]
         [TestCase("  \"3F2B8C1E-5A6D-4E7F-8A9B-0C1D2E3F4A5B\"\n")]

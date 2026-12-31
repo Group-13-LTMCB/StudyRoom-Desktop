@@ -40,6 +40,8 @@ namespace CozyFocus.Core
         public event Action<int> OnInitialPointsLoaded;
 
         private bool _claimInFlight;
+        private double _sessionEndRealtimeSeconds;
+        private bool _useMonotonicClock;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -79,7 +81,9 @@ namespace CozyFocus.Core
         {
             if (!IsSessionActive || _claimInFlight || CanRetryClaim) return;
 
-            RemainingSeconds = ComputeRemainingSeconds(EndUtc, DateTime.UtcNow);
+            RemainingSeconds = _useMonotonicClock
+                ? ComputeRemainingSecondsMonotonic(_sessionEndRealtimeSeconds, Time.realtimeSinceStartupAsDouble)
+                : ComputeRemainingSeconds(EndUtc, DateTime.UtcNow);
             OnTimerTick?.Invoke(RemainingSeconds);
 
             if (RemainingSeconds <= 0f)
@@ -150,6 +154,8 @@ namespace CozyFocus.Core
                 DurationMinutes = durationMinutes;
                 StartUtc = DateTime.UtcNow;
                 EndUtc = StartUtc.AddMinutes(durationMinutes);
+                _sessionEndRealtimeSeconds = Time.realtimeSinceStartupAsDouble + (durationMinutes * 60d);
+                _useMonotonicClock = true;
                 RemainingSeconds = durationMinutes * 60f;
                 CanRetryClaim = false;
                 IsSessionActive = true;
@@ -300,6 +306,8 @@ namespace CozyFocus.Core
             CanRetryClaim = false;
             SessionId = null;
             RemainingSeconds = 0f;
+            _useMonotonicClock = false;
+            _sessionEndRealtimeSeconds = 0d;
             if (resetTag)
                 CurrentSessionTag = "Study";
         }
@@ -317,6 +325,9 @@ namespace CozyFocus.Core
 
         public static float ComputeRemainingSeconds(DateTime endUtc, DateTime nowUtc)
             => Mathf.Max(0f, (float)(endUtc - nowUtc).TotalSeconds);
+
+        public static float ComputeRemainingSecondsMonotonic(double endRealtimeSeconds, double nowRealtimeSeconds)
+            => Mathf.Max(0f, (float)(endRealtimeSeconds - nowRealtimeSeconds));
 
         /// <summary>RPC trả về UUID dạng chuỗi JSON, ví dụ <c>"3f2b..."</c>.</summary>
         public static bool TryParseSessionId(string rpcContent, out string sessionId)

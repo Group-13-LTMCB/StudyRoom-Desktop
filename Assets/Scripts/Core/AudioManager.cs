@@ -674,9 +674,14 @@ namespace CozyFocus.Core
             return true;
         }
 
+        public static bool ShouldTreatAsSuspended(bool isPaused, bool hasFocus, bool runInBackground)
+        {
+            return isPaused || (!runInBackground && !hasFocus);
+        }
+
         private bool IsApplicationSuspended()
         {
-            return _isApplicationPaused || !_hasApplicationFocus;
+            return ShouldTreatAsSuspended(_isApplicationPaused, _hasApplicationFocus, Application.runInBackground);
         }
 
         private void UpdateSuspensionState()

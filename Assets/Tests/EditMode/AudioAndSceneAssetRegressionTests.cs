@@ -243,6 +243,15 @@ namespace CozyFocus.Tests.EditMode
             }
         }
 
+        [Test]
+        public void AudioManager_ShouldTreatAsSuspended_AllowsBackgroundPlaybackWhenRunInBackgroundIsTrue()
+        {
+            Assert.IsFalse(AudioManager.ShouldTreatAsSuspended(isPaused: false, hasFocus: false, runInBackground: true));
+            Assert.IsTrue(AudioManager.ShouldTreatAsSuspended(isPaused: false, hasFocus: false, runInBackground: false));
+            Assert.IsTrue(AudioManager.ShouldTreatAsSuspended(isPaused: true, hasFocus: true, runInBackground: true));
+            Assert.IsFalse(AudioManager.ShouldTreatAsSuspended(isPaused: false, hasFocus: true, runInBackground: false));
+        }
+
         private static string GetRepoPath(string relativePath)
         {
             DirectoryInfo projectRoot = Directory.GetParent(Application.dataPath);
