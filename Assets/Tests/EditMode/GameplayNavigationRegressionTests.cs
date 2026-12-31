@@ -541,5 +541,31 @@ namespace CozyFocus.Tests.EditMode
             Assert.That(GetPrivateField<float>(camFollow, "_cachedPitch"), Is.EqualTo(50f));
             Assert.That(GetPrivateField<float>(camFollow, "_cachedYaw"), Is.EqualTo(0f));
         }
+
+        // ── Bước 6: URP shadow tuning & no 6-pass point-light shadow on Dorm lamp ──
+
+        [Test]
+        public void DormAtmosphereController_Awake_DisablesPointLightShadow_AndUrpShadowsAreTuned()
+        {
+            GameObject lampGo = TrackGo("DeskLamp_PointShadowTest");
+            var lampLight = lampGo.AddComponent<Light>();
+            lampLight.type = LightType.Point;
+            lampLight.shadows = LightShadows.Soft;
+
+            GameObject atmoGo = TrackGo("DormAtmo_ShadowTest");
+            var atmo = atmoGo.AddComponent<DormAtmosphereController>();
+            SetPrivateField(atmo, "deskLampLight", lampLight);
+
+            InvokePrivate(atmo, "Awake");
+            Assert.That(lampLight.shadows, Is.EqualTo(LightShadows.None),
+                "Dorm desk lamp point light must disable shadows to avoid 6 cubemap passes per frame.");
+
+            string projectRoot = System.IO.Directory.GetParent(Application.dataPath).FullName;
+            string urpAsset = System.IO.File.ReadAllText(System.IO.Path.Combine(projectRoot, "Assets/Settings/PC_RPAsset.asset"));
+            Assert.That(urpAsset, Does.Contain("m_ShadowDistance: 24"));
+            Assert.That(urpAsset, Does.Contain("m_ShadowCascadeCount: 2"));
+            Assert.That(urpAsset, Does.Contain("m_SoftShadowQuality: 2"));
+            Assert.That(urpAsset, Does.Contain("m_AdditionalLightsShadowmapResolution: 1024"));
+        }
     }
 }

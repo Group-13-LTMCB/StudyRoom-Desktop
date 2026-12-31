@@ -91,6 +91,10 @@ namespace CozyFocus.Gameplay
             if (targetCamera == null)
                 targetCamera = Camera.main;
 
+            // Point light soft shadows render 6 cubemap shadow passes/frame; sun & window spot already cast room shadows.
+            if (deskLampLight != null && deskLampLight.type == LightType.Point && deskLampLight.shadows != LightShadows.None)
+                deskLampLight.shadows = LightShadows.None;
+
             // Create runtime material instances so we never mutate shared asset files on disk.
             if (windowGlassRenderer != null && windowGlassRenderer.sharedMaterial != null)
             {

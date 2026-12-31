@@ -458,7 +458,7 @@ namespace CozyFocus.Editor
                 PlaceOnFloor(lamp, new Vector3(deskBounds.max.x - 0.14f, deskTopY, deskBounds.max.z - 0.18f));
                 ApplyMaterialToAll(lamp, p.KayKitAtlas);
 
-                // Realistic warm desk lamp light with soft shadows (balanced so lampshade & desk never blow out)
+                // Warm desk lamp fill light without point-light soft shadows (avoids 6 cubemap passes/frame; sun & window spot cast room shadows)
                 GameObject lampLightGo = CreateChild(lamp, "DeskLamp_PointLight");
                 lampLightGo.transform.position = new Vector3(deskBounds.max.x - 0.18f, deskTopY + 0.30f, deskBounds.max.z - 0.24f);
                 Light l = lampLightGo.AddComponent<Light>();
@@ -466,10 +466,7 @@ namespace CozyFocus.Editor
                 l.color = new Color(1.0f, 0.78f, 0.46f);
                 l.intensity = 1.95f;
                 l.range = 4.0f;
-                l.shadows = LightShadows.Soft;
-                l.shadowStrength = 0.72f;
-                l.shadowBias = 0.02f;
-                l.shadowNormalBias = 0.25f;
+                l.shadows = LightShadows.None;
             }
         }
 
