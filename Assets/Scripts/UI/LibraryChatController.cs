@@ -115,6 +115,7 @@ namespace CozyFocus.UI
 
         // ── UI references ───────────────────────────────────────────────────
 
+        private UIDocument?    _uiDocument;
         private VisualElement? _chatScreenRoot;
         private VisualElement? _chatPanel;
         private VisualElement? _chatBody;
@@ -142,6 +143,11 @@ namespace CozyFocus.UI
         public bool IsStandaloneTestMode => _standaloneTestMode;
 
         // ── Unity Lifecycle ─────────────────────────────────────────────────
+
+        private void Awake()
+        {
+            _uiDocument = GetComponent<UIDocument>();
+        }
 
         private void OnEnable()
         {
@@ -582,8 +588,8 @@ namespace CozyFocus.UI
         {
             if (!isActiveAndEnabled) return false;
 
-            var doc = GetComponent<UIDocument>();
-            VisualElement? root = doc != null ? doc.rootVisualElement : null;
+            _uiDocument ??= GetComponent<UIDocument>();
+            VisualElement? root = _uiDocument != null ? _uiDocument.rootVisualElement : null;
             if (root == null
                 || root.style.display == DisplayStyle.None
                 || root.resolvedStyle.display == DisplayStyle.None
@@ -624,23 +630,23 @@ namespace CozyFocus.UI
 
         private void SetRootVisible(bool visible)
         {
-            var doc = GetComponent<UIDocument>();
-            if (doc?.rootVisualElement == null) return;
-            doc.rootVisualElement.style.display = visible
+            _uiDocument ??= GetComponent<UIDocument>();
+            if (_uiDocument?.rootVisualElement == null) return;
+            _uiDocument.rootVisualElement.style.display = visible
                 ? StyleKeyword.Null
                 : DisplayStyle.None;
         }
 
         private void BindUI()
         {
-            var doc = GetComponent<UIDocument>();
-            if (doc?.rootVisualElement == null)
+            _uiDocument ??= GetComponent<UIDocument>();
+            if (_uiDocument?.rootVisualElement == null)
             {
                 Debug.LogError("[LibraryChatController] UIDocument hoặc rootVisualElement là null.");
                 return;
             }
 
-            VisualElement root = doc.rootVisualElement;
+            VisualElement root = _uiDocument.rootVisualElement;
             ForceFullscreenOverlay(root);
 
             _chatScreenRoot = root.Q<VisualElement>(NameChatScreenRoot);
@@ -669,19 +675,9 @@ namespace CozyFocus.UI
                 return;
             }
 
-            // Vẽ icon vector nét mảnh bằng Painter2D (chat bubble & chevron)
-            if (_chatIcon != null)
-            {
-                _chatIcon.generateVisualContent -= OnGenerateChatIcon;
-                _chatIcon.generateVisualContent += OnGenerateChatIcon;
-                _chatIcon.MarkDirtyRepaint();
-            }
-
-            if (_chatChevron != null)
-            {
-                _chatChevron.generateVisualContent -= OnGenerateChatChevron;
-                _chatChevron.generateVisualContent += OnGenerateChatChevron;
-            }
+            // Vẽ icon vector nét mảnh qua CozyIconBinder (chat bubble & chevron)
+            CozyIconBinder.Bind(_chatIcon, CozyIconType.ChatBubble, Color.white);
+            CozyIconBinder.Bind(_chatChevron, CozyIconType.ChevronUp, Color.white);
 
             // Placeholder chuẩn Unity 6 cho TextField
             _inputField.maxLength = MaxMessageLength;
@@ -719,18 +715,16 @@ namespace CozyFocus.UI
             _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
             _inputField.RegisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
 
-            _clickSoundBinder.Bind(doc, NameChatRosterBtn);
+            _clickSoundBinder.Bind(_uiDocument, NameChatRosterBtn);
         }
 
         private void UnbindUI()
         {
             _clickSoundBinder.Unbind();
             CancelBodyAnimationSchedules();
-            if (_toggleBtn != null)   _toggleBtn.clicked                 -= OnToggleClicked;
-            if (_rosterBtn != null)   _rosterBtn.clicked                 -= OnRosterClicked;
-            if (_chatIcon != null)    _chatIcon.generateVisualContent    -= OnGenerateChatIcon;
-            if (_chatChevron != null) _chatChevron.generateVisualContent -= OnGenerateChatChevron;
-            if (_sendBtn != null)     _sendBtn.clicked                   -= OnSendClicked;
+            if (_toggleBtn != null)   _toggleBtn.clicked -= OnToggleClicked;
+            if (_rosterBtn != null)   _rosterBtn.clicked -= OnRosterClicked;
+            if (_sendBtn != null)     _sendBtn.clicked   -= OnSendClicked;
             if (_inputField != null)
             {
                 _inputField.UnregisterValueChangedCallback(OnInputValueChanged);
@@ -773,7 +767,7 @@ namespace CozyFocus.UI
                 _chatBody.style.display = DisplayStyle.None;
             }
 
-            _chatChevron?.MarkDirtyRepaint();
+            CozyIconBinder.UpdateType(_chatChevron, CozyIconType.ChevronUp);
         }
 
         private void CancelBodyAnimationSchedules()
@@ -843,76 +837,7 @@ namespace CozyFocus.UI
                 });
             }
 
-            _chatChevron?.MarkDirtyRepaint();
-        }
-
-        // ── Vector Icon Drawing (Painter2D) ──────────────────────────────────
-
-        /// <summary>
-        /// Vẽ biểu tượng khung hội thoại nét mảnh màu trắng (hình chữ nhật bo góc có đuôi nhỏ góc dưới trái).
-        /// </summary>
-        private static void OnGenerateChatIcon(MeshGenerationContext mgc)
-        {
-            Rect rect = mgc.visualElement.contentRect;
-            if (rect.width <= 0f || rect.height <= 0f) return;
-
-            float w = rect.width;
-            float h = rect.height;
-
-            float left = rect.x + w * 0.115f;
-            float right = rect.x + w * 0.885f;
-            float top = rect.y + h * 0.135f;
-            float bottom = rect.y + h * 0.725f;
-            float tailBottom = rect.y + h * 0.885f;
-            float tailJoinX = left + w * 0.21f;
-            float rad = Mathf.Min(w, h) * 0.12f;
-
-            Painter2D painter = mgc.painter2D;
-            painter.strokeColor = Color.white;
-            painter.lineWidth = Mathf.Clamp(Mathf.Min(w, h) * 0.08f, 1.5f, 2.2f);
-            painter.lineCap = LineCap.Round;
-            painter.lineJoin = LineJoin.Round;
-
-            painter.BeginPath();
-            painter.MoveTo(new Vector2(left, top + rad));
-            painter.QuadraticCurveTo(new Vector2(left, top), new Vector2(left + rad, top));
-            painter.LineTo(new Vector2(right - rad, top));
-            painter.QuadraticCurveTo(new Vector2(right, top), new Vector2(right, top + rad));
-            painter.LineTo(new Vector2(right, bottom - rad));
-            painter.QuadraticCurveTo(new Vector2(right, bottom), new Vector2(right - rad, bottom));
-            painter.LineTo(new Vector2(tailJoinX, bottom));
-            painter.LineTo(new Vector2(left, tailBottom));
-            painter.ClosePath();
-            painter.Stroke();
-        }
-
-        /// <summary>
-        /// Vẽ mũi tên chữ V mảnh màu trắng: mở rộng quay xuống (v), thu gọn quay lên (^).
-        /// </summary>
-        private void OnGenerateChatChevron(MeshGenerationContext mgc)
-        {
-            Rect rect = mgc.visualElement.contentRect;
-            if (rect.width <= 0f || rect.height <= 0f) return;
-
-            float cx = rect.x + rect.width * 0.5f;
-            float cy = rect.y + rect.height * 0.5f;
-            float dx = rect.width * 0.30f;
-            float dy = rect.height * 0.15f;
-
-            float edgeY = _isPanelExpanded ? cy - dy : cy + dy;
-            float tipY = _isPanelExpanded ? cy + dy : cy - dy;
-
-            Painter2D painter = mgc.painter2D;
-            painter.strokeColor = Color.white;
-            painter.lineWidth = Mathf.Clamp(Mathf.Min(rect.width, rect.height) * 0.125f, 1.5f, 2.2f);
-            painter.lineCap = LineCap.Round;
-            painter.lineJoin = LineJoin.Round;
-
-            painter.BeginPath();
-            painter.MoveTo(new Vector2(cx - dx, edgeY));
-            painter.LineTo(new Vector2(cx, tipY));
-            painter.LineTo(new Vector2(cx + dx, edgeY));
-            painter.Stroke();
+            CozyIconBinder.UpdateType(_chatChevron, _isPanelExpanded ? CozyIconType.ChevronDown : CozyIconType.ChevronUp);
         }
 
         private void ShowUnreadBadge(bool show)

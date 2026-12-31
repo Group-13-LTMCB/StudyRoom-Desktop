@@ -134,10 +134,10 @@ namespace CozyFocus.UI
 
             if (_leafLeft != null) _leafLeft.generateVisualContent += DrawLeafLeft;
             if (_leafRight != null) _leafRight.generateVisualContent += DrawLeafRight;
-            if (_iconClose != null) _iconClose.generateVisualContent += DrawCloseIcon;
-            if (_iconPin != null) _iconPin.generateVisualContent += DrawPinIcon;
-            if (_iconBook != null) _iconBook.generateVisualContent += DrawBookIcon;
-            if (_iconLock != null) _iconLock.generateVisualContent += DrawLockIcon;
+            CozyIconBinder.Bind(_iconClose, CozyIconType.Close, WoodBrown);
+            CozyIconBinder.Bind(_iconPin, CozyIconType.Pin, WoodBrown);
+            CozyIconBinder.Bind(_iconBook, CozyIconType.Book, SageGreen);
+            CozyIconBinder.Bind(_iconLock, CozyIconType.Lock, MutedGray);
 
             if (_btnClose != null) _btnClose.clicked += CloseModal;
             if (_btnGoDorm != null) _btnGoDorm.clicked += HandleGoDorm;
@@ -154,10 +154,6 @@ namespace CozyFocus.UI
         {
             if (_leafLeft != null) _leafLeft.generateVisualContent -= DrawLeafLeft;
             if (_leafRight != null) _leafRight.generateVisualContent -= DrawLeafRight;
-            if (_iconClose != null) _iconClose.generateVisualContent -= DrawCloseIcon;
-            if (_iconPin != null) _iconPin.generateVisualContent -= DrawPinIcon;
-            if (_iconBook != null) _iconBook.generateVisualContent -= DrawBookIcon;
-            if (_iconLock != null) _iconLock.generateVisualContent -= DrawLockIcon;
 
             if (_btnClose != null) _btnClose.clicked -= CloseModal;
             if (_btnGoDorm != null) _btnGoDorm.clicked -= HandleGoDorm;
@@ -491,76 +487,6 @@ namespace CozyFocus.UI
             p.Arc(P(6.2f, 5.2f), 2.3f, 0f, 360f);
             p.Arc(P(11.4f, 9.2f), 2.1f, 0f, 360f);
             p.Arc(P(8.2f, 12.2f), 2.0f, 0f, 360f);
-            p.Fill();
-        }
-
-        private static void DrawCloseIcon(MeshGenerationContext ctx)
-        {
-            Painter2D p = ctx.painter2D;
-            p.strokeColor = WoodBrown;
-            p.lineWidth = 2.6f;
-            p.lineCap = LineCap.Round;
-            p.BeginPath();
-            p.MoveTo(new Vector2(4.2f, 4.2f));
-            p.LineTo(new Vector2(13.8f, 13.8f));
-            p.MoveTo(new Vector2(13.8f, 4.2f));
-            p.LineTo(new Vector2(4.2f, 13.8f));
-            p.Stroke();
-        }
-
-        private static void DrawPinIcon(MeshGenerationContext ctx)
-        {
-            Painter2D p = ctx.painter2D;
-            p.fillColor = WoodBrown;
-            p.BeginPath();
-            p.Arc(new Vector2(6.5f, 4.8f), 3.6f, 0f, 360f);
-            p.Fill();
-            p.BeginPath();
-            p.MoveTo(new Vector2(3.3f, 6.2f));
-            p.LineTo(new Vector2(9.7f, 6.2f));
-            p.LineTo(new Vector2(6.5f, 12.0f));
-            p.ClosePath();
-            p.Fill();
-        }
-
-        private static void DrawBookIcon(MeshGenerationContext ctx)
-        {
-            Painter2D p = ctx.painter2D;
-            p.strokeColor = SageGreen;
-            p.lineWidth = 1.6f;
-            p.lineJoin = LineJoin.Round;
-            p.BeginPath();
-            p.MoveTo(new Vector2(1.8f, 3.0f));
-            p.LineTo(new Vector2(6.5f, 4.2f));
-            p.LineTo(new Vector2(11.2f, 3.0f));
-            p.LineTo(new Vector2(11.2f, 10.6f));
-            p.LineTo(new Vector2(6.5f, 11.6f));
-            p.LineTo(new Vector2(1.8f, 10.6f));
-            p.ClosePath();
-            p.MoveTo(new Vector2(6.5f, 4.2f));
-            p.LineTo(new Vector2(6.5f, 11.6f));
-            p.Stroke();
-        }
-
-        private static void DrawLockIcon(MeshGenerationContext ctx)
-        {
-            Painter2D p = ctx.painter2D;
-            p.fillColor = MutedGray;
-            p.strokeColor = MutedGray;
-            p.lineWidth = 1.6f;
-
-            // Shackle
-            p.BeginPath();
-            p.Arc(new Vector2(6.5f, 5.2f), 2.5f, 180f, 360f);
-            p.Stroke();
-
-            // Body
-            p.BeginPath();
-            p.MoveTo(new Vector2(2.8f, 5.6f));
-            p.LineTo(new Vector2(10.2f, 5.6f));
-            p.LineTo(new Vector2(10.2f, 11.4f));
-            p.LineTo(new Vector2(2.8f, 11.4f));
-            p.ClosePath();
             p.Fill();
         }
     }

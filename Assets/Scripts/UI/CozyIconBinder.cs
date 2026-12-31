@@ -21,7 +21,13 @@ public enum CozyIconType
     Leaf,
     ReturnArrow,
     Power,
-    EditPencil
+    EditPencil,
+    ChatBubble,
+    ChevronUp,
+    ChevronDown,
+    Pin,
+    Book,
+    Lock
 }
 
 /// <summary>
@@ -142,6 +148,24 @@ public static class CozyIconBinder
                 break;
             case CozyIconType.EditPencil:
                 DrawEditPencil(p, P, size, state.Primary);
+                break;
+            case CozyIconType.ChatBubble:
+                DrawChatBubble(p, P, size, state.Primary);
+                break;
+            case CozyIconType.ChevronUp:
+                DrawVerticalChevron(p, P, size, state.Primary, up: true);
+                break;
+            case CozyIconType.ChevronDown:
+                DrawVerticalChevron(p, P, size, state.Primary, up: false);
+                break;
+            case CozyIconType.Pin:
+                DrawPin(p, P, size, state.Primary);
+                break;
+            case CozyIconType.Book:
+                DrawBook(p, P, size, state.Primary);
+                break;
+            case CozyIconType.Lock:
+                DrawLock(p, P, size, state.Primary);
                 break;
         }
     }
@@ -460,5 +484,88 @@ public static class CozyIconBinder
         p.MoveTo(P(0.58f, 0.26f));
         p.LineTo(P(0.74f, 0.42f));
         p.Stroke();
+    }
+
+    private static void DrawChatBubble(Painter2D p, Func<float, float, Vector2> P, float size, Color color)
+    {
+        float rad = 0.12f;
+        p.strokeColor = color;
+        p.lineWidth = Mathf.Clamp(size * 0.08f, 1.5f, 2.2f);
+
+        p.BeginPath();
+        p.MoveTo(P(0.115f, 0.135f + rad));
+        p.QuadraticCurveTo(P(0.115f, 0.135f), P(0.115f + rad, 0.135f));
+        p.LineTo(P(0.885f - rad, 0.135f));
+        p.QuadraticCurveTo(P(0.885f, 0.135f), P(0.885f, 0.135f + rad));
+        p.LineTo(P(0.885f, 0.725f - rad));
+        p.QuadraticCurveTo(P(0.885f, 0.725f), P(0.885f - rad, 0.725f));
+        p.LineTo(P(0.325f, 0.725f));
+        p.LineTo(P(0.115f, 0.885f));
+        p.ClosePath();
+        p.Stroke();
+    }
+
+    private static void DrawVerticalChevron(Painter2D p, Func<float, float, Vector2> P, float size, Color color, bool up)
+    {
+        float edgeY = up ? 0.65f : 0.35f;
+        float tipY = up ? 0.35f : 0.65f;
+
+        p.strokeColor = color;
+        p.lineWidth = Mathf.Clamp(size * 0.125f, 1.5f, 2.2f);
+        p.BeginPath();
+        p.MoveTo(P(0.20f, edgeY));
+        p.LineTo(P(0.50f, tipY));
+        p.LineTo(P(0.80f, edgeY));
+        p.Stroke();
+    }
+
+    private static void DrawPin(Painter2D p, Func<float, float, Vector2> P, float size, Color color)
+    {
+        p.fillColor = color;
+        p.BeginPath();
+        p.Arc(P(0.50f, 0.37f), size * 0.28f, 0f, 360f);
+        p.Fill();
+        p.BeginPath();
+        p.MoveTo(P(0.25f, 0.48f));
+        p.LineTo(P(0.75f, 0.48f));
+        p.LineTo(P(0.50f, 0.92f));
+        p.ClosePath();
+        p.Fill();
+    }
+
+    private static void DrawBook(Painter2D p, Func<float, float, Vector2> P, float size, Color color)
+    {
+        p.strokeColor = color;
+        p.lineWidth = Mathf.Max(1.4f, size * 0.12f);
+        p.BeginPath();
+        p.MoveTo(P(0.14f, 0.23f));
+        p.LineTo(P(0.50f, 0.32f));
+        p.LineTo(P(0.86f, 0.23f));
+        p.LineTo(P(0.86f, 0.82f));
+        p.LineTo(P(0.50f, 0.89f));
+        p.LineTo(P(0.14f, 0.82f));
+        p.ClosePath();
+        p.MoveTo(P(0.50f, 0.32f));
+        p.LineTo(P(0.50f, 0.89f));
+        p.Stroke();
+    }
+
+    private static void DrawLock(Painter2D p, Func<float, float, Vector2> P, float size, Color color)
+    {
+        p.fillColor = color;
+        p.strokeColor = color;
+        p.lineWidth = Mathf.Max(1.4f, size * 0.12f);
+
+        p.BeginPath();
+        p.Arc(P(0.50f, 0.40f), size * 0.19f, 180f, 360f);
+        p.Stroke();
+
+        p.BeginPath();
+        p.MoveTo(P(0.22f, 0.43f));
+        p.LineTo(P(0.78f, 0.43f));
+        p.LineTo(P(0.78f, 0.88f));
+        p.LineTo(P(0.22f, 0.88f));
+        p.ClosePath();
+        p.Fill();
     }
 }
