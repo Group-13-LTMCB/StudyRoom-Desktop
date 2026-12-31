@@ -81,6 +81,7 @@ namespace CozyFocus.Gameplay
         private Color _curWindowBase;
         private Color _curWindowEmission;
         private bool _isTransitioning;
+        private float _nextBulbShimmerTime;
 
         private static readonly int PropBaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int PropEmissionColor = Shader.PropertyToID("_EmissionColor");
@@ -158,7 +159,18 @@ namespace CozyFocus.Gameplay
         private void Update()
         {
             if (!_isTransitioning)
+            {
+                if (Application.isPlaying && IsLampOn && _bulbMatInstance != null && _bulbMatInstance.HasProperty(PropEmissionColor))
+                {
+                    if (Time.unscaledTime >= _nextBulbShimmerTime)
+                    {
+                        _nextBulbShimmerTime = Time.unscaledTime + 0.10f;
+                        float shimmer = 1f + Mathf.Sin(Time.unscaledTime * (Mathf.PI * 2f * 0.35f)) * 0.06f;
+                        _bulbMatInstance.SetColor(PropEmissionColor, WarmBulbColor * (_curBulbEmission * shimmer));
+                    }
+                }
                 return;
+            }
 
             float t = 1f - Mathf.Exp(-transitionSpeed * Time.deltaTime);
 

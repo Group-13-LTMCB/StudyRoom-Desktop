@@ -288,6 +288,24 @@ namespace CozyFocus.Editor
                 PlacePlant(plantPrefab, furnParent, "LibraryPlant_Door", new Vector3(HalfW - 0.65f, 0f, -3.55f), 1.10f, p.TinyTreatsAtlas);
             }
 
+            // Cozy reading corner accents (KayKit armchair & Tiny Treats pothos)
+            GameObject armchairPrefab = LoadKayKit("armchair_pillows.fbx");
+            if (armchairPrefab != null)
+            {
+                GameObject chair = InstantiatePrefab(armchairPrefab, furnParent, "LibraryReading_Armchair");
+                chair.transform.rotation = Quaternion.Euler(0f, 138f, 0f);
+                ScaleToTargetHeight(chair, 0.92f);
+                PlaceOnFloor(chair, new Vector3(-5.95f, 0f, -3.95f));
+                ApplyMatAll(chair, p.KayKitAtlas);
+            }
+
+            GameObject pothosPrefab = LoadAssetAtPath("Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx(unity)/pothos_plant_medium_potted.fbx")
+                                   ?? LoadAssetAtPath("Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx/pothos_plant_medium_potted.fbx");
+            if (pothosPrefab != null)
+            {
+                PlacePlant(pothosPrefab, furnParent, "LibraryPlant_ReadingCorner", new Vector3(-6.20f, 0f, -4.95f), 0.90f, p.TinyTreatsAtlas);
+            }
+
             // Exit Door on Right Wall (Z = -2.20) -> opens Campus Map to return to DormRoom
             GameObject doorPrefab = LoadAssetAtPath(UltimateFbxDir + "Door_1.fbx") ?? LoadAssetAtPath(KenneyFbxDir + "doorwayFront.fbx");
             if (doorPrefab != null)
@@ -595,7 +613,10 @@ namespace CozyFocus.Editor
 
             Transform avatarTf = occGo.transform;
             Animator anim = null;
-            GameObject miniChar = AssetDatabase.LoadAssetAtPath<GameObject>(MiniSimpleCharPrefabPath);
+            int variantIndex = ((seatId - 1) % 7) + 1;
+            string variantPath = $"Assets/Mini Simple Characters Demo/Prefabs/mini simple demo_{variantIndex:00}.prefab";
+            GameObject miniChar = AssetDatabase.LoadAssetAtPath<GameObject>(variantPath)
+                               ?? AssetDatabase.LoadAssetAtPath<GameObject>(MiniSimpleCharPrefabPath);
             if (miniChar != null)
             {
                 GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(miniChar, occGo.transform);
@@ -925,6 +946,19 @@ namespace CozyFocus.Editor
             spot.innerSpotAngle = 24f;
             spot.shadows = LightShadows.Soft;
             spot.shadowStrength = 0.48f;
+
+            // Symmetrical soft light beam from the right window (no extra shadow cost)
+            GameObject spotRightGo = CreateChild(lights, "SpotLight_WindowBeam_Right");
+            spotRightGo.transform.position = new Vector3(3.70f, 2.85f, HalfD + 1.25f);
+            spotRightGo.transform.LookAt(new Vector3(1.2f, 0.4f, 1.5f));
+            Light spotRight = spotRightGo.AddComponent<Light>();
+            spotRight.type = LightType.Spot;
+            spotRight.color = new Color(1.0f, 0.93f, 0.78f);
+            spotRight.intensity = 5.4f;
+            spotRight.range = 10.5f;
+            spotRight.spotAngle = 68f;
+            spotRight.innerSpotAngle = 24f;
+            spotRight.shadows = LightShadows.None;
 
             // Global Post-Processing (reuses cozy ACES Filmic profile)
             GameObject volGo = CreateChild(lights, "GlobalVolume_PostFX");

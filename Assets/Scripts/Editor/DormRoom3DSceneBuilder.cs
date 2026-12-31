@@ -109,7 +109,8 @@ namespace CozyFocus.Editor
             // 4. Navigation, click colliders (sit at desk) and the playable Mini Simple Character
             Vector3 startPos = new Vector3(-0.40f, 0f, -0.60f);
             SetupNavigationAndInteraction(root, architecture, furniture, decor, out Transform studySpotClick, out Vector3 seatPos, out Vector3 standPos);
-            ClickToMoveController playerCtm = CreatePlayer(root.transform, startPos, studySpotClick, seatPos, standPos);
+            ClickMarkerEffect dormClickMarker = CreateDormClickMarker(root.transform);
+            ClickToMoveController playerCtm = CreatePlayer(root.transform, startPos, studySpotClick, seatPos, standPos, dormClickMarker);
 
             // 5. Free-roam follow camera (Animal Crossing style) & Warm Lighting
             Camera mainCam = SetupFollowCamera(root.transform, startPos);
@@ -554,6 +555,38 @@ namespace CozyFocus.Editor
             coffee.transform.localScale = new Vector3(0.066f, 0.004f, 0.066f);
             Object.DestroyImmediate(coffee.GetComponent<Collider>());
             ApplyMaterial(coffee, coffeeMat);
+
+            // Subtle rising warm steam above the coffee mug
+            GameObject steamGo = CreateChild(mug, "CoffeeSteam");
+            steamGo.transform.localPosition = new Vector3(0f, 0.095f, 0f);
+            ParticleSystem steamPs = steamGo.AddComponent<ParticleSystem>();
+            var smain = steamPs.main;
+            smain.playOnAwake = true;
+            smain.loop = true;
+            smain.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.2f);
+            smain.startSpeed = new ParticleSystem.MinMaxCurve(0.06f, 0.11f);
+            smain.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.055f);
+            smain.startColor = new Color(1f, 0.98f, 0.94f, 0.24f);
+            smain.maxParticles = 14;
+            smain.simulationSpace = ParticleSystemSimulationSpace.World;
+            var sem = steamPs.emission;
+            sem.rateOverTime = 5f;
+            var ssh = steamPs.shape;
+            ssh.shapeType = ParticleSystemShapeType.Circle;
+            ssh.radius = 0.024f;
+            var spsr = steamGo.GetComponent<ParticleSystemRenderer>();
+            spsr.sharedMaterial = CreateOrUpdateUrpParticleMaterial("M_Dorm3D_CoffeeSteam", new Color(1f, 0.98f, 0.94f, 0.26f));
+
+            // Small cozy cactus on the window sill if Tiny Treats asset exists
+            GameObject cactusPrefab = LoadAssetAtPath("Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx(unity)/cacti_plant_pot_small.fbx")
+                                   ?? LoadAssetAtPath("Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx/cacti_plant_pot_small.fbx");
+            if (cactusPrefab != null)
+            {
+                GameObject cactus = InstantiatePrefab(cactusPrefab, parent, "WindowSill_Cactus");
+                ScaleToTargetHeight(cactus, 0.24f);
+                PlaceOnFloor(cactus, new Vector3(-0.55f, 1.03f, HalfRoom - 0.06f));
+                ApplyMaterialToAll(cactus, p.TinyTreatsAtlas);
+            }
         }
 
         private static Texture2D CreateLaptopScreenTexture()
@@ -666,6 +699,19 @@ namespace CozyFocus.Editor
                 ScaleToTargetHeight(plant, 1.05f);
                 PlaceOnFloor(plant, new Vector3(HalfRoom - 0.55f, 0f, -0.75f));
                 ApplyMaterialToAll(plant, p.TinyTreatsAtlas);
+            }
+
+            // 5. Small Pothos plant accent on top of the right-wall bookcase
+            GameObject pothosPrefab = LoadAssetAtPath("Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx(unity)/pothos_plant_small_potted.fbx")
+                                   ?? LoadAssetAtPath("Assets/Tiny_Treats_House_Plants_1.0_FREE/Assets/fbx/pothos_plant_small_potted.fbx");
+            GameObject bcGo = FindDeep(area.transform, "Bookcase_Right");
+            if (pothosPrefab != null && bcGo != null)
+            {
+                Bounds bcBounds = CalculateBounds(bcGo);
+                GameObject pothos = InstantiatePrefab(pothosPrefab, area.transform, "Bookcase_Pothos");
+                ScaleToTargetHeight(pothos, 0.34f);
+                PlaceOnFloor(pothos, new Vector3(bcBounds.center.x, bcBounds.max.y, bcBounds.center.z - 0.24f));
+                ApplyMaterialToAll(pothos, p.TinyTreatsAtlas);
             }
         }
 
@@ -918,7 +964,46 @@ namespace CozyFocus.Editor
             surface.BuildNavMesh();
         }
 
-        private static ClickToMoveController CreatePlayer(Transform parent, Vector3 startPos, Transform deskTarget, Vector3 seatPos, Vector3 standPos)
+        private static ClickMarkerEffect CreateDormClickMarker(Transform parent)
+        {
+            GameObject markerGo = CreateChild(parent, "DormClickMarker");
+            markerGo.transform.position = Vector3.zero;
+
+            const string meshPath = "Assets/Art/Materials/LibraryRoom3D/LibraryClickMarkerRing.asset";
+            Mesh ringMesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (ringMesh != null)
+            {
+                MeshFilter mf = markerGo.AddComponent<MeshFilter>();
+                mf.sharedMesh = ringMesh;
+            }
+            else
+            {
+                GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                disc.transform.SetParent(markerGo.transform, false);
+                disc.transform.localScale = new Vector3(0.45f, 0.006f, 0.45f);
+                Object.DestroyImmediate(disc.GetComponent<Collider>());
+            }
+
+            Renderer mr = markerGo.GetComponentInChildren<Renderer>();
+            if (mr == null)
+                mr = markerGo.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            mr.sharedMaterial = CreateOrUpdateUrpParticleMaterial("M_Dorm3D_ClickMarker", new Color(1.0f, 0.96f, 0.72f, 0.85f));
+
+            ClickMarkerEffect effect = markerGo.AddComponent<ClickMarkerEffect>();
+            SerializedObject so = new SerializedObject(effect);
+            so.FindProperty("duration").floatValue = 0.75f;
+            so.FindProperty("startScale").floatValue = 0.20f;
+            so.FindProperty("endScale").floatValue = 0.50f;
+            so.FindProperty("yOffset").floatValue = 0.03f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            markerGo.SetActive(false);
+            return effect;
+        }
+
+        private static ClickToMoveController CreatePlayer(Transform parent, Vector3 startPos, Transform deskTarget, Vector3 seatPos, Vector3 standPos, ClickMarkerEffect clickMarker = null)
         {
             GameObject player = new GameObject("Player");
             player.tag = "Player";
@@ -992,6 +1077,8 @@ namespace CozyFocus.Editor
             so.FindProperty("standUpPosition").vector3Value = standPos;
             so.FindProperty("seatedFacingYaw").floatValue = 0f;
             so.FindProperty("startSeated").boolValue = false;
+            if (clickMarker != null)
+                so.FindProperty("clickMarker").objectReferenceValue = clickMarker;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             SeatedPoseController sitPose = player.AddComponent<SeatedPoseController>();

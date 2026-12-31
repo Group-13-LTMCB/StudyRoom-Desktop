@@ -34,9 +34,11 @@ namespace CozyFocus.Gameplay
         private Transform _leftLowerArm;
         private Transform _rightLowerArm;
         private bool _bonesResolved;
+        private bool _hasStudyingParam;
         private AnimatorCullingMode _savedCullingMode;
         private bool _overrodeCullingMode;
         private Renderer[] _cachedRenderers = System.Array.Empty<Renderer>();
+        private static readonly int HashIsStudying = Animator.StringToHash("IsStudying");
 
         private void Awake()
         {
@@ -126,6 +128,21 @@ namespace CozyFocus.Gameplay
             _rightUpperArm = targetAnimator.GetBoneTransform(HumanBodyBones.RightUpperArm);
             _leftLowerArm = targetAnimator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             _rightLowerArm = targetAnimator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+
+            _hasStudyingParam = false;
+            if (targetAnimator.runtimeAnimatorController != null)
+            {
+                AnimatorControllerParameter[] parameters = targetAnimator.parameters;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (parameters[i].nameHash == HashIsStudying && parameters[i].type == AnimatorControllerParameterType.Bool)
+                    {
+                        _hasStudyingParam = true;
+                        break;
+                    }
+                }
+            }
+
             _bonesResolved = true;
         }
 
@@ -153,8 +170,16 @@ namespace CozyFocus.Gameplay
             Vector3 rightAxis = transform.right;
             Vector3 upAxis = transform.up;
 
+            float spineExtra = 0f;
+            float armExtra = 0f;
+            if (!alwaysSeated && _hasStudyingParam && targetAnimator != null && _sitWeight > 0.9f && targetAnimator.GetBool(HashIsStudying))
+            {
+                spineExtra = Mathf.Sin(Time.time * 2.2f) * 1.2f;
+                armExtra = Mathf.Sin(Time.time * 3.1f) * 1.8f;
+            }
+
             // Gentle forward study lean
-            ApplyWorldAxisRotation(_spine, rightAxis, spineForwardLean * w);
+            ApplyWorldAxisRotation(_spine, rightAxis, (spineForwardLean + spineExtra) * w);
 
             // Legs: bend thighs forward to rest on chair seat, drop calves naturally downward
             ApplyWorldAxisRotation(_leftUpperLeg, rightAxis, thighForwardAngle * w);
@@ -168,8 +193,8 @@ namespace CozyFocus.Gameplay
             ApplyWorldAxisRotation(_rightUpperArm, rightAxis, upperArmForwardAngle * w);
             ApplyWorldAxisRotation(_rightUpperArm, upAxis, -upperArmInwardAngle * w);
 
-            ApplyWorldAxisRotation(_leftLowerArm, rightAxis, forearmLiftAngle * w);
-            ApplyWorldAxisRotation(_rightLowerArm, rightAxis, forearmLiftAngle * w);
+            ApplyWorldAxisRotation(_leftLowerArm, rightAxis, (forearmLiftAngle + armExtra) * w);
+            ApplyWorldAxisRotation(_rightLowerArm, rightAxis, (forearmLiftAngle - armExtra) * w);
         }
 
         private static void ApplyWorldAxisRotation(Transform bone, Vector3 worldAxis, float degrees)

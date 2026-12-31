@@ -586,5 +586,18 @@ namespace CozyFocus.Tests.EditMode
             Assert.That(libProfile, Does.Contain("m_Name: Bloom"));
             Assert.That(libProfile, Does.Contain("m_Name: Vignette"));
         }
+
+        [Test]
+        public void RemoteSeatOccupant_StyleHashAndNameplateWidth_AreDeterministicAndBounded()
+        {
+            int idxA1 = RemoteSeatOccupant.ComputeDeterministicStyleIndex("user-123:shirt", 7);
+            int idxA2 = RemoteSeatOccupant.ComputeDeterministicStyleIndex("user-123:shirt", 7);
+            Assert.That(idxA1, Is.EqualTo(idxA2));
+            Assert.That(idxA1, Is.InRange(0, 6));
+
+            Assert.That(RemoteSeatOccupant.ComputeNameplateWidth("An"), Is.EqualTo(0.68f).Within(0.001f));
+            Assert.That(RemoteSeatOccupant.ComputeNameplateWidth("Một cái tên rất dài hơn 18 ký tự"), Is.EqualTo(1.52f).Within(0.001f));
+            Assert.That(RemoteSeatOccupant.ComputeNameplateWidth("Minh Khoa"), Is.InRange(0.68f, 1.52f));
+        }
     }
 }
