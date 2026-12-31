@@ -26,6 +26,7 @@ namespace CozyFocus.Tests.EditMode
             _savedListenerVolume = AudioListener.volume;
             _savedEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
             SystemMenuController.ExternalEscapeInterceptor = null;
+            SystemMenuController.ClearEscapeHandlers();
         }
 
         [TearDown]
@@ -44,6 +45,7 @@ namespace CozyFocus.Tests.EditMode
 
             AudioListener.volume = _savedListenerVolume;
             SystemMenuController.ExternalEscapeInterceptor = _savedEscInterceptor;
+            SystemMenuController.ClearEscapeHandlers();
             CozyUiAudio.SetMuted(false);
             CozyFocus.Core.AuthService.ClearSavedSessionStatic();
         }
@@ -69,6 +71,7 @@ namespace CozyFocus.Tests.EditMode
         public void SystemMenuController_SubsystemReset_ClearsStaticInstanceAndEscapeInterceptor()
         {
             SystemMenuController.ExternalEscapeInterceptor = () => true;
+            SystemMenuController.PushEscapeHandler(new object(), () => true);
 
             MethodInfo reset = typeof(SystemMenuController).GetMethod("ResetStatics", BindingFlags.Static | BindingFlags.NonPublic);
             Assert.IsNotNull(reset, "SystemMenuController must define SubsystemRegistration ResetStatics.");
@@ -76,6 +79,7 @@ namespace CozyFocus.Tests.EditMode
 
             Assert.IsNull(SystemMenuController.Instance);
             Assert.IsNull(SystemMenuController.ExternalEscapeInterceptor);
+            Assert.AreEqual(0, SystemMenuController.ActiveEscapeHandlerCount);
         }
 
         [Test]
@@ -126,17 +130,25 @@ namespace CozyFocus.Tests.EditMode
             InvokeButtonClicked((Button)pwdBtnField.GetValue(loginUi));
             Assert.AreEqual(!beforePwdVisible, (bool)pwdVisibleField.GetValue(loginUi), "Password visibility should toggle exactly once per click after re-enable.");
 
-            // Another modal registers on top -> disabling LoginUIController must NOT clear it
-            Func<bool> otherModal = () => true;
-            SystemMenuController.ExternalEscapeInterceptor = otherModal;
+            // Another modal registers on top -> disabling LoginUIController must remove ONLY itself and keep otherModal active
+            var otherOwner = new object();
+            bool otherCalled = false;
+            SystemMenuController.PushEscapeHandler(otherOwner, () =>
+            {
+                otherCalled = true;
+                return true;
+            });
             InvokePrivateMethod(loginUi, "OnDisable");
-            Assert.AreSame(otherModal, SystemMenuController.ExternalEscapeInterceptor);
+            Assert.IsTrue(SystemMenuController.TryInvokeEscapeHandlers());
+            Assert.IsTrue(otherCalled, "Other modal on top of ESC stack must remain active after LoginUIController disables.");
 
-            // Re-enable on top of priorInterceptor -> disabling must restore priorInterceptor
+            // Re-enable on top of priorInterceptor fallback -> disabling restores priorInterceptor fallback cleanly
+            SystemMenuController.RemoveEscapeHandler(otherOwner);
             SystemMenuController.ExternalEscapeInterceptor = priorInterceptor;
             InvokePrivateMethod(loginUi, "OnEnable");
-            Assert.AreNotSame(priorInterceptor, SystemMenuController.ExternalEscapeInterceptor);
+            Assert.AreEqual(1, SystemMenuController.ActiveEscapeHandlerCount);
             InvokePrivateMethod(loginUi, "OnDisable");
+            Assert.AreEqual(0, SystemMenuController.ActiveEscapeHandlerCount);
             Assert.AreSame(priorInterceptor, SystemMenuController.ExternalEscapeInterceptor);
         }
 
@@ -338,12 +350,79 @@ namespace CozyFocus.Tests.EditMode
             Assert.IsTrue(hud.IsRenameModalOpen);
             Assert.AreEqual("Minh Khoa", renameInput.value);
 
-            Assert.IsNotNull(SystemMenuController.ExternalEscapeInterceptor);
-            Assert.IsTrue(SystemMenuController.ExternalEscapeInterceptor.Invoke(), "ESC should close the rename modal.");
+            Assert.IsTrue(SystemMenuController.TryInvokeEscapeHandlers(), "ESC should close the rename modal.");
             Assert.IsFalse(hud.IsRenameModalOpen);
 
             CozyFocus.Core.StudentDisplayNameService.SetLocalCachedDisplayName("Noer");
             Assert.AreEqual("Noer", usernameLabel.text);
+        }
+
+        [Test]
+        public void SystemMenuController_EscapeStack_HandlesOutOfOrderCloseAndDeadUnityObjects()
+        {
+            var ownerA = new object();
+            var ownerB = new object();
+            var calls = new List<string>();
+
+            SystemMenuController.PushEscapeHandler(ownerA, () =>
+            {
+                calls.Add("A");
+                return true;
+            });
+            SystemMenuController.PushEscapeHandler(ownerB, () =>
+            {
+                calls.Add("B");
+                return true;
+            });
+
+            // Close A out-of-order while B stays on top -> B must still handle ESC
+            SystemMenuController.RemoveEscapeHandler(ownerA);
+            Assert.AreEqual(1, SystemMenuController.ActiveEscapeHandlerCount);
+            Assert.IsTrue(SystemMenuController.TryInvokeEscapeHandlers());
+            CollectionAssert.AreEqual(new[] { "B" }, calls);
+
+            SystemMenuController.RemoveEscapeHandler(ownerB);
+            Assert.AreEqual(0, SystemMenuController.ActiveEscapeHandlerCount);
+            Assert.IsFalse(SystemMenuController.TryInvokeEscapeHandlers());
+
+            // Dead Unity Object owner is auto-pruned cleanly without throwing
+            var deadGo = new GameObject("DeadModalOwner");
+            SystemMenuController.PushEscapeHandler(deadGo, () => true);
+            UnityEngine.Object.DestroyImmediate(deadGo);
+            Assert.IsFalse(SystemMenuController.TryInvokeEscapeHandlers());
+            Assert.AreEqual(0, SystemMenuController.ActiveEscapeHandlerCount);
+        }
+
+        [Test]
+        public void SystemMenuController_OpenAndCloseMenu_TogglesPlayerInputLock()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var sysUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/SystemMenu.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(sysUxml);
+
+            var playerGo = new GameObject("Player_LockTest");
+            _createdObjects.Add(playerGo);
+            playerGo.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            var player = playerGo.AddComponent<CozyFocus.Gameplay.ClickToMoveController>();
+
+            var menuGo = new GameObject("SystemMenu_LockTest");
+            _createdObjects.Add(menuGo);
+            menuGo.SetActive(false);
+            var doc = menuGo.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = sysUxml;
+            var menu = menuGo.AddComponent<SystemMenuController>();
+            SetPrivateField(menu, "persistAcrossScenes", false);
+            menuGo.SetActive(true);
+            InvokePrivateMethod(menu, "Awake");
+            InvokePrivateMethod(menu, "OnEnable");
+
+            Assert.IsFalse(player.IsInputLocked);
+            menu.OpenMenu();
+            Assert.IsTrue(player.IsInputLocked, "Opening SystemMenu must lock ClickToMoveController input.");
+            menu.CloseMenu();
+            Assert.IsFalse(player.IsInputLocked, "Closing SystemMenu must release ClickToMoveController input.");
         }
 
         private static void InvokeButtonClicked(Button button)

@@ -1,5 +1,6 @@
 using System;
 using CozyFocus.Core;
+using CozyFocus.Gameplay;
 using CozyFocus.Models;
 using CozyFocus.UI;
 using UnityEngine;
@@ -32,7 +33,8 @@ public class FocusTimerController : MonoBehaviour
     private float _currentProgress = 1f;
     private bool _isZenMode;
     private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
-    private Func<bool> _previousEscInterceptor;
+    private ClickToMoveController _playerController;
+    private bool _lockedPlayerInput;
 
     private static readonly Color TrackRingColor = new Color(1f, 0.97f, 0.88f, 0.16f);
     private static readonly Color ActiveRingColor = new Color(0.40f, 0.73f, 0.42f, 1f); // #66BB6A
@@ -49,7 +51,8 @@ public class FocusTimerController : MonoBehaviour
 
     private void OnDisable()
     {
-        RestoreEscapeInterceptor();
+        ReleasePlayerInputLock();
+        SystemMenuController.RemoveEscapeHandler(this);
         _clickSoundBinder.Unbind();
     }
 
@@ -236,30 +239,37 @@ public class FocusTimerController : MonoBehaviour
     private void OpenCancelConfirmModal()
     {
         _cancelSessionModal?.RemoveFromClassList("hidden");
-        RegisterEscapeInterceptor();
+        AcquirePlayerInputLock();
+        SystemMenuController.PushEscapeHandler(this, HandleEscapeKey);
     }
 
     private void CloseCancelConfirmModal()
     {
         _cancelSessionModal?.AddToClassList("hidden");
-        RestoreEscapeInterceptor();
+        ReleasePlayerInputLock();
+        SystemMenuController.RemoveEscapeHandler(this);
     }
 
     private bool IsCancelModalOpen => _cancelSessionModal != null && !_cancelSessionModal.ClassListContains("hidden");
 
-    private void RegisterEscapeInterceptor()
+    private void AcquirePlayerInputLock()
     {
-        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
-            return;
-        _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
-        SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
+        if (_lockedPlayerInput) return;
+        if (_playerController == null)
+            _playerController = FindFirstObjectByType<ClickToMoveController>();
+        if (_playerController != null)
+        {
+            _playerController.SetInputLocked(this, true);
+            _lockedPlayerInput = true;
+        }
     }
 
-    private void RestoreEscapeInterceptor()
+    private void ReleasePlayerInputLock()
     {
-        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
-            SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
-        _previousEscInterceptor = null;
+        if (!_lockedPlayerInput) return;
+        _lockedPlayerInput = false;
+        if (_playerController != null)
+            _playerController.SetInputLocked(this, false);
     }
 
     private bool HandleEscapeKey()
@@ -269,7 +279,7 @@ public class FocusTimerController : MonoBehaviour
             CloseCancelConfirmModal();
             return true;
         }
-        return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
+        return false;
     }
 
     private void ConfirmCancelSession()

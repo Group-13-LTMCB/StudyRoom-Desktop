@@ -103,7 +103,6 @@ public class LoginUIController : MonoBehaviour
     private string _lastCheckedEmail;
     private bool _isEmailAlreadyRegistered;
     private IVisualElementScheduledItem _emailCheckDebounce;
-    private Func<bool> _previousEscInterceptor;
 
     private void Awake()
     {
@@ -204,28 +203,13 @@ public class LoginUIController : MonoBehaviour
 
         BindEvents();
         RefreshAccountStatusBar();
-        RegisterEscapeInterceptor();
+        SystemMenuController.PushEscapeHandler(this, HandleEscapeKey);
     }
 
     private void OnDisable()
     {
         UnbindEvents();
-        RestoreEscapeInterceptor();
-    }
-
-    private void RegisterEscapeInterceptor()
-    {
-        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
-            return;
-        _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
-        SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
-    }
-
-    private void RestoreEscapeInterceptor()
-    {
-        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
-            SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
-        _previousEscInterceptor = null;
+        SystemMenuController.RemoveEscapeHandler(this);
     }
 
     private bool HandleEscapeKey()
@@ -235,7 +219,7 @@ public class LoginUIController : MonoBehaviour
             CloseAuthModal();
             return true;
         }
-        return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
+        return false;
     }
 
     private static void DrawCozyLeafLogo(MeshGenerationContext ctx)
@@ -482,7 +466,7 @@ public class LoginUIController : MonoBehaviour
     private void OnDestroy()
     {
         UnbindEvents();
-        RestoreEscapeInterceptor();
+        SystemMenuController.RemoveEscapeHandler(this);
     }
 
     private void OnRootGeometryChanged(GeometryChangedEvent evt)

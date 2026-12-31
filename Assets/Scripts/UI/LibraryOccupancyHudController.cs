@@ -44,7 +44,7 @@ namespace CozyFocus.UI
         private bool _toastVisible;
         private float _nextHoverCheckTime;
         private bool _handledRoomFull;
-        private System.Func<bool>? _previousEscInterceptor;
+        private bool _lockedPlayerInput;
 
         public bool IsRosterOpen => _isRosterOpen;
 
@@ -70,7 +70,7 @@ namespace CozyFocus.UI
         private void OnDisable()
         {
             SetRosterVisible(false, pinned: false);
-            RestoreEscapeInterceptor();
+            SystemMenuController.RemoveEscapeHandler(this);
             UnbindBackdropClick();
             _handledRoomFull = false;
 
@@ -217,33 +217,37 @@ namespace CozyFocus.UI
             {
                 _tooltip?.AddToClassList("hidden");
                 RefreshRosterRows();
+                AcquirePlayerInputLock();
                 if (pinned)
-                    RegisterEscapeInterceptor();
+                    SystemMenuController.PushEscapeHandler(this, HandleEscapeKey);
                 else
-                    RestoreEscapeInterceptor();
+                    SystemMenuController.RemoveEscapeHandler(this);
             }
             else
             {
-                RestoreEscapeInterceptor();
+                ReleasePlayerInputLock();
+                SystemMenuController.RemoveEscapeHandler(this);
             }
+        }
 
+        private void AcquirePlayerInputLock()
+        {
+            if (_lockedPlayerInput) return;
             if (_playerController == null)
                 _playerController = FindFirstObjectByType<ClickToMoveController>();
+            if (_playerController != null)
+            {
+                _playerController.SetInputLocked(this, true);
+                _lockedPlayerInput = true;
+            }
         }
 
-        private void RegisterEscapeInterceptor()
+        private void ReleasePlayerInputLock()
         {
-            if (SystemMenuController.ExternalEscapeInterceptor == (System.Func<bool>)HandleEscapeKey)
-                return;
-            _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
-            SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
-        }
-
-        private void RestoreEscapeInterceptor()
-        {
-            if (SystemMenuController.ExternalEscapeInterceptor == (System.Func<bool>)HandleEscapeKey)
-                SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
-            _previousEscInterceptor = null;
+            if (!_lockedPlayerInput) return;
+            _lockedPlayerInput = false;
+            if (_playerController != null)
+                _playerController.SetInputLocked(this, false);
         }
 
         private bool HandleEscapeKey()
@@ -253,7 +257,7 @@ namespace CozyFocus.UI
                 SetRosterVisible(false, pinned: false);
                 return true;
             }
-            return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
+            return false;
         }
 
         private void BindUi()

@@ -25,7 +25,6 @@ public class LogoutHudController : MonoBehaviour
     private ClickToMoveController _playerController;
     private bool _lockedPlayerInput;
     private bool _isSaving;
-    private Func<bool> _previousEscInterceptor;
 
     public bool IsRenameModalOpen => _renameModal != null && !_renameModal.ClassListContains("hidden");
 
@@ -60,7 +59,7 @@ public class LogoutHudController : MonoBehaviour
     {
         StudentDisplayNameService.OnDisplayNameChanged -= HandleDisplayNameChanged;
         ReleasePlayerInputLock();
-        RestoreEscapeInterceptor();
+        SystemMenuController.RemoveEscapeHandler(this);
     }
 
     public void RefreshStudentProfile()
@@ -174,7 +173,7 @@ public class LogoutHudController : MonoBehaviour
         SetRenameBusy(false);
         _renameModal.RemoveFromClassList("hidden");
         AcquirePlayerInputLock();
-        RegisterEscapeInterceptor();
+        SystemMenuController.PushEscapeHandler(this, HandleEscapeKey);
 
         _renameInput?.schedule.Execute(() =>
         {
@@ -263,7 +262,7 @@ public class LogoutHudController : MonoBehaviour
         _renameModal?.AddToClassList("hidden");
         HideRenameError();
         ReleasePlayerInputLock();
-        RestoreEscapeInterceptor();
+        SystemMenuController.RemoveEscapeHandler(this);
     }
 
     private void SetRenameBusy(bool busy)
@@ -321,21 +320,6 @@ public class LogoutHudController : MonoBehaviour
             _playerController.SetInputLocked(this, false);
     }
 
-    private void RegisterEscapeInterceptor()
-    {
-        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
-            return;
-        _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
-        SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
-    }
-
-    private void RestoreEscapeInterceptor()
-    {
-        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
-            SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
-        _previousEscInterceptor = null;
-    }
-
     private bool HandleEscapeKey()
     {
         if (IsRenameModalOpen)
@@ -344,6 +328,6 @@ public class LogoutHudController : MonoBehaviour
                 CloseRenameModalImmediate();
             return true;
         }
-        return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
+        return false;
     }
 }

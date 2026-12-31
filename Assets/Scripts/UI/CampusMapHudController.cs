@@ -59,7 +59,6 @@ namespace CozyFocus.UI
         private bool _isTransitioning;
         private float _openedAtUnscaledTime = -10f;
         private float _closedAtUnscaledTime = -10f;
-        private System.Func<bool>? _previousEscInterceptor;
         private bool _hasLastOccupancy;
         private int _lastOccupiedCount;
         private int _lastMaxSeats = 20;
@@ -81,7 +80,7 @@ namespace CozyFocus.UI
         private void OnDisable()
         {
             CampusMapDoorHotspot.OnCampusMapRequested -= OpenModal;
-            RestoreEscapeInterceptor();
+            SystemMenuController.RemoveEscapeHandler(this);
             UnbindUi();
             if (_isOpen && playerController != null)
                 playerController.SetInputLocked(this, false);
@@ -175,8 +174,7 @@ namespace CozyFocus.UI
             if (playerController != null)
                 playerController.SetInputLocked(this, true);
 
-            _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
-            SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
+            SystemMenuController.PushEscapeHandler(this, HandleEscapeKey);
         }
 
         public void CloseModal()
@@ -192,7 +190,7 @@ namespace CozyFocus.UI
             if (playerController != null)
                 playerController.SetInputLocked(this, false);
 
-            RestoreEscapeInterceptor();
+            SystemMenuController.RemoveEscapeHandler(this);
         }
 
         /// <summary>Updates live Library occupancy label (ready for Task 4.1 Presence).</summary>
@@ -229,14 +227,7 @@ namespace CozyFocus.UI
                 CloseModal();
                 return true;
             }
-            return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
-        }
-
-        private void RestoreEscapeInterceptor()
-        {
-            if (SystemMenuController.ExternalEscapeInterceptor == (System.Func<bool>)HandleEscapeKey)
-                SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
-            _previousEscInterceptor = null;
+            return false;
         }
 
         private void OnBackdropPointerDown(PointerDownEvent evt)
@@ -356,7 +347,7 @@ namespace CozyFocus.UI
             }
 
             _isTransitioning = true;
-            RestoreEscapeInterceptor();
+            SystemMenuController.RemoveEscapeHandler(this);
             SpawnPoint.SetPendingSpawn(spawnId);
             SceneManager.LoadSceneAsync(sceneName.Trim());
         }

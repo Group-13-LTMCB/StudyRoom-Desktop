@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using CozyFocus.Core;
+using CozyFocus.Gameplay;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -16,10 +18,76 @@ namespace CozyFocus.UI
         [SerializeField] private bool persistAcrossScenes = true;
 
         /// <summary>
-        /// Cho phép các màn hình khác (như Modal Đăng nhập) báo cho SystemMenu biết
-        /// đang có popup con mở, để phím ESC đóng popup con trước.
+        /// Legacy fallback interceptor. New modals should prefer <see cref="PushEscapeHandler"/>
+        /// and <see cref="RemoveEscapeHandler"/> so out-of-order closes never corrupt the ESC chain.
         /// </summary>
         public static Func<bool> ExternalEscapeInterceptor;
+
+        private struct EscapeHandlerEntry
+        {
+            public object Owner;
+            public Func<bool> Handler;
+        }
+
+        private static readonly List<EscapeHandlerEntry> EscapeStack = new List<EscapeHandlerEntry>();
+
+        public static int ActiveEscapeHandlerCount
+        {
+            get
+            {
+                PruneDeadEscapeHandlers();
+                return EscapeStack.Count;
+            }
+        }
+
+        public static void PushEscapeHandler(object owner, Func<bool> handler)
+        {
+            if (owner == null || handler == null) return;
+            RemoveEscapeHandler(owner);
+            EscapeStack.Add(new EscapeHandlerEntry { Owner = owner, Handler = handler });
+        }
+
+        public static void RemoveEscapeHandler(object owner)
+        {
+            if (owner == null) return;
+            for (int i = EscapeStack.Count - 1; i >= 0; i--)
+            {
+                if (ReferenceEquals(EscapeStack[i].Owner, owner))
+                    EscapeStack.RemoveAt(i);
+            }
+        }
+
+        public static void ClearEscapeHandlers()
+        {
+            EscapeStack.Clear();
+        }
+
+        public static bool TryInvokeEscapeHandlers()
+        {
+            for (int i = EscapeStack.Count - 1; i >= 0; i--)
+            {
+                EscapeHandlerEntry entry = EscapeStack[i];
+                if (entry.Owner is UnityEngine.Object unityObj && unityObj == null)
+                {
+                    EscapeStack.RemoveAt(i);
+                    continue;
+                }
+
+                if (entry.Handler != null && entry.Handler.Invoke())
+                    return true;
+            }
+
+            return ExternalEscapeInterceptor != null && ExternalEscapeInterceptor.Invoke();
+        }
+
+        private static void PruneDeadEscapeHandlers()
+        {
+            for (int i = EscapeStack.Count - 1; i >= 0; i--)
+            {
+                if (EscapeStack[i].Owner is UnityEngine.Object unityObj && unityObj == null)
+                    EscapeStack.RemoveAt(i);
+            }
+        }
 
         public bool IsMenuOpen =>
             _exitMenuBackdrop != null && !_exitMenuBackdrop.ClassListContains("sys-hidden");
@@ -43,6 +111,7 @@ namespace CozyFocus.UI
         private Button _exitCancelQuitButton;
 
         private readonly UIButtonClickSoundBinder _clickSoundBinder = new UIButtonClickSoundBinder();
+        private ClickToMoveController _lockedPlayerController;
         private bool _isBusy;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -50,6 +119,7 @@ namespace CozyFocus.UI
         {
             Instance = null;
             ExternalEscapeInterceptor = null;
+            EscapeStack.Clear();
         }
 
         private void Awake()
@@ -127,6 +197,7 @@ namespace CozyFocus.UI
 
         private void OnDisable()
         {
+            ReleasePlayerInputLock();
             _clickSoundBinder.Unbind();
             UnbindEvents();
         }
@@ -145,7 +216,7 @@ namespace CozyFocus.UI
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
                 // Nếu đang có popup con ở Scene hiện tại (ví dụ modal Đăng nhập) -> nhường ESC cho popup đó đóng trước
-                if (!IsMenuOpen && ExternalEscapeInterceptor != null && ExternalEscapeInterceptor.Invoke())
+                if (!IsMenuOpen && TryInvokeEscapeHandlers())
                     return;
 
                 if (IsMenuOpen)
@@ -215,7 +286,10 @@ namespace CozyFocus.UI
         private void HandleBackdropClicked(ClickEvent evt)
         {
             if (evt.target == _exitMenuBackdrop)
+            {
+                _lockedPlayerController?.SuppressPointerClickThisFrame();
                 CloseMenu();
+            }
         }
 
         private void HandleResumeClicked()
@@ -235,6 +309,7 @@ namespace CozyFocus.UI
 
             ShowMainStep();
             _exitMenuBackdrop.RemoveFromClassList("sys-hidden");
+            AcquirePlayerInputLock();
         }
 
         public void CloseMenu()
@@ -249,6 +324,25 @@ namespace CozyFocus.UI
                 AudioManager.Instance?.PlayClickSfx();
 
             _exitMenuBackdrop?.AddToClassList("sys-hidden");
+            ReleasePlayerInputLock();
+        }
+
+        private void AcquirePlayerInputLock()
+        {
+            if (_lockedPlayerController == null)
+                _lockedPlayerController = FindFirstObjectByType<ClickToMoveController>();
+
+            if (_lockedPlayerController != null)
+                _lockedPlayerController.SetInputLocked(this, true);
+        }
+
+        private void ReleasePlayerInputLock()
+        {
+            if (_lockedPlayerController != null)
+            {
+                _lockedPlayerController.SetInputLocked(this, false);
+                _lockedPlayerController = null;
+            }
         }
 
         private void ShowMainStep()
@@ -310,6 +404,7 @@ namespace CozyFocus.UI
             {
                 _isBusy = false;
                 _exitMenuBackdrop?.AddToClassList("sys-hidden");
+                ReleasePlayerInputLock();
                 if (!string.Equals(SceneManager.GetActiveScene().name, "LoginScene", StringComparison.OrdinalIgnoreCase))
                 {
                     SceneManager.LoadScene("LoginScene");

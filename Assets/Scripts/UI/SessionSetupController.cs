@@ -34,7 +34,6 @@ public class SessionSetupController : MonoBehaviour
     private AudioManager _subscribedAudioManager;
     private CozyFocus.Gameplay.ClickToMoveController _seatSource;
     private bool _lockedPlayerInput;
-    private Func<bool> _previousEscInterceptor;
 
     public string CurrentSessionTag =>
         (_sessionTagInput != null && !string.IsNullOrWhiteSpace(_sessionTagInput.value))
@@ -58,7 +57,7 @@ public class SessionSetupController : MonoBehaviour
     private void OnDisable()
     {
         ReleasePlayerInputLock();
-        RestoreEscapeInterceptor();
+        SystemMenuController.RemoveEscapeHandler(this);
         _clickSoundBinder.Unbind();
         UnsubscribeAudioManager();
     }
@@ -418,7 +417,7 @@ public class SessionSetupController : MonoBehaviour
         RefreshSoundIcon();
         _sessionSetupModal?.RemoveFromClassList("hidden");
         AcquirePlayerInputLock();
-        RegisterEscapeInterceptor();
+        SystemMenuController.PushEscapeHandler(this, HandleEscapeKey);
         AudioManager.Instance?.PlayPopupOpenSfx();
     }
 
@@ -426,7 +425,7 @@ public class SessionSetupController : MonoBehaviour
     {
         _sessionSetupModal?.AddToClassList("hidden");
         ReleasePlayerInputLock();
-        RestoreEscapeInterceptor();
+        SystemMenuController.RemoveEscapeHandler(this);
     }
 
     private void AcquirePlayerInputLock()
@@ -449,21 +448,6 @@ public class SessionSetupController : MonoBehaviour
             _seatSource.SetInputLocked(this, false);
     }
 
-    private void RegisterEscapeInterceptor()
-    {
-        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
-            return;
-        _previousEscInterceptor = SystemMenuController.ExternalEscapeInterceptor;
-        SystemMenuController.ExternalEscapeInterceptor = HandleEscapeKey;
-    }
-
-    private void RestoreEscapeInterceptor()
-    {
-        if (SystemMenuController.ExternalEscapeInterceptor == (Func<bool>)HandleEscapeKey)
-            SystemMenuController.ExternalEscapeInterceptor = _previousEscInterceptor;
-        _previousEscInterceptor = null;
-    }
-
     private bool HandleEscapeKey()
     {
         if (IsOpen)
@@ -471,7 +455,7 @@ public class SessionSetupController : MonoBehaviour
             Hide();
             return true;
         }
-        return _previousEscInterceptor != null && _previousEscInterceptor.Invoke();
+        return false;
     }
 
     private void ShowError(string message)
