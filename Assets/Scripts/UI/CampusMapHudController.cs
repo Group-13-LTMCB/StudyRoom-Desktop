@@ -58,6 +58,7 @@ namespace CozyFocus.UI
 
         private bool _isOpen;
         private bool _isTransitioning;
+        private bool _isMandatoryExit;
         private float _openedAtUnscaledTime = -10f;
         private float _closedAtUnscaledTime = -10f;
         private bool _hasLastOccupancy;
@@ -65,6 +66,8 @@ namespace CozyFocus.UI
         private int _lastMaxSeats = 20;
         private string? _pendingCancelTargetScene;
         private float _pendingCancelExpiresAt;
+
+        public bool IsMandatoryExit => _isMandatoryExit;
 
         private static readonly Color WoodBrown = new Color(0.32f, 0.21f, 0.14f, 1f);
         private static readonly Color LeafTan = new Color(0.72f, 0.56f, 0.39f, 1f);
@@ -85,6 +88,7 @@ namespace CozyFocus.UI
             CampusMapDoorHotspot.OnCampusMapRequested -= OpenModal;
             SystemMenuController.RemoveEscapeHandler(this);
             UnbindUi();
+            _isMandatoryExit = false;
             if (_isOpen && playerController != null)
                 playerController.SetInputLocked(this, false);
         }
@@ -169,6 +173,8 @@ namespace CozyFocus.UI
 
             AudioManager.EnsureInstance()?.PlayClickSfx();
             _isOpen = true;
+            _isMandatoryExit = false;
+            _btnClose?.RemoveFromClassList("hidden");
             _openedAtUnscaledTime = Time.unscaledTime;
             _pendingCancelTargetScene = null;
             _noticeBanner?.AddToClassList("hidden");
@@ -183,7 +189,7 @@ namespace CozyFocus.UI
 
         public void CloseModal()
         {
-            if (!_isOpen || _backdrop == null) return;
+            if (!_isOpen || _isMandatoryExit || _backdrop == null) return;
 
             AudioManager.EnsureInstance()?.PlayClickSfx();
             _isOpen = false;
@@ -217,16 +223,25 @@ namespace CozyFocus.UI
             _libraryStatusLabel.text = $"{_lastOccupiedCount}/{maxSeats} đang học";
         }
 
-        public void ShowNotice(string message, bool openModalIfClosed)
+        public void ShowNotice(string message, bool openModalIfClosed, bool forceReturnOnly = false)
         {
             if (openModalIfClosed && !_isOpen)
                 OpenModal();
+
+            if (forceReturnOnly)
+            {
+                _isMandatoryExit = true;
+                _btnClose?.AddToClassList("hidden");
+            }
 
             ShowNotice(message);
         }
 
         private bool HandleEscapeKey()
         {
+            if (_isMandatoryExit)
+                return false;
+
             if (_isOpen)
             {
                 CloseModal();
@@ -237,6 +252,9 @@ namespace CozyFocus.UI
 
         private void OnBackdropPointerDown(PointerDownEvent evt)
         {
+            if (_isMandatoryExit)
+                return;
+
             if (Time.unscaledTime - _openedAtUnscaledTime < 0.25f)
                 return;
 
@@ -392,6 +410,7 @@ namespace CozyFocus.UI
             }
 
             _isTransitioning = true;
+            _isMandatoryExit = false;
             SetNavigationButtonsEnabled(false);
             SystemMenuController.RemoveEscapeHandler(this);
 

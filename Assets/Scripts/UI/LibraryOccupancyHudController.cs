@@ -333,7 +333,7 @@ namespace CozyFocus.UI
 
             string notice = $"Thư viện đã đủ {max}/{max} người đang học. Vui lòng quay lại Phòng KTX hoặc thử lại sau.";
             ShowToast(notice, 6f);
-            _campusMapHud?.ShowNotice(notice, openModalIfClosed: true);
+            _campusMapHud?.ShowNotice(notice, openModalIfClosed: true, forceReturnOnly: true);
         }
 
         private void RefreshOccupancy()

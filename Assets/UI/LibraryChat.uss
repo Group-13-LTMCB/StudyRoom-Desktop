@@ -219,8 +219,8 @@
     flex-grow: 1;
     flex-shrink: 1;
     min-height: 0;
-    height: 307px;
-    padding: 16px 18px;
+    height: auto;
+    padding: 12px 18px 14px 18px;
     background-color: rgba(0, 0, 0, 0);
 }
 
@@ -397,4 +397,69 @@
 
 .chat-send-btn:active {
     background-color: #517A60;
+}
+
+/* ── Status bar & char counter ── */
+.chat-status-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 16px;
+    background-color: rgba(32, 22, 16, 0.34);
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 248, 238, 0.14);
+}
+
+.chat-status-left {
+    flex-direction: row;
+    align-items: center;
+}
+
+.chat-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    margin-right: 7px;
+    flex-shrink: 0;
+}
+
+.chat-status-dot--live {
+    background-color: #7FD192;
+}
+
+.chat-status-dot--mock {
+    background-color: #F0B866;
+}
+
+.chat-status-dot--error {
+    background-color: #EE7A70;
+}
+
+.chat-status-label {
+    font-size: 12px;
+    color: rgba(255, 248, 238, 0.85);
+    margin: 0;
+    padding: 0;
+}
+
+.chat-char-count {
+    font-size: 11.5px;
+    color: rgba(255, 248, 238, 0.58);
+    margin: 0;
+    padding: 0;
+}
+
+.chat-char-count--warn {
+    color: #F5B869;
+}
+
+/* ── Failed outbound message indicator ── */
+.chat-message-row--failed {
+    opacity: 0.88;
+}
+
+.chat-message-label--failed {
+    color: rgba(255, 196, 188, 0.78);
 }

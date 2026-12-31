@@ -425,6 +425,176 @@ namespace CozyFocus.Tests.EditMode
             Assert.IsFalse(player.IsInputLocked, "Closing SystemMenu must release ClickToMoveController input.");
         }
 
+        [Test]
+        public void CampusMapHudController_MandatoryRoomFullModal_CannotBeClosedByButtonOrEsc()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var campusUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/CampusMapHUD.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(campusUxml);
+
+            var go = new GameObject("CampusMap_MandatoryTest");
+            _createdObjects.Add(go);
+            go.SetActive(false);
+
+            var doc = go.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = campusUxml;
+
+            var hud = go.AddComponent<CampusMapHudController>();
+            go.SetActive(true);
+            InvokePrivateMethod(hud, "OnEnable");
+
+            hud.ShowNotice("Thư viện đã đủ 20/20 người.", openModalIfClosed: true, forceReturnOnly: true);
+
+            VisualElement backdrop = doc.rootVisualElement.Q<VisualElement>("CampusMapBackdrop");
+            Button closeBtn = doc.rootVisualElement.Q<Button>("BtnCloseCampusMap");
+
+            Assert.IsTrue(hud.IsMandatoryExit);
+            Assert.IsFalse(backdrop.ClassListContains("hidden"));
+            Assert.IsTrue(closeBtn.ClassListContains("hidden"));
+
+            hud.CloseModal();
+            Assert.IsFalse(backdrop.ClassListContains("hidden"), "Mandatory room-full modal must ignore CloseModal().");
+            Assert.IsFalse(SystemMenuController.TryInvokeEscapeHandlers(), "ESC must not dismiss mandatory room-full modal.");
+            Assert.IsFalse(backdrop.ClassListContains("hidden"));
+        }
+
+        [Test]
+        public void LibraryChatController_SendFailure_MarksMessageAsFailed_AndUpdatesCharCounter()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var chatUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/LibraryChat.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(chatUxml);
+
+            var go = new GameObject("LibraryChat_SendFailTest");
+            _createdObjects.Add(go);
+            go.SetActive(false);
+
+            var doc = go.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = chatUxml;
+
+            var chat = go.AddComponent<LibraryChatController>();
+            SetPrivateField(chat, "_standaloneTestMode", true);
+            SetPrivateField(chat, "_useMockTransport", true);
+
+            var failingTransport = new FailingSendChatTransport();
+            Func<bool, IChatTransport> factory = _ => failingTransport;
+            SetPrivateField(chat, "_transportFactory", factory);
+
+            go.SetActive(true);
+            InvokePrivateMethod(chat, "OnEnable");
+
+            TextField input = doc.rootVisualElement.Q<TextField>("chat-input-field");
+            Label counter = doc.rootVisualElement.Q<Label>("chat-char-count");
+            ScrollView list = doc.rootVisualElement.Q<ScrollView>("chat-message-list");
+            Assert.IsNotNull(input);
+            Assert.IsNotNull(counter);
+            Assert.IsNotNull(list);
+
+            input.value = "Xin chào cả phòng!";
+            InvokePrivateMethod(chat, "TrySendMessage");
+            InvokePrivateMethod(chat, "Update");
+
+            Assert.AreEqual("0/200", counter.text);
+            Assert.AreEqual(1, list.contentContainer.childCount);
+            Label msgLabel = list.contentContainer.ElementAt(0).Q<Label>();
+            Assert.IsNotNull(msgLabel);
+            Assert.IsTrue(msgLabel.ClassListContains("chat-message-label--failed"));
+            StringAssert.Contains("(gửi lỗi)", msgLabel.text);
+
+            InvokePrivateMethod(chat, "OnDisable");
+        }
+
+        [Test]
+        public void LibraryChatController_RoomFull_DisconnectsTransportAndDisablesInput()
+        {
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/UI/MainPanelSetting.asset");
+            var chatUxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/LibraryChat.uxml");
+            Assert.IsNotNull(panelSettings);
+            Assert.IsNotNull(chatUxml);
+
+            var go = new GameObject("LibraryChat_RoomFullTest");
+            _createdObjects.Add(go);
+            go.SetActive(false);
+
+            var doc = go.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = chatUxml;
+
+            var chat = go.AddComponent<LibraryChatController>();
+            SetPrivateField(chat, "_standaloneTestMode", true);
+            SetPrivateField(chat, "_useMockTransport", true);
+
+            var transport = new ControlledChatTransport(waitForManualConnect: false);
+            Func<bool, IChatTransport> factory = _ => transport;
+            SetPrivateField(chat, "_transportFactory", factory);
+
+            go.SetActive(true);
+            InvokePrivateMethod(chat, "OnEnable");
+            Assert.IsTrue(transport.IsConnected);
+
+            InvokePrivateMethod(chat, "HandleRoomFull");
+
+            FieldInfo transportField = typeof(LibraryChatController).GetField("_transport", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNull(transportField.GetValue(chat));
+            Assert.IsTrue(transport.IsDisposed);
+
+            TextField input = doc.rootVisualElement.Q<TextField>("chat-input-field");
+            Button sendBtn = doc.rootVisualElement.Q<Button>("chat-send-btn");
+            Label statusLabel = doc.rootVisualElement.Q<Label>("chat-status-label");
+            Assert.IsFalse(input.enabledSelf);
+            Assert.IsFalse(sendBtn.enabledSelf);
+            Assert.AreEqual("Phòng đã đầy (20/20)", statusLabel.text);
+
+            InvokePrivateMethod(chat, "OnDisable");
+        }
+
+        private sealed class FailingSendChatTransport : IChatTransport
+        {
+            public bool IsConnected { get; private set; }
+            public string CurrentChannelName { get; private set; }
+
+            public event Action<ChatMessage> OnMessageReceived
+            {
+                add { }
+                remove { }
+            }
+
+            public event Action<string> OnTransportError
+            {
+                add { }
+                remove { }
+            }
+
+            public Task ConnectAsync(string channelName, CancellationToken cancellationToken)
+            {
+                CurrentChannelName = channelName;
+                IsConnected = true;
+                return Task.CompletedTask;
+            }
+
+            public Task SendMessageAsync(ChatMessage message, CancellationToken cancellationToken)
+            {
+                throw new InvalidOperationException("Simulated network drop");
+            }
+
+            public Task DisconnectAsync()
+            {
+                IsConnected = false;
+                CurrentChannelName = null;
+                return Task.CompletedTask;
+            }
+
+            public void Dispose()
+            {
+                IsConnected = false;
+                CurrentChannelName = null;
+            }
+        }
+
         private static void InvokeButtonClicked(Button button)
         {
             Assert.IsNotNull(button);

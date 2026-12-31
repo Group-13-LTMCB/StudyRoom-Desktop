@@ -67,15 +67,32 @@ namespace CozyFocus.UI
         private const string NameMessageList     = "chat-message-list";
         private const string NameInputField      = "chat-input-field";
         private const string NameSendBtn         = "chat-send-btn";
+        private const string NameStatusDot       = "chat-status-dot";
+        private const string NameStatusLabel     = "chat-status-label";
+        private const string NameCharCount       = "chat-char-count";
 
         private const string ClassBodyOpen       = "chat-body--open";
         private const string ClassBodyClosed     = "chat-body--closed";
         private const string ClassUnreadHidden   = "chat-unread-badge--hidden";
         private const string ClassMsgRow         = "chat-message-row";
         private const string ClassMsgLabel       = "chat-message-label";
+        private const string ClassMsgRowFailed   = "chat-message-row--failed";
+        private const string ClassMsgLabelFailed = "chat-message-label--failed";
+        private const string ClassStatusLive     = "chat-status-dot--live";
+        private const string ClassStatusMock     = "chat-status-dot--mock";
+        private const string ClassStatusError    = "chat-status-dot--error";
+        private const string ClassCharWarn       = "chat-char-count--warn";
 
+        private const int    MaxMessageLength    = 200;
         private const string InputPlaceholderText = "Hãy chia sẻ những câu chuyện thú vị của bạn";
         private const long   CloseHideDelayMs     = 230;
+
+        private enum StatusKind
+        {
+            Live,
+            Mock,
+            Error
+        }
 
         // ── Runtime State ───────────────────────────────────────────────────
 
@@ -85,6 +102,7 @@ namespace CozyFocus.UI
 
         // Thread-safe incoming message queue (producer: WebSocket thread, consumer: Update)
         private readonly ConcurrentQueue<ChatMessage> _incomingQueue = new();
+        private readonly ConcurrentQueue<string> _failedSendMessageIds = new();
 
         // Map MessageId → VisualElement row để xóa đúng phần tử khi purge
         private readonly Dictionary<string, VisualElement> _messageElements = new();
@@ -92,6 +110,8 @@ namespace CozyFocus.UI
         private CancellationTokenSource? _cts;
         private int _connectGeneration;
         private Func<bool, IChatTransport>? _transportFactory;
+        private LibraryPresenceManager? _subscribedPresenceManager;
+        private bool _isRoomFullLocked;
 
         // ── UI references ───────────────────────────────────────────────────
 
@@ -106,6 +126,9 @@ namespace CozyFocus.UI
         private ScrollView?    _messageList;
         private TextField?     _inputField;
         private Button?        _sendBtn;
+        private VisualElement? _statusDot;
+        private Label?         _statusLabel;
+        private Label?         _charCountLabel;
 
         private IVisualElementScheduledItem? _openBodySchedule;
         private IVisualElementScheduledItem? _hideBodySchedule;
@@ -131,16 +154,26 @@ namespace CozyFocus.UI
                 return;
             }
 
+            _isRoomFullLocked = false;
             SetRootVisible(true);
             InitStore();
             _nextPurgeTime = Time.unscaledTime + 1f;
             BindUI();
-            _ = ConnectTransportAsync();
+
+            LibraryPresenceManager.OnInstanceReady -= HandlePresenceManagerReady;
+            LibraryPresenceManager.OnInstanceReady += HandlePresenceManagerReady;
+            BindPresenceManager(LibraryPresenceManager.Instance);
+
+            if (_subscribedPresenceManager != null && _subscribedPresenceManager.IsRoomFullBlocked)
+                HandleRoomFull();
+            else
+                _ = ConnectTransportAsync();
         }
 
         private void Update()
         {
             DrainIncomingQueue();
+            DrainFailedSends();
 
             // Mỗi 1 giây: dọn tin hết hạn
             if (Time.unscaledTime >= _nextPurgeTime)
@@ -152,6 +185,9 @@ namespace CozyFocus.UI
 
         private void OnDisable()
         {
+            LibraryPresenceManager.OnInstanceReady -= HandlePresenceManagerReady;
+            UnbindPresenceManager();
+
             ++_connectGeneration;
             SetRootVisible(false);
             UnbindUI();
@@ -168,6 +204,49 @@ namespace CozyFocus.UI
             _messageElements.Clear();
             _messageList?.Clear();
             while (_incomingQueue.TryDequeue(out _)) { }
+            while (_failedSendMessageIds.TryDequeue(out _)) { }
+        }
+
+        private void HandlePresenceManagerReady(LibraryPresenceManager manager)
+        {
+            BindPresenceManager(manager);
+            if (_subscribedPresenceManager != null && _subscribedPresenceManager.IsRoomFullBlocked)
+                HandleRoomFull();
+        }
+
+        private void BindPresenceManager(LibraryPresenceManager? manager)
+        {
+            if (manager == null || _subscribedPresenceManager == manager)
+                return;
+
+            UnbindPresenceManager();
+            _subscribedPresenceManager = manager;
+            _subscribedPresenceManager.OnRoomFull += HandleRoomFull;
+        }
+
+        private void UnbindPresenceManager()
+        {
+            if (_subscribedPresenceManager == null)
+                return;
+
+            _subscribedPresenceManager.OnRoomFull -= HandleRoomFull;
+            _subscribedPresenceManager = null;
+        }
+
+        private void HandleRoomFull()
+        {
+            _isRoomFullLocked = true;
+            ++_connectGeneration;
+            _cts?.Cancel();
+
+            IChatTransport? transportToClose = _transport;
+            _transport = null;
+            _ = DisconnectAndDisposeTransportAsync(transportToClose);
+
+            SetPanelCollapsed(true);
+            _inputField?.SetEnabled(false);
+            _sendBtn?.SetEnabled(false);
+            SetConnectionStatus("Phòng đã đầy (20/20)", StatusKind.Error);
         }
 
         private void OnDestroy()
@@ -248,6 +327,11 @@ namespace CozyFocus.UI
 
         private async Task ConnectTransportAsync()
         {
+            if (_isRoomFullLocked)
+                return;
+
+            SetConnectionStatus("Đang kết nối...", StatusKind.Mock);
+
             int gen = ++_connectGeneration;
             _cts?.Cancel();
             _cts?.Dispose();
@@ -308,7 +392,7 @@ namespace CozyFocus.UI
 
                 await transport.ConnectAsync(channel, ct);
 
-                if (ct.IsCancellationRequested || gen != _connectGeneration || this == null || !isActiveAndEnabled)
+                if (ct.IsCancellationRequested || gen != _connectGeneration || this == null || !isActiveAndEnabled || _isRoomFullLocked)
                 {
                     if (_transport == transport) _transport = null;
                     await DisconnectAndDisposeTransportAsync(transport);
@@ -316,6 +400,9 @@ namespace CozyFocus.UI
                     return;
                 }
 
+                _inputField?.SetEnabled(true);
+                _sendBtn?.SetEnabled(true);
+                SetConnectionStatus(useMock ? "Offline (Mock)" : "Trực tuyến", useMock ? StatusKind.Mock : StatusKind.Live);
                 Debug.Log($"[LibraryChatController] Connected → {channel}");
             }
             catch (OperationCanceledException)
@@ -334,6 +421,8 @@ namespace CozyFocus.UI
                     if (_transport == transport) _transport = null;
                     await DisconnectAndDisposeTransportAsync(transport);
                 }
+                if (!_isRoomFullLocked)
+                    SetConnectionStatus("Mất kết nối chat", StatusKind.Error);
                 Debug.LogError($"[LibraryChatController] ConnectAsync failed: {ex.Message}");
             }
         }
@@ -430,6 +519,49 @@ namespace CozyFocus.UI
             }
         }
 
+        private void DrainFailedSends()
+        {
+            while (_failedSendMessageIds.TryDequeue(out string? messageId))
+            {
+                if (string.IsNullOrEmpty(messageId)) continue;
+                if (!_messageElements.TryGetValue(messageId, out VisualElement? row)) continue;
+
+                row.AddToClassList(ClassMsgRowFailed);
+                Label? label = row.Q<Label>();
+                if (label != null)
+                {
+                    label.AddToClassList(ClassMsgLabelFailed);
+                    if (label.text != null && !label.text.EndsWith(" (gửi lỗi)", StringComparison.Ordinal))
+                        label.text += " (gửi lỗi)";
+                }
+            }
+        }
+
+        private void SetConnectionStatus(string text, StatusKind kind)
+        {
+            if (_statusLabel != null)
+                _statusLabel.text = text;
+
+            if (_statusDot != null)
+            {
+                _statusDot.EnableInClassList(ClassStatusLive, kind == StatusKind.Live);
+                _statusDot.EnableInClassList(ClassStatusMock, kind == StatusKind.Mock);
+                _statusDot.EnableInClassList(ClassStatusError, kind == StatusKind.Error);
+            }
+        }
+
+        private void OnInputValueChanged(ChangeEvent<string> evt)
+        {
+            UpdateCharCounter(evt.newValue?.Length ?? 0);
+        }
+
+        private void UpdateCharCounter(int length)
+        {
+            if (_charCountLabel == null) return;
+            _charCountLabel.text = $"{length}/{MaxMessageLength}";
+            _charCountLabel.EnableInClassList(ClassCharWarn, length >= 180);
+        }
+
         private bool IsChatWidgetVisible()
         {
             if (!isActiveAndEnabled) return false;
@@ -506,9 +638,12 @@ namespace CozyFocus.UI
             _chatIcon    = root.Q<VisualElement>(NameChatIcon);
             _chatChevron = root.Q<VisualElement>(NameChatChevron);
             _unreadBadge = root.Q<Label>(NameUnreadBadge);
-            _messageList = root.Q<ScrollView>(NameMessageList);
-            _inputField  = root.Q<TextField>(NameInputField);
-            _sendBtn     = root.Q<Button>(NameSendBtn);
+            _messageList    = root.Q<ScrollView>(NameMessageList);
+            _inputField     = root.Q<TextField>(NameInputField);
+            _sendBtn        = root.Q<Button>(NameSendBtn);
+            _statusDot      = root.Q<VisualElement>(NameStatusDot);
+            _statusLabel    = root.Q<Label>(NameStatusLabel);
+            _charCountLabel = root.Q<Label>(NameCharCount);
 
             if (_chatPanel == null || _chatBody == null || _toggleBtn == null
                 || _messageList == null || _inputField == null || _sendBtn == null)
@@ -533,9 +668,12 @@ namespace CozyFocus.UI
             }
 
             // Placeholder chuẩn Unity 6 cho TextField
+            _inputField.maxLength = MaxMessageLength;
             _inputField.textEdition.placeholder = InputPlaceholderText;
             _inputField.textEdition.hidePlaceholderOnFocus = true;
             _inputField.SetValueWithoutNotify(string.Empty);
+            UpdateCharCounter(0);
+            SetConnectionStatus("Đang kết nối...", StatusKind.Mock);
 
             // Xoá các tin nhắn mẫu trong LibraryChat.uxml trước khi hiển thị dữ liệu thật
             _messageList.Clear();
@@ -560,6 +698,8 @@ namespace CozyFocus.UI
             _sendBtn.clicked += OnSendClicked;
 
             // Gửi bằng Enter (TrickleDown để bắt sự kiện trước các phần tử con)
+            _inputField.UnregisterValueChangedCallback(OnInputValueChanged);
+            _inputField.RegisterValueChangedCallback(OnInputValueChanged);
             _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
             _inputField.RegisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
 
@@ -575,7 +715,11 @@ namespace CozyFocus.UI
             if (_chatIcon != null)    _chatIcon.generateVisualContent    -= OnGenerateChatIcon;
             if (_chatChevron != null) _chatChevron.generateVisualContent -= OnGenerateChatChevron;
             if (_sendBtn != null)     _sendBtn.clicked                   -= OnSendClicked;
-            if (_inputField != null)  _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
+            if (_inputField != null)
+            {
+                _inputField.UnregisterValueChangedCallback(OnInputValueChanged);
+                _inputField.UnregisterCallback<KeyDownEvent>(OnInputKeyDown, TrickleDown.TrickleDown);
+            }
         }
 
         private static void ForceFullscreenOverlay(VisualElement element)
@@ -776,10 +920,16 @@ namespace CozyFocus.UI
                 TrySendMessage();
                 evt.StopPropagation();
             }
+            else if (evt.keyCode == KeyCode.Escape)
+            {
+                _inputField?.Blur();
+                evt.StopPropagation();
+            }
         }
 
         private void TrySendMessage()
         {
+            if (_isRoomFullLocked) return;
             if (_transport == null || !_transport.IsConnected) return;
             if (_inputField == null) return;
 
@@ -793,6 +943,7 @@ namespace CozyFocus.UI
 
             // Xóa ô nhập ngay lập tức (trên Main Thread)
             _inputField.SetValueWithoutNotify(string.Empty);
+            UpdateCharCounter(0);
             _inputField.Focus();
 
             string userId = _context?.CurrentUserId ?? Guid.NewGuid().ToString("N");
@@ -824,6 +975,7 @@ namespace CozyFocus.UI
             catch (OperationCanceledException) { /* đã huỷ — bỏ qua */ }
             catch (Exception ex)
             {
+                _failedSendMessageIds.Enqueue(message.MessageId);
                 Debug.LogWarning($"[LibraryChatController] SendMessageAsync failed: {ex.Message}");
             }
         }

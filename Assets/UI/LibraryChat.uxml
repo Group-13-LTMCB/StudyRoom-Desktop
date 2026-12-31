@@ -34,6 +34,15 @@
                               picking-mode="Ignore"
                               class="chat-body chat-body--closed ui-blocks-click">
 
+                <!-- Slim connection status + char counter bar -->
+                <ui:VisualElement name="chat-status-bar" class="chat-status-bar" picking-mode="Ignore">
+                    <ui:VisualElement class="chat-status-left" picking-mode="Ignore">
+                        <ui:VisualElement name="chat-status-dot" class="chat-status-dot chat-status-dot--mock" picking-mode="Ignore" />
+                        <ui:Label name="chat-status-label" text="Đang kết nối..." class="chat-status-label" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="chat-char-count" text="0/200" class="chat-char-count" picking-mode="Ignore" />
+                </ui:VisualElement>
+
                 <!-- Scrollable message list -->
                 <ui:ScrollView name="chat-message-list"
                                class="chat-message-list"
@@ -63,6 +72,7 @@
                 <ui:VisualElement name="chat-input-row" class="chat-input-row">
                     <ui:TextField name="chat-input-field"
                                   class="chat-input-field"
+                                  max-length="200"
                                   placeholder-text="Hãy chia sẻ những câu chuyện thú vị của bạn"
                                   hide-placeholder-on-focus="true" />
                     <ui:Button name="chat-send-btn"
